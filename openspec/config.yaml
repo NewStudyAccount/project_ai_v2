@@ -1,0 +1,4 @@
+# OpenSpec Store 指针（本文件是代码仓唯一允许入库的 openspec 文件）
+# 说明见 SETUP.md §4「唯一例外」：本项目的 specs/changes 都落在独立资产库
+# C:\CodeFile\project\project_ai_v2_assets（Store id: project-ai-v2-assets）
+store: project-ai-v2-assets
