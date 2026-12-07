@@ -9,3 +9,19 @@
 
 .idea
 .acl-recovery
+
+# ===== 本地覆盖（过程产物不入库，权威在 central-ai-assets 资产仓）=====
+CLAUDE.md
+openspec/*
+!openspec/config.yaml
+*.sql
+docs/
+.dsh/
+.agents/
+.workbuddy/
+.codebuddy/
+.trae/
+.claude/
+.cursor/
+.continue/
+.aider*
