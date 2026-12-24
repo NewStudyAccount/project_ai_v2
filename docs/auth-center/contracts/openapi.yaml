@@ -1,0 +1,1111 @@
+openapi: "3.1.1"
+info:
+  title: 统一认证中心页面与管理接口
+  version: "1.0.0-draft.3"
+  description: 中心 Bearer 接口只接受中心 SPA 获得且含 center.api 范围的 JWT，进程内复核授权。管理接口还须 center.admin 和当前管理员资格。目录接口使用独立的双重校验。OAuth/OIDC 端点见接入契约。所有响应禁止缓存。撤销后续期和敏感操作在下次检查时被拒绝，普通业务请求可能持续到 JWT 到期。
+servers:
+  - url: "https://auth.example.com"
+security:
+  - {bearerAccessToken: []}
+paths:
+  /api/v1/csrf:
+    get:
+      operationId: getCsrf
+      summary: 取得登录表单和中心 SSO 退出确认页使用的防伪令牌
+      security: []
+      responses:
+        '200':
+          description: 必要时创建中心登录 Cookie 上下文；不用于认证受保护 API
+          content:
+            application/json: {schema: {type: object, required: [token], properties: {token: {type: string, minLength: 1}}}}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /login:
+    post:
+      operationId: login
+      summary: 中心页面提交账号密码，成功后更换会话标识
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password, _csrf]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password, writeOnly: true}
+                _csrf: {type: string, writeOnly: true}
+                flowId:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  description: 恢复授权请求时必填，独立访问登录页时省略
+      responses:
+        '303':
+          description: 仅跳转到中心保存的授权上下文或工作台
+          headers: {Location: {required: true, schema: {type: string, format: uri-reference}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401':
+          description: 登录失败，表单导航返回带统一错误提示的登录页
+          content: {text/html: {schema: {type: string}}, application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        '403': {$ref: "#/components/responses/Error403"}
+        '429': {$ref: "#/components/responses/Error429"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/activate:
+    post:
+      operationId: activateAccount
+      summary: 用一次性激活码首次设置或重置密码
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, code, newPassword]
+              properties:
+                username: {type: string}
+                code: {type: string, writeOnly: true}
+                newPassword: {type: string, format: password, minLength: 15, maxLength: 128, writeOnly: true}
+      responses:
+        '204':
+          description: 设置成功，请重新登录
+        '400': {$ref: "#/components/responses/Error400"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '429': {$ref: "#/components/responses/Error429"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/me:
+    get:
+      operationId: currentUser
+      summary: 返回当前账号与已获准且启用的系统入口
+      responses:
+        '200':
+          description: 登录用户
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, systems]
+                properties:
+                  user: {$ref: "#/components/schemas/User"}
+                  systems: {type: array, items: {$ref: "#/components/schemas/System"}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+    patch:
+      operationId: updateCurrentUserProfile
+      summary: 本人编辑统一资料
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ProfilePatch"}}}}
+      responses:
+        '200': {description: 返回更新后的用户资料, content: {application/json: {schema: {$ref: "#/components/schemas/User"}}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/me/password:
+    put:
+      operationId: changeCurrentUserPassword
+      summary: 核验当前密码并改密，撤销全部会话和授权，保留准入
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: {type: string, format: password, writeOnly: true}
+                newPassword: {type: string, format: password, minLength: 15, maxLength: 128, writeOnly: true}
+      responses:
+        '204':
+          description: 密码已更新，全部既有会话和授权已撤销，需重新登录
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '429': {$ref: "#/components/responses/Error429"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/logout:
+    post:
+      operationId: endCenterSession
+      summary: 退出当前浏览器对应的中心 SSO 会话与全部关联授权
+      security:
+        - {centerSession: [], csrfHeader: []}
+      responses:
+        '204': {description: 撤销已提交并清除中心 Cookie}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/admin/users:
+    get:
+      operationId: listUsers
+      summary: 管理员按稳定游标查看账号
+      parameters:
+        - {$ref: "#/components/parameters/Cursor"}
+        - {$ref: "#/components/parameters/Limit"}
+      responses:
+        '200':
+          description: 按用户 ID 升序，末页省略 nextCursor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: {items: {type: array, items: {$ref: "#/components/schemas/User"}}, nextCursor: {type: string}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+    post:
+      operationId: createUser
+      summary: 管理员创建无准入的待激活普通账号
+      security:
+        - {bearerAccessToken: []}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, displayName]
+              properties: {username: {$ref: "#/components/schemas/Username"}, displayName: {$ref: "#/components/schemas/DisplayName"}}
+      responses:
+        '201':
+          description: 已创建，另行发放激活码
+          content: {application/json: {schema: {$ref: "#/components/schemas/User"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/users/{userId}:
+    parameters:
+      - {$ref: "#/components/parameters/UserId"}
+    get:
+      operationId: getUser
+      summary: 管理员查看单个用户账号
+      responses:
+        '200': {description: 用户账号, content: {application/json: {schema: {$ref: "#/components/schemas/User"}}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+    patch:
+      operationId: updateUserProfile
+      summary: 管理员编辑普通账号的统一资料
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/ProfilePatch"}}}}
+      responses:
+        '200': {description: 返回更新后的用户资料, content: {application/json: {schema: {$ref: "#/components/schemas/User"}}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/users/{userId}/activation-codes:
+    parameters:
+      - {$ref: "#/components/parameters/UserId"}
+    post:
+      operationId: issueActivationCode
+      summary: 按 pendingPurpose 发码或补发。ACTIVE 普通账号仅可发 RESET，立即撤销全部会话并返回待激活状态
+      security:
+        - {bearerAccessToken: []}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, version]
+              properties: {purpose: {type: string, enum: [ACTIVATE, RESET]}, version: {$ref: "#/components/schemas/Version"}}
+              additionalProperties: false
+      responses:
+        '201':
+          description: 仅展示一次，操作后重新获取账号版本
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expiresAt]
+                properties: {code: {type: string}, expiresAt: {type: string, format: date-time}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '429': {$ref: "#/components/responses/Error429"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/users/{userId}/status:
+    parameters:
+      - {$ref: "#/components/parameters/UserId"}
+    put:
+      operationId: changeUserStatus
+      summary: 停用普通账号并撤销所有准入、凭据和会话，或恢复为无准入的待激活账号
+      security:
+        - {bearerAccessToken: []}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, version]
+              properties: {status: {type: string, enum: [DISABLED, PENDING]}, version: {$ref: "#/components/schemas/Version"}}
+      responses:
+        '204': {description: 状态已更新}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/users/{userId}/access:
+    parameters:
+      - {$ref: "#/components/parameters/UserId"}
+    get:
+      operationId: listSystemAccess
+      summary: 管理员查看指定用户对所有登记系统的准入状态
+      responses:
+        '200':
+          description: 按系统标识排列，未授予过的系统版本为零
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [system, granted, version]
+                  properties:
+                    system: {$ref: "#/components/schemas/System"}
+                    granted: {type: boolean}
+                    version: {$ref: "#/components/schemas/Version"}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/users/{userId}/access/{systemKey}:
+    parameters:
+      - {$ref: "#/components/parameters/UserId"}
+      - {name: systemKey, in: path, required: true, schema: {type: string, minLength: 1}}
+    put:
+      operationId: setSystemAccess
+      summary: 为普通账号授予或撤销单一系统准入，禁止为停用账号授予准入
+      security:
+        - {bearerAccessToken: []}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [granted, version]
+              properties: {granted: {type: boolean}, version: {$ref: "#/components/schemas/Version"}}
+            example: {granted: true, version: 0}
+      responses:
+        '204':
+          description: 已生效，刷新准入清单
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/systems:
+    get:
+      operationId: listSystems
+      summary: 按 ID 升序查询系统
+      parameters:
+        - {$ref: "#/components/parameters/Cursor"}
+        - {$ref: "#/components/parameters/Limit"}
+      responses:
+        '200': {description: 按 ID 升序查询系统, content: {application/json: {schema: {$ref: "#/components/schemas/SystemPage"}}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+    post:
+      operationId: createSystem
+      summary: 登记停用状态的业务系统
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [systemKey, name, entryUrl]
+              properties:
+                systemKey:
+                  type: string
+                  minLength: 1
+                  maxLength: 64
+                  pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+                  not: {const: auth-center}
+                name: {type: string, minLength: 1, maxLength: 100}
+                entryUrl:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  format: uri
+                  pattern: "^https://"
+      responses:
+        '201': {description: 登记停用状态的业务系统, content: {application/json: {schema: {$ref: "#/components/schemas/SystemAdmin"}}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/systems/{id}:
+    get:
+      operationId: getSystem
+      summary: 查询系统详情
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      responses:
+        '200': {description: 查询系统详情, content: {application/json: {schema: {$ref: "#/components/schemas/SystemAdmin"}}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+    patch:
+      operationId: updateSystem
+      summary: 修改名称或入口，系统标识不可修改
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100}
+                entryUrl:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  format: uri
+                  pattern: "^https://"
+                version: {$ref: "#/components/schemas/Version"}
+              minProperties: 2
+      responses:
+        '200':
+          description: 修改名称或入口，系统标识不可修改
+          content: {application/json: {schema: {$ref: "#/components/schemas/SystemAdmin"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/systems/{id}/status:
+    put:
+      operationId: changeSystemStatus
+      summary: 启停系统，停用时撤销关联授权并保留准入
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/StatusChange"}}}}
+      responses:
+        '204':
+          description: 操作已完成，无响应体
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/clients:
+    get:
+      operationId: listClients
+      summary: 按注册 ID 升序列出业务客户端，排除中心 SPA
+      parameters:
+        - {$ref: "#/components/parameters/Cursor"}
+        - {$ref: "#/components/parameters/Limit"}
+      responses:
+        '200':
+          description: 按注册 ID 升序列出业务客户端，排除中心 SPA
+          content: {application/json: {schema: {$ref: "#/components/schemas/ClientPage"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+    post:
+      operationId: createClient
+      summary: 创建停用的业务客户端，机密客户端仅展示一次密钥
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - {$ref: "#/components/schemas/SpaRegistration"}
+                - {$ref: "#/components/schemas/ResourceRegistration"}
+      responses:
+        '201':
+          description: 创建停用的业务客户端，机密客户端仅展示一次密钥
+          content: {application/json: {schema: {$ref: "#/components/schemas/ClientCreated"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/clients/{id}:
+    get:
+      operationId: getClient
+      summary: 按内部注册 ID 查询业务客户端，不返回密钥
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      responses:
+        '200':
+          description: 按内部注册 ID 查询业务客户端，不返回密钥
+          content: {application/json: {schema: {$ref: "#/components/schemas/Client"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+    patch:
+      operationId: updateClient
+      summary: 业务 SPA 更新回调或范围，资源服务器更新目录开关
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [version]
+                  properties:
+                    version: {$ref: "#/components/schemas/Version"}
+                    redirectUris:
+                      type: array
+                      items:
+                        type: string
+                        minLength: 1
+                        maxLength: 512
+                        format: uri
+                        pattern: "^https://[^/?#*,@]+(?:/[^?#*,]*)?$"
+                      uniqueItems: true
+                      minItems: 1
+                      maxItems: 10
+                      description: 精确登记的 HTTPS 地址，服务端解析 URI 并核验归属，禁止用户信息、查询、片段、通配符和未编码的逗号
+                    scopes:
+                      type: array
+                      items: {type: string, minLength: 1, maxLength: 100}
+                      minItems: 3
+                      maxItems: 4
+                      uniqueItems: true
+                      description: 必须包含 openid、profile 和本系统的 <systemKey>.api，仅可增选 directory.read。服务端按绑定系统校验完整集合。
+                  minProperties: 2
+                - type: object
+                  additionalProperties: false
+                  required: [version, directoryEnabled]
+                  properties: {version: {$ref: "#/components/schemas/Version"}, directoryEnabled: {type: boolean}}
+      responses:
+        '200':
+          description: 业务 SPA 更新回调或范围，资源服务器更新目录开关
+          content: {application/json: {schema: {$ref: "#/components/schemas/Client"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/clients/{id}/status:
+    put:
+      operationId: changeClientStatus
+      summary: 启停业务客户端，停用 SPA 时撤销其授权
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      requestBody: {required: true, content: {application/json: {schema: {$ref: "#/components/schemas/StatusChange"}}}}
+      responses:
+        '204':
+          description: 操作已完成，无响应体
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/clients/{id}/secret-rotation:
+    post:
+      operationId: rotateClientSecret
+      summary: 仅资源服务器可轮换，旧密钥在事务提交时失效
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties: {version: {$ref: "#/components/schemas/Version"}}
+      responses:
+        '200':
+          description: 仅资源服务器可轮换，旧密钥在事务提交时失效
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: "#/components/schemas/ClientCreated"}
+                  - {type: object, required: [clientSecret]}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/me/sessions:
+    get:
+      operationId: listMySessions
+      summary: 按逻辑 ID 升序列出本人有效会话
+      parameters:
+        - {$ref: "#/components/parameters/Cursor"}
+        - {$ref: "#/components/parameters/Limit"}
+      responses:
+        '200':
+          description: 按逻辑 ID 升序列出本人有效会话
+          content: {application/json: {schema: {$ref: "#/components/schemas/SessionPage"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+    delete:
+      operationId: revokeAllMySessions
+      summary: 撤销本人全部设备会话及关联授权
+      responses:
+        '204':
+          description: 操作已完成，无响应体
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/me/sessions/{sessionId}:
+    delete:
+      operationId: revokeMySession
+      summary: 撤销本人指定会话及关联授权
+      parameters:
+        - {name: sessionId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      responses:
+        '204':
+          description: 操作已完成，无响应体
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/admin/users/{userId}/sessions:
+    get:
+      operationId: listUserSessions
+      summary: 按逻辑 ID 升序列出指定普通账号有效会话
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+        - {$ref: "#/components/parameters/Cursor"}
+        - {$ref: "#/components/parameters/Limit"}
+      responses:
+        '200':
+          description: 按逻辑 ID 升序列出指定普通账号有效会话
+          content: {application/json: {schema: {$ref: "#/components/schemas/SessionPage"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+    delete:
+      operationId: revokeAllUserSessions
+      summary: 撤销指定普通账号全部设备会话及关联授权
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      responses:
+        '204':
+          description: 操作已完成，无响应体
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/users/{userId}/sessions/{sessionId}:
+    delete:
+      operationId: revokeUserSession
+      summary: 撤销指定普通账号指定会话及关联授权
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+        - {name: sessionId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      responses:
+        '204':
+          description: 操作已完成，无响应体
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/admin/audit-events:
+    get:
+      operationId: listAuditEvents
+      summary: 按发生时间、事件 ID 倒序查询脱敏审计，时间区间左闭右开，默认最近 24 小时，最多 31 天
+      parameters:
+        - {$ref: "#/components/parameters/Cursor"}
+        - {$ref: "#/components/parameters/Limit"}
+        - {name: from, in: query, schema: {type: string, format: date-time}}
+        - {name: to, in: query, schema: {type: string, format: date-time}}
+        - {name: actorUserId, in: query, schema: {type: string, minLength: 1, maxLength: 64}}
+        - {name: action, in: query, schema: {type: string, minLength: 1, maxLength: 64}}
+        - {name: result, in: query, schema: {type: string, enum: [SUCCESS, DENIED, FAILURE]}}
+      responses:
+        '200':
+          description: 按发生时间、事件 ID 倒序查询脱敏审计，时间区间左闭右开，默认最近 24 小时，最多 31 天
+          content: {application/json: {schema: {$ref: "#/components/schemas/AuditPage"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /api/v1/directory/users:
+    get:
+      operationId: listDirectoryUsers
+      summary: 按 ID 升序列出本系统可见用户
+      parameters:
+        - {$ref: "#/components/parameters/Cursor"}
+        - {$ref: "#/components/parameters/Limit"}
+      responses:
+        '200':
+          description: 按 ID 升序列出本系统可见用户
+          content: {application/json: {schema: {$ref: "#/components/schemas/DirectoryPage"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      security:
+        - {resourceClient: [], delegatedUser: []}
+  /api/v1/directory/users/{userId}:
+    get:
+      operationId: getDirectoryUser
+      summary: 查询本系统可见用户，越界或不存在均返回 404
+      parameters:
+        - {name: userId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+      responses:
+        '200':
+          description: 查询本系统可见用户，越界或不存在均返回 404
+          content: {application/json: {schema: {$ref: "#/components/schemas/DirectoryUser"}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '404': {$ref: "#/components/responses/Error404"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      security:
+        - {resourceClient: [], delegatedUser: []}
+  /api/v1/directory/users/batch:
+    post:
+      operationId: batchDirectoryUsers
+      summary: 按输入顺序返回可见用户，忽略不可见和不存在的 ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userIds]
+              properties:
+                userIds:
+                  type: array
+                  items: {type: string, minLength: 1, maxLength: 64}
+                  minItems: 1
+                  maxItems: 100
+                  uniqueItems: true
+      responses:
+        '200':
+          description: 按输入顺序返回可见用户，忽略不可见和不存在的 ID
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/DirectoryUser"}}}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+      security:
+        - {resourceClient: [], delegatedUser: []}
+components:
+  securitySchemes:
+    bearerAccessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 仅接受中心 SPA 获取的 at+jwt 访问令牌，受众须包含 auth-center-api，范围须含 center.api。拒绝 ID Token 和刷新令牌。
+    centerSession: {type: apiKey, in: cookie, name: __Host-ac}
+    csrfHeader: {type: apiKey, in: header, name: X-CSRF-TOKEN}
+    resourceClient:
+      type: http
+      scheme: basic
+      description: 已启用目录能力的资源服务器机密客户端，仅限服务端
+    delegatedUser:
+      type: apiKey
+      in: header
+      name: X-User-Access-Token
+      description: 原始用户访问 JWT，必须获准 directory.read，不加 Bearer 前缀，禁止记录此请求头
+  parameters:
+    UserId: {name: userId, in: path, required: true, schema: {type: string, minLength: 1}}
+    Cursor:
+      name: cursor
+      in: query
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+        description: 首请求省略，后续传上页 nextCursor，绑定调用方和过滤条件
+    Limit: {name: limit, in: query, schema: {type: integer, default: 20, minimum: 1, maximum: 100}}
+  schemas:
+    Version:
+      type: integer
+      minimum: 0
+      description: 并发控制版本，冲突时重新读取
+      maximum: 4294967295
+    User:
+      type: object
+      required: [id, username, displayName, status, isAdmin, version, pendingPurpose, avatarUrl, phone, email]
+      properties:
+        id: {type: string, description: 不可变的主体标识 sub}
+        username: {$ref: "#/components/schemas/Username"}
+        displayName: {$ref: "#/components/schemas/DisplayName"}
+        status: {type: string, enum: [PENDING, ACTIVE, DISABLED]}
+        isAdmin: {type: boolean, readOnly: true}
+        version: {$ref: "#/components/schemas/Version"}
+        avatarUrl:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 512
+          format: uri
+          pattern: "^https://"
+        phone: {type: [string, "null"], minLength: 1, maxLength: 32}
+        email: {type: [string, "null"], minLength: 1, maxLength: 254, format: email}
+        pendingPurpose:
+          type: [string, "null"]
+          enum: [ACTIVATE, RESET, null]
+          readOnly: true
+          description: 仅待激活时有值，发码和补发必须匹配
+    System:
+      type: object
+      required: [systemKey, name, entryUrl, status]
+      properties:
+        systemKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          not: {const: auth-center}
+        name: {type: string, minLength: 1, maxLength: 100}
+        entryUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+          format: uri
+          pattern: "^https://"
+        status: {type: string, enum: [ENABLED, DISABLED]}
+    Error:
+      type: object
+      required: [code, message, traceId]
+      properties:
+        code:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - AUTHENTICATION_FAILED
+            - INVALID_TOKEN
+            - ACCESS_DENIED
+            - NOT_FOUND
+            - VERSION_CONFLICT
+            - STATE_CONFLICT
+            - DUPLICATE_KEY
+            - INVALID_CODE
+            - PASSWORD_REJECTED
+            - RATE_LIMITED
+            - DEPENDENCY_UNAVAILABLE
+            - INTERNAL_ERROR
+        message: {type: string}
+        traceId: {type: string}
+    Username:
+      type: string
+      pattern: "^[a-zA-Z0-9._-]{3,64}$"
+    DisplayName:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: "\\S"
+    ProfilePatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        displayName: {$ref: "#/components/schemas/DisplayName"}
+        avatarUrl:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 512
+          format: uri
+          pattern: "^https://"
+        phone: {type: [string, "null"], minLength: 1, maxLength: 32}
+        email: {type: [string, "null"], minLength: 1, maxLength: 254, format: email}
+        version: {$ref: "#/components/schemas/Version"}
+      minProperties: 2
+      description: 至少修改一项。省略保留原值，null 清空可选资料。登录名、状态和资格不可修改。
+    SystemAdmin:
+      type: object
+      additionalProperties: false
+      required: [id, systemKey, name, entryUrl, status, version]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 64}
+        systemKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"
+          not: {const: auth-center}
+        name: {type: string, minLength: 1, maxLength: 100}
+        entryUrl:
+          type: string
+          minLength: 1
+          maxLength: 512
+          format: uri
+          pattern: "^https://"
+        status: {type: string, enum: [ENABLED, DISABLED]}
+        version: {$ref: "#/components/schemas/Version"}
+    SystemPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/SystemAdmin"}}
+        nextCursor: {type: string, minLength: 1, maxLength: 512}
+    StatusChange:
+      type: object
+      additionalProperties: false
+      required: [status, version]
+      properties: {status: {type: string, enum: [ENABLED, DISABLED]}, version: {$ref: "#/components/schemas/Version"}}
+    SpaRegistration:
+      type: object
+      additionalProperties: false
+      required: [clientId, systemId, purpose, redirectUris, scopes]
+      properties:
+        clientId: {type: string, minLength: 1, maxLength: 100}
+        systemId: {type: string, minLength: 1, maxLength: 64}
+        purpose: {const: SYSTEM_SPA}
+        redirectUris:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+            format: uri
+            pattern: "^https://[^/?#*,@]+(?:/[^?#*,]*)?$"
+          uniqueItems: true
+          minItems: 1
+          maxItems: 10
+          description: 精确登记的 HTTPS 地址，服务端解析 URI 并核验归属，禁止用户信息、查询、片段、通配符和未编码的逗号
+        scopes:
+          type: array
+          items: {type: string, minLength: 1, maxLength: 100}
+          minItems: 3
+          maxItems: 4
+          uniqueItems: true
+          description: 必须包含 openid、profile 和本系统的 <systemKey>.api，仅可增选 directory.read。服务端按绑定系统校验完整集合。
+    ResourceRegistration:
+      type: object
+      additionalProperties: false
+      required: [clientId, systemId, purpose]
+      properties:
+        clientId: {type: string, minLength: 1, maxLength: 100}
+        systemId: {type: string, minLength: 1, maxLength: 64}
+        purpose: {const: RESOURCE_SERVER}
+        directoryEnabled: {type: boolean, default: false}
+    Client:
+      type: object
+      additionalProperties: false
+      required: [id, clientId, systemId, purpose, redirectUris, scopes, directoryEnabled, status, version]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 64}
+        clientId: {type: string, minLength: 1, maxLength: 100}
+        systemId: {type: string, minLength: 1, maxLength: 64}
+        purpose: {type: string, enum: [SYSTEM_SPA, RESOURCE_SERVER]}
+        redirectUris:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+            format: uri
+            pattern: "^https://"
+        scopes: {type: array, items: {type: string, minLength: 1, maxLength: 100}}
+        directoryEnabled: {type: boolean}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+        version: {$ref: "#/components/schemas/Version"}
+    ClientPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Client"}}
+        nextCursor: {type: string, minLength: 1, maxLength: 512}
+    ClientCreated:
+      type: object
+      additionalProperties: false
+      required: [client]
+      properties:
+        client: {$ref: "#/components/schemas/Client"}
+        clientSecret:
+          type: string
+          minLength: 1
+          maxLength: 256
+          readOnly: true
+          description: 仅机密客户端创建或轮换成功时一次性展示，不可回读
+      if: {properties: {client: {properties: {purpose: {const: RESOURCE_SERVER}}}}}
+      then: {required: [clientSecret]}
+      else: {not: {required: [clientSecret]}}
+    Session:
+      type: object
+      additionalProperties: false
+      required: [sessionId, deviceLabel, createdAt, lastSeenAt, expiresAt, current]
+      properties:
+        sessionId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 逻辑会话 ID，不能用作 Cookie
+        deviceLabel: {type: string, minLength: 1, maxLength: 100}
+        createdAt: {type: string, format: date-time}
+        lastSeenAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        current: {type: boolean}
+    SessionPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Session"}}
+        nextCursor: {type: string, minLength: 1, maxLength: 512}
+    AuditEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, occurredAt, actorType, actorUserId, actorRef, action, targetType, targetId, result, traceId]
+      properties:
+        eventId: {type: string, minLength: 1, maxLength: 64}
+        occurredAt: {type: string, format: date-time}
+        actorType: {type: string, enum: [USER, CLIENT, OPERATOR, SYSTEM, ANONYMOUS]}
+        actorUserId: {type: [string, "null"], minLength: 1, maxLength: 64}
+        actorRef: {type: [string, "null"], minLength: 1, maxLength: 100}
+        action: {type: string, minLength: 1, maxLength: 64}
+        targetType: {type: string, minLength: 1, maxLength: 32}
+        targetId: {type: [string, "null"], minLength: 1, maxLength: 100}
+        result: {type: string, enum: [SUCCESS, DENIED, FAILURE]}
+        traceId: {type: string, minLength: 1, maxLength: 64}
+    AuditPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AuditEvent"}}
+        nextCursor: {type: string, minLength: 1, maxLength: 512}
+    DirectoryUser:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties: {id: {type: string, minLength: 1, maxLength: 64}, displayName: {$ref: "#/components/schemas/DisplayName"}}
+    DirectoryPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/DirectoryUser"}}
+        nextCursor: {type: string, minLength: 1, maxLength: 512}
+  responses:
+    Error:
+      description: 其他服务错误，返回脱敏提示
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example:
+            code: INTERNAL_ERROR
+            message: 请求未能完成，请核对后重试
+            traceId: example-001
+    Error400: {description: 输入、密码策略或一次性码不符合要求, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Error401: {description: 凭据或令牌无效, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Error403: {description: 权限不足或来源不合法, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Error404: {description: 对象不存在或不可见, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Error409: {description: 状态、唯一键或并发版本冲突, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Error429:
+      description: 请求过于频繁
+      headers: {Retry-After: {required: true, description: 等待秒数, schema: {type: integer, minimum: 1}}}
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Error503: {description: 暂时无法确认状态或依赖不可用, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}

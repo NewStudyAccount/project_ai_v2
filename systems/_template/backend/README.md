@@ -2,13 +2,12 @@
 
 [系统说明](../README.md) · [项目结构](../../../PROJECT_STRUCTURE.md) · [固定版本](../../../TECH_STACK.md) · [接口契约](../contracts/README.md)
 
-本系统的后端负责业务规则、身份和权限校验、事务与数据访问，向前端提供 HTTP API。按[认证中心契约](../../../auth-center/contracts/README.md)接入统一认证，在本系统内判断具体操作权限与数据归属。以下目录相对于本系统根目录，按需创建。
+本系统的后端负责业务规则、身份和权限校验、事务与数据访问，向前端提供 HTTP API。按[认证中心契约](../../../docs/auth-center/contracts.md)接入统一认证，在本系统内判断具体操作权限与数据归属。以下目录相对于本系统根目录，按需创建。
 
 ## 目录树
 
 ```text
 backend/
-├── README.md
 ├── pom.xml
 ├── mvnw
 ├── mvnw.cmd
@@ -51,14 +50,18 @@ backend/
 
 ## 配置与迁移
 
-按[全项目固定版本](../../../TECH_STACK.md)第 2.4 节引入业务后端和两类后端的公共依赖。对照[业务系统配置示例](../../../auth-center/TECH_STACK.md)和[接入契约](../../../auth-center/contracts/README.md)配置 Spring Security OAuth2 Client 与 Spring Session。业务后端启用 PKCE，持有令牌并校验中心返回的身份。对受保护请求执行内省及本地授权，按 `(iss, sub)` 匹配本地主体。业务前端不直接接收令牌。
+按[统一技术栈](../../../TECH_STACK.md)第 2.4 节和[接入契约](../../../docs/auth-center/contracts.md)配置 Spring Security Resource Server。业务 API 使用 Bearer JWT，不建立浏览器登录会话。
+
+- 本地验证签名、类型、发行方、受众、客户端、有效期和 scope，按 `(iss, sub)` 检查本地操作权限与资源归属。普通操作无需内省。
+- 后端按接口和业务动作判定敏感级别。敏感或未分类的受保护操作还须用服务端凭据向中心内省同一枚 JWT。每次操作独立检查，禁止复用上一次结果。令牌无效返回 401，权限不足返回 403，内省不可用返回 503。
+- 显式校验 `now < exp`，禁止默认过期宽限。公钥不可用且刷新失败时返回 503。按[目录契约](../../../docs/auth-center/contracts.md)使用服务端凭据与用户 JWT 限定人员可见范围，不记录敏感请求头。
+- 登记普通与敏感操作并覆盖撤销前后及中心故障场景。仅做本地验证的请求可能在中心撤销后继续通过，直至 JWT 到期。
 
 - 使用 Java 21 和 Spring Boot 3。通过 Spring Cloud 与 Spring Cloud Alibaba 接入 Nacos，以系统标识作为默认服务名，登记各环境配置。通过 Spring Security 接入统一认证并实施本系统的业务授权。
 - 使用 MyBatis-Plus 操作 MySQL 8。常规读写使用 `BaseMapper`，自定义 XML 放入 `src/main/resources/mapper/<module>/`。按业务范围约束读写条件，分页查询限制每页记录数。
 - Redis 缓存键以 `<环境>:<系统标识>:` 开头，说明过期时间、数据更新后的失效方式和缓存不可用时的行为。
 
 - `application.yaml` 存放非敏感默认值，通过环境变量注入凭证。测试使用独立配置与隔离数据。
-- 启用 Flyway 后，新迁移按 `V<版本>__<描述>.sql` 命名。当前仓库忽略 `*.sql`，首次启用时仅为正式迁移目录配置跟踪例外，检查实际文件是否出现在 Git 变更中。数据库导出和临时脚本继续忽略。
 
 ## 验证
 

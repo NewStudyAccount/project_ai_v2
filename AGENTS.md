@@ -13,27 +13,33 @@
 
 ## 2. 初始化与技术选型
 
-先确定目标系统。`<系统根>` 指统一认证中心 `auth-center/` 或具体业务系统 `systems/<系统标识>/`。先读该系统的 `README.md`，再按任务读取对应目录说明。仓库根目录不创建统一的 `frontend/`、`backend/` 或 `contracts/`。
+先确定目标系统。`<系统根>` 指统一认证中心 `auth-center/` 或具体业务系统 `systems/<系统标识>/`。系统说明和设计文档放在 `docs/<系统标识>/`，系统根目录只放代码及其运行所需文件。仓库根目录不创建统一的 `frontend/`、`backend/` 或 `contracts/`。
 
 | 任务 | 必读文档 |
 | --- | --- |
 | 了解项目边界、定位文件、新增模块 | [项目结构](PROJECT_STRUCTURE.md) |
 | 初始化、选用组件、调整版本 | [技术栈与固定版本](TECH_STACK.md) |
-| 统一登录、身份认证、系统接入 | [认证中心](auth-center/README.md)、[认证技术栈与配置](auth-center/TECH_STACK.md)及[认证契约](auth-center/contracts/README.md) |
+| 统一登录、身份认证、系统接入 | [认证中心说明](docs/auth-center/README.md)、[统一技术栈](TECH_STACK.md)及[认证契约](docs/auth-center/contracts.md) |
 | 定位或新增业务系统 | [业务系统清单](systems/README.md) 与 [系统模板](systems/_template/README.md) |
-| Java 后端开发 | `<系统根>/backend/README.md` |
-| Vue 前端开发 | `<系统根>/frontend/README.md` |
-| HTTP 接口变更、跨系统联调 | 提供方的 `<系统根>/contracts/README.md` 和受影响调用方的系统说明 |
+| Java 后端开发 | `docs/<系统标识>/APP_STRUCTURE.md`（如有）及对应系统代码 |
+| Vue 前端开发 | `docs/<系统标识>/APP_STRUCTURE.md`（如有）及对应系统代码 |
+| HTTP 接口变更、跨系统联调 | 提供方在 `docs/<系统标识>/` 的契约说明及接口定义 |
 
-认证中心和各业务后端统一使用 Java 21、Spring Boot 3、Spring Cloud、Spring Cloud Alibaba、Nacos、Spring Security、MyBatis-Plus、MySQL 8 和 Redis。具体版本与 Maven 坐标以[技术栈与固定版本](TECH_STACK.md)为准。已有构建配置和版本表不一致时，先列出偏差，按当前任务范围处理，避免在业务改动中隐式升级。
+认证中心采用 Java 21、Spring Boot 3、Spring Security、Spring Authorization Server 和 MyBatis-Plus，作为单体应用提供 Vue 页面和 API；不引入微服务拆分、Spring Cloud 或 Nacos。业务后端按项目基线采用 Spring Cloud、Spring Cloud Alibaba 和 Nacos。具体版本与 Maven 坐标以[技术栈与固定版本](TECH_STACK.md)为准。已有构建配置和版本表不一致时，先列出偏差，按当前任务范围处理，避免在业务改动中隐式升级。
 
-- 新建业务系统时复制 `systems/_template/` 到 `systems/<系统标识>/`，更新业务系统清单。在新系统的 `README.md` 写明职责、接入依赖、环境要求、启动顺序和验证命令。模板中不写入具体系统的业务代码。
+- 新建业务系统时复制 `systems/_template/` 到 `docs/<系统标识>/`，在 `systems/<系统标识>/` 初始化源码，更新业务系统清单。在 `docs/<系统标识>/README.md` 写明职责、接入依赖、环境要求、启动顺序和验证命令。模板中不写入具体系统的业务代码。
 - 只修改任务涉及的系统。统一登录由认证中心提供，业务后端校验身份和本系统的业务权限。跨系统调用遵循提供方的契约，不复制维护多份接口定义。
-- 服务发现和配置管理使用 Nacos，数据访问使用 MyBatis-Plus 与 MySQL，缓存使用 Redis。新增运行时依赖前检查现有能力，说明用途和维护成本。前端只使用项目选定的包管理器并提交对应锁文件。
+- 业务系统服务发现和配置管理使用 Nacos。认证中心作为单体应用使用 Spring Boot 外部化配置，不接入 Nacos。数据访问使用 MyBatis-Plus 与 MySQL，认证中心必须使用 Redis 保存 Spring Session 和限流计数，业务缓存按需配置。新增运行时依赖前检查现有能力，说明用途和维护成本。前端只使用项目选定的包管理器并提交对应锁文件。
 - 只创建当前需求需要的目录和代码。没有明确需求时，不预建业务模块、通用框架或微服务。
+
+### 本地开发与联调环境
+
+- **所有系统共用本机虚拟机。** MySQL、Redis、Nacos 等基础组件均部署在用户本机的虚拟机上，虚拟机 IP 为 `192.168.99.100`。从宿主机访问这些组件时，通过环境配置指定该地址，不使用 `localhost` 或 `127.0.0.1`。各组件的端口和凭据以实际环境配置为准。
+- **当前虚拟机未启动。** 后续联调前先确认虚拟机及所需组件的运行状态。虚拟机未启动时，继续执行不依赖这些组件的检查，交付时注明未执行的集成测试和联调项。
 
 ## 3. 实施边界
 
+- **不做 Demo。** 按已确认的需求和验收条件实现可实际使用的功能。禁止用演示工程、静态原型、占位逻辑、模拟接口或硬编码结果代替正式实现。测试和临时联调可使用隔离的模拟数据或服务，但不得接入正式运行环境，也不得将模拟验证视为真实联调通过。
 - 围绕验收条件做最小完整改动。修复缺陷时先复现或补充失败用例，再修复根因。避免顺手重构、全库格式化或无关依赖升级。
 - 优先使用仓库已有的格式化与静态检查配置。新增文本文件采用 UTF-8。注释解释业务约束、取舍和易错原因，避免逐行复述代码。
 - 不擅自覆盖或回退已有改动。未经用户授权，不执行提交、推送、强制重置、批量清理、发布部署或共享环境的数据变更。
@@ -42,7 +48,7 @@
 ## 4. Java 后端
 
 - 接入 Spring Cloud 与 Spring Cloud Alibaba 时使用项目规定的 BOM。通过 Spring Security 实现身份校验和访问控制。业务系统按认证中心契约接入，保留自己的业务授权规则。
-- 新服务在系统说明中登记 Nacos 服务名、命名空间、Group、Data ID 和所需配置项。缓存设计明确 Redis 键前缀、过期及失效策略。不得依赖其他系统的私有配置、缓存键或数据库表。
+- 新业务服务在系统说明中登记 Nacos 服务名、命名空间、Group、Data ID 和所需配置项。认证中心不拆分微服务，不登记 Nacos 服务。缓存设计明确 Redis 键前缀、过期及失效策略。不得依赖其他系统的私有配置、缓存键或数据库表。
 
 - 优先按业务模块组织。接口层负责请求校验、身份上下文和响应映射，应用服务编排用例与事务，业务规则集中维护，数据访问层负责持久化。简单功能允许合并职责，避免空转发层。
 - 类和接口用 `UpperCamelCase`，方法和变量用 `lowerCamelCase`，常量用 `UPPER_SNAKE_CASE`，包名全小写。优先构造器注入，明确可空性，避免用无类型的 Map 传递稳定业务结构。
@@ -85,7 +91,7 @@
 | 数据迁移 | 在隔离环境验证迁移前后数据、约束和恢复方案 |
 | 仅文档或规范 | 检查路径、示例、规则一致性、文件跟踪状态和差异格式 |
 
-交付前检查 `git status --short`、`git diff` 和 `git diff --check`。单独检查未跟踪文件和已暂存改动。当前仓库的 `.gitignore` 忽略了 `docs/`、`*.sql` 和部分 AI 工具配置，新增交付文件时用 `git check-ignore -v <路径>` 核对。不要擅自绕过忽略规则。
+交付前检查 `git status --short`、`git diff` 和 `git diff --check`。单独检查未跟踪文件和已暂存改动。当前仓库的 `.gitignore` 默认忽略 `docs/*`、`*.sql` 和部分 AI 工具配置，已为 `docs/auth-center/` 设置例外，新增交付文件时用 `git check-ignore -v <路径>` 核对。不要擅自绕过忽略规则。
 
 完成后简要说明以下内容，简单任务可合并表述。
 

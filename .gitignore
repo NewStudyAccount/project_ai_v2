@@ -15,7 +15,10 @@ CLAUDE.md
 openspec/*
 !openspec/config.yaml
 *.sql
-docs/
+docs/*
+!docs/auth-center/
+docs/auth-center/*
+!docs/auth-center/**
 .dsh/
 .agents/
 .workbuddy/

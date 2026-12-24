@@ -1,29 +1,29 @@
 # 技术栈、组件与固定版本
 
-[项目结构](PROJECT_STRUCTURE.md) · [统一认证中心](auth-center/README.md) · [认证配置与实现要求](auth-center/TECH_STACK.md) · [业务系统清单](systems/README.md)
+[项目结构](PROJECT_STRUCTURE.md) · [统一认证中心](docs/auth-center/README.md) · [认证契约](docs/auth-center/contracts.md) · [业务系统清单](systems/README.md)
 
-已确定后端采用 Java 21、Spring Boot 3、Spring Cloud、Spring Cloud Alibaba、Nacos、Spring Security、MyBatis-Plus、MySQL 8 和 Redis，前端采用 Vue。下表固定初始化使用的具体版本。仓库目前处于规范阶段，尚未创建应用工程或部署基础服务。
+业务后端采用 Java 21、Spring Boot 3、Spring Cloud、Spring Cloud Alibaba、Nacos、Spring Security、MyBatis-Plus、MySQL 8 和 Redis；统一认证中心采用 Java 21、Spring Boot 3、Spring Security、Spring Authorization Server、MyBatis-Plus、MySQL 和 Redis。认证中心是前后端一体的单体应用，不拆微服务，不接入 Spring Cloud 或 Nacos。下表固定初始化使用的具体版本。仓库尚未创建应用工程。
 
-统一登录采用 OpenID Connect 1.0（OIDC）和 OAuth 2.0 授权码流程。认证中心用 Spring Authorization Server 签发令牌并管理系统准入，各业务系统用 Spring Security OAuth2 Client 接入，独立维护角色、菜单、操作与数据权限。
+统一登录采用 OpenID Connect 1.0（OIDC）和 OAuth 2.0 授权码 + PKCE。认证中心用 Spring Authorization Server 签发令牌并管理系统准入；各业务 Vue 应用作为公共客户端，业务 API 用 Spring Security Resource Server 验证 access token，并独立维护角色、菜单、操作与数据权限。
 
-本表适用于认证中心和所有业务系统。下文 `backend/`、`frontend/`、`contracts/` 均相对于各自的系统根目录，即 `auth-center/` 或 `systems/<系统标识>/`。各系统独立维护工程配置、锁文件和接口版本。升级公共基线时逐个核对受影响的系统，在各系统目录执行验证。
+Java 与 Vue 的版本基线适用于认证中心和业务系统；Spring Cloud、Spring Cloud Alibaba、Nacos 及业务资源服务器依赖仅适用于业务系统。业务系统使用 `backend/`、`frontend/` 源码目录；认证中心在根目录维护一个 Maven 应用，Vue 源码放在 `auth-center/ui/`，构建输出并入同一 JAR。系统接口定义位于 `docs/<系统标识>/contracts/`。各系统独立维护工程配置、锁文件和接口版本。
 
 ## 1. 运行与构建环境
 
 | 技术 | 固定版本 | 约束位置 |
 | --- | --- | --- |
 | [Eclipse Temurin JDK](https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2) | `21.0.13.1+2` | 开发与 CI 固定相同发行版及构建号，Maven 编译目标为 `21` |
-| [Apache Maven](https://maven.apache.org/download.cgi) | `3.9.16` | `backend/.mvn/wrapper/maven-wrapper.properties` 的 `distributionUrl` |
+| [Apache Maven](https://maven.apache.org/download.cgi) | `3.9.16` | 各 Maven 工程 `.mvn/wrapper/maven-wrapper.properties` 的 `distributionUrl` |
 | [Maven Wrapper](https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.3.4/) | `3.3.4` | 随项目提交 Wrapper 脚本和配置 |
-| [Node.js](https://nodejs.org/en/download/archive/v22.24.0) | `22.24.0` | `frontend/.nvmrc` 与 `package.json` 的 `engines.node` |
+| [Node.js](https://nodejs.org/en/download/archive/v22.24.0) | `22.24.0` | 中心 `ui/` 或业务 `frontend/` 下的 `.nvmrc` 与 `package.json` 的 `engines.node` |
 | npm | `10.9.9` | `package.json` 中设置 `"packageManager": "npm@10.9.9"`，CI 校验实际版本 |
-| [OpenAPI](https://spec.openapis.org/oas/v3.1.1.html) | `3.1.1` | `contracts/openapi/openapi.yaml` 的 `openapi` 字段 |
+| [OpenAPI](https://spec.openapis.org/oas/v3.1.1.html) | `3.1.1` | `docs/<系统标识>/contracts/openapi.yaml` 的 `openapi` 字段 |
 
 ## 2. Java 后端
 
 ### 2.1 框架与依赖管理
 
-各系统的 `backend/pom.xml` 继承下表的 Spring Boot 父工程，设置 `java.version` 为 `21`。在 `dependencyManagement` 中依次导入 Spring Cloud 和 Spring Cloud Alibaba 的 BOM，均使用 `type=pom`、`scope=import`。BOM 只管理版本，实际用到的 Starter 在 `dependencies` 中声明。
+认证中心的 `auth-center/pom.xml` 和业务系统的 `backend/pom.xml` 继承下表的 Spring Boot 父工程并设置 `java.version` 为 `21`。业务系统后端在 `dependencyManagement` 中导入 Spring Cloud 和 Spring Cloud Alibaba BOM，均使用 `type=pom`、`scope=import`。认证中心只使用 Spring Boot 依赖管理，不导入 Spring Cloud BOM。BOM 只管理版本，实际用到的 Starter 在 `dependencies` 中声明。
 
 | 技术 | 固定版本 | Maven 坐标 |
 | --- | --- | --- |
@@ -38,6 +38,8 @@
 
 ### 2.2 基础服务与客户端
 
+本地开发时，所有系统使用的基础组件均部署在用户本机的虚拟机上。虚拟机地址和联调前的检查要求见[本地开发与联调环境](AGENTS.md#本地开发与联调环境)。下表为项目选定版本，实际安装版本待虚拟机启动后核对。
+
 服务端版本在部署配置中固定，客户端版本由各系统 Maven 工程管理。两者分别核对，尤其注意 MySQL Server 与 Connector/J 的版本号不同。
 
 | 基础服务 | 服务端固定版本 | 应用侧组件及固定版本 | 职责 |
@@ -46,9 +48,9 @@
 | [MySQL](https://dev.mysql.com/doc/relnotes/mysql/8.4/en/news-8-4-13-1.html) | `8.4.13.1` | `com.mysql:mysql-connector-j` 版本 `9.7.0` | 关系型业务数据及事务 |
 | [Redis](https://github.com/redis/redis/releases/tag/8.12.2) | `8.12.2` | Spring Data Redis `3.5.13`、Lettuce `6.6.0.RELEASE` | 缓存和有明确有效期的临时状态 |
 
-- **Nacos**　使用 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-discovery` 和 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-config`，均由 [Alibaba BOM](https://repo.maven.apache.org/maven2/com/alibaba/cloud/spring-cloud-alibaba-dependencies/2025.0.0.0/spring-cloud-alibaba-dependencies-2025.0.0.0.pom) 固定为 `2025.0.0.0`。客户端随 BOM。依据[服务端兼容说明](https://www.nacos.io/docs/latest/manual/admin/upgrading/)，3.x 服务端兼容 3.x 客户端。按环境划分命名空间，各系统使用唯一服务名，显式记录 Group 和 Data ID，按[接入指南](https://sca.aliyun.com/docs/2025.x/user-guide/nacos/quick-start/)配置加载。
+- **Nacos**　仅业务系统使用 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-discovery` 和 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-config`，均由 [Alibaba BOM](https://repo.maven.apache.org/maven2/com/alibaba/cloud/spring-cloud-alibaba-dependencies/2025.0.0.0/spring-cloud-alibaba-dependencies-2025.0.0.0.pom) 固定为 `2025.0.0.0`。认证中心使用 Spring Boot 外部化配置，不接入 Nacos。业务系统按环境划分命名空间，各自使用唯一服务名，显式记录 Group 和 Data ID。
 - **MyBatis-Plus**　按[官方安装说明](https://baomidou.com/getting-started/install/)使用 Boot 3 专用 Starter，避免重复引入其他 MyBatis Starter。启用[分页插件](https://baomidou.com/plugins/pagination/)时添加 `com.baomidou:mybatis-plus-jsqlparser` 版本 `3.5.19`。各系统分别维护自己的表和迁移。
-- **Redis**　通过 `spring-boot-starter-data-redis` 接入。键名按 `<环境>:<系统标识>:<用途>:<业务键>` 区分，记录过期时间、失效策略和服务不可用时的处理方式。会话存储与撤销依据见[认证数据模型](auth-center/backend/DATA_MODEL.md)。
+- **Redis**　通过 `spring-boot-starter-data-redis` 接入。键名按 `<环境>:<系统标识>:<用途>:<业务键>` 区分，记录过期时间、失效策略和服务不可用时的处理方式。会话存储与撤销依据见[认证数据模型](docs/auth-center/DATA_MODEL.md)。
 
 ### 2.3 Spring Boot 管理的组件
 
@@ -65,43 +67,45 @@
 | SLF4J / Logback | `2.0.18` / `1.5.34` | 日志接口与实现 |
 | `spring-boot-starter-test` / `spring-security-test` | `3.5.16` / `6.5.11` | 应用测试和授权测试，限定 `test` 作用域 |
 | JUnit Jupiter / Mockito | `5.12.2` / `5.17.0` | 单元测试与依赖替身 |
-| `org.flywaydb:flyway-core`、`org.flywaydb:flyway-mysql` | `11.7.2` | 采用 Flyway 管理 MySQL 迁移时一同引入 |
 
 ### 2.4 统一认证与业务系统接入
 
-本节是认证相关依赖的版本来源。先引入第 2.3 节的 Web、Security 和 Redis Starter，再按应用角色选择下表中的直接依赖。除 Bouncy Castle 外，版本随 Spring Boot 父工程及其导入的 [Spring Session BOM](https://repo.maven.apache.org/maven2/org/springframework/session/spring-session-bom/3.5.7/spring-session-bom-3.5.7.pom) 管理。
+本节是认证相关依赖的版本来源。先引入第 2.3 节的 Web、Security 和 Redis Starter，再按应用角色选择下表中的直接依赖。认证中心单体应用只使用 Spring Boot 依赖管理；认证中心必须使用 Redis。Spring Session 保存浏览器登录上下文，限流使用独立命名空间。MySQL 保存逻辑会话及授权，故障处理见[数据模型](docs/auth-center/DATA_MODEL.md)。
 
 | 应用范围 | Maven 坐标 | 固定版本 | 引入方式及用途 |
 | --- | --- | --- | --- |
 | 认证中心 | `org.springframework.boot:spring-boot-starter-oauth2-authorization-server` | `3.5.16` | 直接声明，提供授权服务器 |
 | 认证中心 | `org.springframework.security:spring-security-oauth2-authorization-server` | `1.5.8` | 由[授权服务器 Starter](https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-starter-oauth2-authorization-server/3.5.16/spring-boot-starter-oauth2-authorization-server-3.5.16.pom)引入，启用 OIDC 和令牌管理 |
 | 认证中心 | `org.bouncycastle:bcprov-jdk18on` | `1.87` | 直接声明并显式固定，支持 Spring Security 的 Argon2id 密码编码 |
-| 业务后端 | `org.springframework.boot:spring-boot-starter-oauth2-client` | `3.5.16` | 直接声明，接入统一登录 |
-| 业务后端 | `org.springframework.security:spring-security-oauth2-client` | `6.5.11` | 由[客户端 Starter](https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-starter-oauth2-client/3.5.16/spring-boot-starter-oauth2-client-3.5.16.pom)引入，处理回调、换码和续期 |
-| 两类后端 | `org.springframework.security:spring-security-oauth2-jose` | `6.5.11` | 随对应 Starter 引入，用于 ID Token 签发或验证 |
-| 两类后端 | `org.springframework.session:spring-session-data-redis` | `3.5.7` | 直接声明，各系统独立保存浏览器会话 |
+| 业务后端 | `org.springframework.boot:spring-boot-starter-oauth2-resource-server` | `3.5.16` | 直接声明，本地验证 JWT access token，敏感操作另行调用内省端点 |
+| 认证中心 | `org.springframework.session:spring-session-data-redis` | `3.5.7` | 必须引入，跨实例共享中心登录上下文 |
+| 认证中心与业务后端 | `org.springframework.security:spring-security-oauth2-jose` | `6.5.11` | 随对应 Starter 引入，支持 ID Token 签发或资源令牌验证 |
 
 | 设计项 | 首期约定 |
 | --- | --- |
-| 登录与客户端 | 内部员工账号密码登录。每套业务系统的 Java 后端兼任浏览器服务端代理（BFF），以机密客户端身份使用授权码和 PKCE `S256` |
-| 令牌 | ID Token 用于验证登录身份。访问令牌采用不透明引用格式，每次受保护请求执行令牌内省。刷新令牌由服务端轮换 |
-| 会话与撤销 | Spring Session 与 Redis 保存各站点会话。MySQL 保存准入、授权及撤销状态。业务系统通过认证协议校验身份 |
+| 登录与客户端 | 内部员工账号密码登录。Vue 是公共客户端，使用授权码 + PKCE `S256`；业务 API 作为资源服务器 |
+| 令牌 | SAS 签发短期 JWT access token。业务 API 本地验签，敏感操作额外实时内省。认证中心通过 SAS 扩展统一签发、轮换和撤销公共客户端的 refresh token |
+| 部署与会话 | 认证中心是单体 Spring Boot 应用，内置提供 Vue 构建资源。中心 SSO Cookie 与 API Bearer token 分工；业务 API 不维护浏览器会话 |
 | 权限 | 中心判断账号状态和系统准入。业务后端按 `(iss, sub)` 定位用户，再校验本地业务权限 |
 
-实现时对照[认证配置与实现要求](auth-center/TECH_STACK.md)、[协议契约](auth-center/contracts/README.md)和[会话规则](auth-center/DESIGN.md)。修改版本只更新本表及已初始化工程的构建配置，避免在业务系统模板中复制版本号。
+实现时对照本文件的统一版本和依赖约束、[协议契约](docs/auth-center/contracts.md)及[会话规则](docs/auth-center/DESIGN.md)。本文件是仓库唯一的技术栈与固定版本来源；系统文档只记录系统特有的使用方式和配置，不复制版本表。
+
+认证中心在 [SAS 令牌配置](https://docs.spring.io/spring-authorization-server/reference/core-model-components.html)中指定 `OAuth2TokenFormat.SELF_CONTAINED`，通过 `OAuth2TokenCustomizer<JwtEncodingContext>` 仅定制 access token 的头部和声明。换码与刷新使用相同的签发规则。ID Token 保留独立的 OIDC 受众及用途。
+
+业务后端按 [Spring Security JWT 资源服务器](https://docs.spring.io/spring-security/reference/6.5/servlet/oauth2/resource-server/jwt.html)配置 `JwtDecoder` 和访问令牌校验器。显式覆盖默认的 60 秒时间容差，保留签名、类型、发行方和受众校验，统一以 UTC 检查 `nbf ≤ now < exp`（`nbf` 存在时才校验）。到达 `exp` 时即拒绝，中心也执行相同边界。敏感操作由后端在本地校验通过后调用内省端点，按[接入契约](docs/auth-center/contracts.md)处理结果。普通操作只依赖本地验签与业务授权，撤销窗口见[会话规则](docs/auth-center/DESIGN.md)。
 
 ### 2.5 首次联调
 
-1. 在对应后端查看 `.\mvnw.cmd help:effective-pom` 和 `.\mvnw.cmd dependency:tree`，核对三份 BOM、Security、MyBatis-Plus、Nacos 客户端及数据驱动版本。按第 2.4 节分别核对授权服务器、OAuth2 客户端及 Spring Session 的最终解析版本。
-2. 验证 Nacos 配置读取、注册与发现，确保不同系统和环境不会读取对方的私有配置。
+1. 在认证中心核对 Spring Boot、Authorization Server 和 Session 依赖；在业务后端查看 `mvnw help:effective-pom` 与 `mvnw dependency:tree`，核对 Spring Cloud、Alibaba BOM、Resource Server、MyBatis-Plus 及 Nacos 客户端版本。
+2. 验证业务系统的 Nacos 配置读取、注册与发现，确保不同系统和环境不会读取对方的私有配置。认证中心核对 Spring Boot 外部化配置，不依赖 Nacos。
 3. 用 MySQL 验证 Mapper 查询、分页及事务回滚，用 Redis 验证缓存命中、过期和异常处理。
-4. 依据[首期联调清单](auth-center/ACCEPTANCE.md)验证中心登录、业务系统身份校验、权限拒绝和跨系统访问隔离。
+4. 依据[首期联调清单](docs/auth-center/ACCEPTANCE.md)验证中心登录、业务系统身份校验、权限拒绝和跨系统访问隔离。
 
 ## 3. Vue 前端
 
 表中名称对应 npm 包名。请求层使用浏览器内置 Fetch API。开发工具放入 `devDependencies`，运行时依赖放入 `dependencies`。
 
-认证中心和业务前端都由同站点的 Java 后端管理会话。认证中心使用 Vue Router 组织登录、激活、工作台和管理员页面。业务前端通过顶层导航发起登录，按本站接口读取当前用户与菜单。首期无需引入浏览器端 OIDC SDK，禁止将令牌或客户端密钥放入 Pinia、浏览器存储或 `VITE_` 环境变量。
+认证中心 Vue 资源由认证中心 Spring Boot 单体应用提供。认证中心前端和业务前端均使用授权码 + PKCE，按 OAuth 令牌调用 API。浏览器 OIDC 客户端实现需在工程初始化时选定并固定版本；令牌不写入 Pinia、Web Storage 或 `VITE_` 环境变量，客户端密钥不得进入前端构建产物。
 
 | npm 包名 | 固定版本 | 用途 | 依赖类型 |
 | --- | --- | --- | --- |
