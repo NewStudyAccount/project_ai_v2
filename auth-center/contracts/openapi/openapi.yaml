@@ -1,0 +1,295 @@
+openapi: 3.1.1
+info:
+  title: 统一认证中心页面与管理接口
+  version: 1.0.0-draft.1
+  description: 同源网页接口。所有响应禁止缓存，协议端点见上级目录的接入契约。管理操作须具备中心管理员权限。账号状态及发码操作只适用于普通账号。
+servers:
+  - url: https://auth.example.com
+security:
+  - centerSession: []
+paths:
+  /api/v1/csrf:
+    get:
+      operationId: getCsrf
+      summary: 取得当前浏览器会话的防伪令牌
+      security: []
+      responses:
+        '200':
+          description: 必要时创建匿名会话
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token]
+                properties:
+                  token: {type: string, minLength: 1}
+        default: {$ref: '#/components/responses/Error'}
+  /login:
+    post:
+      operationId: login
+      summary: 中心页面提交账号密码，成功后更换会话标识
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [username, password, _csrf]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password, writeOnly: true}
+                _csrf: {type: string, writeOnly: true}
+      responses:
+        '303':
+          description: 仅跳转到中心保存的授权上下文或工作台
+          headers:
+            Location: {required: true, schema: {type: string, format: uri-reference}}
+        '401':
+          description: 登录失败，表单导航返回带统一错误提示的登录页
+          content:
+            text/html:
+              schema: {type: string}
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/activate:
+    post:
+      operationId: activateAccount
+      summary: 用一次性激活码首次设置或重置密码
+      security:
+        - csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, code, newPassword]
+              properties:
+                username: {type: string}
+                code: {type: string, writeOnly: true}
+                newPassword: {type: string, format: password, minLength: 15, maxLength: 128, writeOnly: true}
+      responses:
+        '204': {description: 设置成功，请重新登录}
+        '400': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/me:
+    get:
+      operationId: currentUser
+      summary: 返回当前账号与已获准且启用的系统入口
+      responses:
+        '200':
+          description: 登录用户
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, systems]
+                properties:
+                  user: {$ref: '#/components/schemas/User'}
+                  systems:
+                    type: array
+                    items: {$ref: '#/components/schemas/System'}
+        '401': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/logout:
+    post:
+      operationId: endCenterSession
+      summary: 退出当前浏览器对应的中心会话与全部关联授权
+      security:
+        - centerSession: []
+          csrfHeader: []
+      responses:
+        '204': {description: 撤销已提交并清除中心 Cookie}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/admin/users:
+    get:
+      operationId: listUsers
+      summary: 管理员按稳定游标查看账号
+      parameters:
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 20, minimum: 1, maximum: 100}}
+      responses:
+        '200':
+          description: 按用户 ID 升序，末页省略 nextCursor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/User'}}
+                  nextCursor: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createUser
+      summary: 管理员创建无准入的待激活普通账号
+      security:
+        - centerSession: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, displayName]
+              properties:
+                username: {type: string, pattern: '^[a-zA-Z0-9._-]{3,64}$'}
+                displayName: {type: string, minLength: 1, maxLength: 100}
+      responses:
+        '201':
+          description: 已创建，另行发放激活码
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/admin/users/{userId}/activation-codes:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    post:
+      operationId: issueActivationCode
+      summary: 管理员发码。首次或补发用 ACTIVATE，已激活账号用 RESET 并撤销全部会话
+      security:
+        - centerSession: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purpose, version]
+              properties:
+                purpose: {type: string, enum: [ACTIVATE, RESET]}
+                version: {$ref: '#/components/schemas/Version'}
+      responses:
+        '201':
+          description: 仅展示一次，操作后重新获取账号版本
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expiresAt]
+                properties:
+                  code: {type: string}
+                  expiresAt: {type: string, format: date-time}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/admin/users/{userId}/status:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    put:
+      operationId: changeUserStatus
+      summary: 管理员停用账号或将停用账号恢复为待激活
+      security:
+        - centerSession: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status, version]
+              properties:
+                status: {type: string, enum: [DISABLED, PENDING]}
+                version: {$ref: '#/components/schemas/Version'}
+      responses:
+        '204': {description: 状态已更新}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/admin/users/{userId}/access:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+    get:
+      operationId: listSystemAccess
+      summary: 管理员查看指定用户对所有登记系统的准入状态
+      responses:
+        '200':
+          description: 按系统标识排列，未授予过的系统版本为零
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [system, granted, version]
+                  properties:
+                    system: {$ref: '#/components/schemas/System'}
+                    granted: {type: boolean}
+                    version: {$ref: '#/components/schemas/Version'}
+        default: {$ref: '#/components/responses/Error'}
+  /api/v1/admin/users/{userId}/access/{systemKey}:
+    parameters:
+      - {$ref: '#/components/parameters/UserId'}
+      - {name: systemKey, in: path, required: true, schema: {type: string, minLength: 1}}
+    put:
+      operationId: setSystemAccess
+      summary: 管理员授予或撤销单一系统准入
+      security:
+        - centerSession: []
+          csrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [granted, version]
+              properties:
+                granted: {type: boolean}
+                version: {$ref: '#/components/schemas/Version'}
+            example: {granted: true, version: 0}
+      responses:
+        '204': {description: 已生效，刷新准入清单}
+        '409': {$ref: '#/components/responses/Error'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    centerSession: {type: apiKey, in: cookie, name: __Host-ac}
+    csrfHeader: {type: apiKey, in: header, name: X-CSRF-TOKEN}
+  parameters:
+    UserId: {name: userId, in: path, required: true, schema: {type: string, minLength: 1}}
+  schemas:
+    Version: {type: integer, minimum: 0, description: 并发控制版本，冲突时重新读取}
+    User:
+      type: object
+      required: [id, username, displayName, status, isAdmin, version]
+      properties:
+        id: {type: string, description: 不可变的主体标识 sub}
+        username: {type: string}
+        displayName: {type: string}
+        status: {type: string, enum: [PENDING, ACTIVE, DISABLED]}
+        isAdmin: {type: boolean, readOnly: true}
+        version: {$ref: '#/components/schemas/Version'}
+    System:
+      type: object
+      required: [systemKey, name, entryUrl, status]
+      properties:
+        systemKey: {type: string}
+        name: {type: string}
+        entryUrl: {type: string, format: uri}
+        status: {type: string, enum: [ENABLED, DISABLED]}
+    Error:
+      type: object
+      required: [code, message, traceId]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        traceId: {type: string}
+  responses:
+    Error:
+      description: 400 参数错误，401 身份无效，403 拒绝访问，404 对象不存在，409 版本或状态冲突，429 限流，503 依赖不可用
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+          example: {code: REQUEST_REJECTED, message: 请求未能完成，请核对后重试, traceId: example-001}
