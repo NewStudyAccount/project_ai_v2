@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: auth-center
+  datasource:
+    url: jdbc:mysql://${AUTH_MYSQL_HOST}:${AUTH_MYSQL_PORT}/${AUTH_MYSQL_DATABASE}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: ${AUTH_MYSQL_USER}
+    password: ${AUTH_MYSQL_PASSWORD}
+    hikari:
+      connection-timeout: 5000
+  flyway:
+    clean-disabled: true
+    validate-on-migrate: true
+  data:
+    redis:
+      host: ${AUTH_REDIS_HOST}
+      port: ${AUTH_REDIS_PORT}
+      username: ${AUTH_REDIS_USER:}
+      password: ${AUTH_REDIS_PASSWORD:}
+      connect-timeout: 2s
+      timeout: 2s
+  session:
+    timeout: ${auth-center.session-lifetime}
+    redis:
+      namespace: ${auth-center.environment}:auth-center:session
+  jackson:
+    time-zone: UTC
+
+server:
+  servlet:
+    session:
+      cookie:
+        name: __Host-ac
+        secure: true
+        http-only: true
+        same-site: lax
+        path: /
+  error:
+    include-message: never
+    include-stacktrace: never
+
+auth-center:
+  environment: ${AUTH_ENVIRONMENT}
+  issuer: ${AUTH_ISSUER}
+  session-lifetime: 8h
+  flow-lifetime: 5m

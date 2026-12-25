@@ -1,6 +1,6 @@
 # 项目结构
 
-[AI 开发规范](AGENTS.md) · [技术栈与固定版本](TECH_STACK.md) · [统一认证中心](docs/auth-center/README.md) · [业务系统清单](systems/README.md)
+[AI 开发规范](AGENTS.md) · [技术栈与固定版本](TECH_STACK.md) · [前端视觉与交互规范](FRONTEND_DESIGN.md) · [统一认证中心](docs/auth-center/README.md) · [业务系统清单](systems/README.md)
 
 仓库按系统划分。`auth-center/` 是单体部署的统一认证中心，`systems/` 下每套业务系统拥有独立的目录。认证中心在一个 Spring Boot 应用中提供 Vue 页面、认证协议端点和管理 API；前后端目录只用于源码分层。认证中心不采用微服务架构。
 
@@ -12,6 +12,11 @@ project_ai_v2/
 ├── AGENTS.md
 ├── PROJECT_STRUCTURE.md
 ├── TECH_STACK.md
+├── FRONTEND_DESIGN.md           跨系统配色、布局、组件状态与动效
+├── openspec/                    与代码一同管理的行为规格和变更记录
+│   ├── config.yaml              项目上下文、编写和验收规则
+│   ├── specs/                   按系统和能力组织的现行行为规格
+│   └── changes/                 在途变更，完成后移入 archive/
 ├── auth-center/                  单体认证中心源码
 │   ├── pom.xml                   唯一 Spring Boot 应用
 │   ├── ui/                       Vue 源码，构建后并入同一个 JAR
@@ -31,7 +36,7 @@ project_ai_v2/
         └── backend/
 ```
 
-认证中心应用代码尚未初始化；目标源码布局见上方目录树。[业务系统模板](systems/_template/README.md)用于创建业务系统。系统说明、设计文件和契约定义统一放在 `docs/<系统标识>/`；系统目录只保留代码及构建运行所需文件。模板不参与构建、部署或认证接入。
+[认证中心工程](auth-center/)已初始化，目标源码布局见上方目录树。[业务系统模板](systems/_template/README.md)用于创建业务系统。系统说明、设计文件和契约定义统一放在 `docs/<系统标识>/`。系统目录只保留代码及构建运行所需文件。模板不参与构建、部署或认证接入。
 
 ## 先确定系统，再定位文件
 
@@ -39,6 +44,7 @@ project_ai_v2/
 
 | 工作内容 | 归属路径 | 维护范围 |
 | --- | --- | --- |
+| OpenSpec 行为规格与变更 | `openspec/specs/<系统标识>/<能力名>/spec.md`、`openspec/changes/<变更名>/` | 按 [AI 开发规范](AGENTS.md)管理可验收行为、变更差异和任务，使用[仓库内配置](openspec/config.yaml) |
 | 系统职责、依赖与启动方式 | `docs/<系统标识>/README.md` | 当前系统的运行与联调说明 |
 | Vue 页面、请求与交互 | 业务系统 `<系统根>/frontend/`；认证中心 `<系统根>/ui/` | Vue 源码与 npm 锁文件；认证中心构建结果并入单体 JAR |
 | Java 服务、权限与数据 | 业务系统 `<系统根>/backend/`；认证中心 `<系统根>/src/main/` | 业务系统独立构建；认证中心仅一个 Maven 应用 |

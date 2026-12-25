@@ -10,15 +10,17 @@
 .idea
 .acl-recovery
 
-# ===== 本地覆盖（过程产物不入库，权威在 central-ai-assets 资产仓）=====
+# 认证中心构建输出及本地配置
+**/target/
+/**/node_modules/
+/**/dist/
+/auth-center/ui/coverage/
+/auth-center/ui/.env*.local
+/auth-center/.env
+
+# 本地工具配置及尚未纳入版本管理的文档和 SQL
 CLAUDE.md
-openspec/*
-!openspec/config.yaml
-*.sql
-docs/*
-!docs/auth-center/
-docs/auth-center/*
-!docs/auth-center/**
+
 .dsh/
 .agents/
 .workbuddy/

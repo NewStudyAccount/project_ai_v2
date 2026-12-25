@@ -2,7 +2,7 @@
 
 [项目结构](PROJECT_STRUCTURE.md) · [统一认证中心](docs/auth-center/README.md) · [认证契约](docs/auth-center/contracts.md) · [业务系统清单](systems/README.md)
 
-业务后端采用 Java 21、Spring Boot 3、Spring Cloud、Spring Cloud Alibaba、Nacos、Spring Security、MyBatis-Plus、MySQL 8 和 Redis；统一认证中心采用 Java 21、Spring Boot 3、Spring Security、Spring Authorization Server、MyBatis-Plus、MySQL 和 Redis。认证中心是前后端一体的单体应用，不拆微服务，不接入 Spring Cloud 或 Nacos。下表固定初始化使用的具体版本。仓库尚未创建应用工程。
+业务后端采用 Java 21、Spring Boot 3、Spring Cloud、Spring Cloud Alibaba、Nacos、Spring Security、MyBatis-Plus、MySQL 8 和 Redis。统一认证中心采用 Java 21、Spring Boot 3、Spring Security、Spring Authorization Server、MyBatis-Plus、MySQL 和 Redis。认证中心是前后端一体的单体应用，不拆微服务，不接入 Spring Cloud 或 Nacos。下表固定初始化使用的具体版本。
 
 统一登录采用 OpenID Connect 1.0（OIDC）和 OAuth 2.0 授权码 + PKCE。认证中心用 Spring Authorization Server 签发令牌并管理系统准入；各业务 Vue 应用作为公共客户端，业务 API 用 Spring Security Resource Server 验证 access token，并独立维护角色、菜单、操作与数据权限。
 
@@ -17,6 +17,7 @@ Java 与 Vue 的版本基线适用于认证中心和业务系统；Spring Cloud�
 | [Maven Wrapper](https://repo.maven.apache.org/maven2/org/apache/maven/wrapper/maven-wrapper/3.3.4/) | `3.3.4` | 随项目提交 Wrapper 脚本和配置 |
 | [Node.js](https://nodejs.org/en/download/archive/v22.24.0) | `22.24.0` | 中心 `ui/` 或业务 `frontend/` 下的 `.nvmrc` 与 `package.json` 的 `engines.node` |
 | npm | `10.9.9` | `package.json` 中设置 `"packageManager": "npm@10.9.9"`，CI 校验实际版本 |
+| OpenSpec CLI（`@fission-ai/openspec`） | `2.3.0` | 仓库级开发工具，用 `openspec --version` 核对。使用[本地配置](openspec/config.yaml)和 [AGENTS.md](AGENTS.md) 中的流程，不加入应用运行时依赖 |
 | [OpenAPI](https://spec.openapis.org/oas/v3.1.1.html) | `3.1.1` | `docs/<系统标识>/contracts/openapi.yaml` 的 `openapi` 字段 |
 
 ## 2. Java 后端
@@ -79,6 +80,7 @@ Java 与 Vue 的版本基线适用于认证中心和业务系统；Spring Cloud�
 | 认证中心 | `org.bouncycastle:bcprov-jdk18on` | `1.87` | 直接声明并显式固定，支持 Spring Security 的 Argon2id 密码编码 |
 | 业务后端 | `org.springframework.boot:spring-boot-starter-oauth2-resource-server` | `3.5.16` | 直接声明，本地验证 JWT access token，敏感操作另行调用内省端点 |
 | 认证中心 | `org.springframework.session:spring-session-data-redis` | `3.5.7` | 必须引入，跨实例共享中心登录上下文 |
+| 认证中心 | `org.flywaydb:flyway-core`、`org.flywaydb:flyway-mysql` | `11.7.2` | Spring Boot 管理版本，启动时校验和执行版本化 SQL。升级时回归空库、历史校验和与恢复流程 |
 | 认证中心与业务后端 | `org.springframework.security:spring-security-oauth2-jose` | `6.5.11` | 随对应 Starter 引入，支持 ID Token 签发或资源令牌验证 |
 
 | 设计项 | 首期约定 |
@@ -105,11 +107,14 @@ Java 与 Vue 的版本基线适用于认证中心和业务系统；Spring Cloud�
 
 表中名称对应 npm 包名。请求层使用浏览器内置 Fetch API。开发工具放入 `devDependencies`，运行时依赖放入 `dependencies`。
 
-认证中心 Vue 资源由认证中心 Spring Boot 单体应用提供。认证中心前端和业务前端均使用授权码 + PKCE，按 OAuth 令牌调用 API。浏览器 OIDC 客户端实现需在工程初始化时选定并固定版本；令牌不写入 Pinia、Web Storage 或 `VITE_` 环境变量，客户端密钥不得进入前端构建产物。
+认证中心 Vue 资源由认证中心 Spring Boot 单体应用提供。认证中心前端和业务前端均使用授权码 + PKCE，按 OAuth 令牌调用 API。令牌不写入 Pinia、Web Storage 或 `VITE_` 环境变量，客户端密钥不得进入前端构建产物。
+
+中心选用 [oauth4webapi](https://github.com/panva/oauth4webapi) 对接浏览器 Fetch 和 Web Crypto。协议层由库处理，中心前端负责按标签页隔离事务、校验 state 和 nonce、显式调用 `validateApplicationLevelSignature` 验证 ID Token 签名、管理内存令牌和串行续期。前端维护者跟踪安全公告，升级时同步锁文件并回归错误回调、签名、密钥轮换与续期并发。
 
 | npm 包名 | 固定版本 | 用途 | 依赖类型 |
 | --- | --- | --- | --- |
 | `vue` | `3.5.48` | 页面和组件 | 运行 |
+| `oauth4webapi` | `3.8.9` | 认证中心浏览器 OIDC 客户端，授权码和 PKCE | 运行 |
 | `typescript` | `5.9.3` | 类型系统，开启严格检查 | 开发 |
 | `vite` | `8.4.6` | 本地开发和生产构建 | 开发 |
 | `@vitejs/plugin-vue` | `6.1.2` | Vue 单文件组件编译 | 开发 |
