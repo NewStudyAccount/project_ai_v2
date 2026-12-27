@@ -1,6 +1,6 @@
 # scaffold-app 管理端
 
-[系统说明](../README.md) · [交互规则](../../scaffold/frontend/README.md) · [视觉规范](../../../FRONTEND_DESIGN.md)
+[系统说明](../README.md) · [交互规则](../../scaffold/frontend/README.md) · [视觉规范](../../standards/frontend-ui.md)
 
 在 `systems/scaffold-app/frontend/` 维护单一 Vue 工程。只开放成员、角色、权限目录、菜单与审计五页。授权码回调核验后访问本人上下文，令牌只留内存。前端仅控制展示。按[接口](../contracts/README.md)处理权限失效与编辑冲突。
 

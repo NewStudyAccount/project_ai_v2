@@ -1,6 +1,6 @@
 # 数据库与变更
 
-[核心表与引用](../scaffold/DATABASE.md) · [数据库改造设计](DATABASE_REDESIGN.md) · [数据库规范](../../DATABASE_STANDARD.md) · [并发设计](../scaffold/backend/README.md#编辑并发与权限失效)
+[核心表与引用](../scaffold/DATABASE.md) · [数据库改造设计](DATABASE_REDESIGN.md) · [数据库四铁律](../../AGENTS.md) · [并发设计](../scaffold/backend/README.md#编辑并发与权限失效)
 
 > 本实例采用 18 位统一主键方案（UTC `yyyyMMddHHmmss` + `0000`～`9999`），共 **8 张核心业务表 + 1 张基础设施发号表 `id_sequence`**（合计 9 张表），全库零物理外键，全仓禁用 Flyway，禁止启动时自动建表或迁移。请仅执行本目录受控脚本，禁止混用旧版八表脚本或通用目录草案。
 

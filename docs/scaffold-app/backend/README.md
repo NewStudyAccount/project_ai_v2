@@ -1,6 +1,6 @@
 # scaffold-app 后端
 
-[系统说明](../README.md) · [后端规范](../../../BACKEND_STRUCTURE.md) · [鉴权与并发](../../scaffold/backend/README.md)
+[系统说明](../README.md) · [业务后端架构](../../standards/backend-architecture.md) · [鉴权与并发](../../scaffold/backend/README.md)
 
 本地环境使用 `192.168.99.100`。Nacos HTTP 8848、gRPC 9848，命名空间 local，Group 为 SCAFFOLD_APP_GROUP。两服务使用独立 discovery 与 config 登记。
 
@@ -13,7 +13,7 @@
 
 ## 本地检查
 
-按[固定版本](../../../TECH_STACK.md)锁定依赖。宿主机默认 Oracle JDK 21.0.10、Maven 3.9.14、Node 24.14.1、npm 11.11.0 与基线不同，优先使用工程 Wrapper 和独立工具链。虚拟机记录为 MySQL 8.0.42、Redis 8.10.2、Nacos 2.5.1，低于基线。TCP 可达不能证明版本兼容，需实测注册、发现、配置、事务和限流。
+按[固定版本](../../standards/tech-stack.md)锁定依赖。宿主机默认 Oracle JDK 21.0.10、Maven 3.9.14、Node 24.14.1、npm 11.11.0 与基线不同，优先使用工程 Wrapper 和独立工具链。虚拟机记录为 MySQL 8.0.42、Redis 8.10.2、Nacos 2.5.1，低于基线。TCP 可达不能证明版本兼容，需实测注册、发现、配置、事务和限流。
 
 ## 网关检查
 

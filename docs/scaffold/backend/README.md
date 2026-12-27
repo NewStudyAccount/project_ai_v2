@@ -1,6 +1,6 @@
 # 脚手架后端
 
-[设计导航](../README.md) · [统一后端规范](../../../BACKEND_STRUCTURE.md) · [技术版本](../../../TECH_STACK.md) · [建表草案](schema.sql)
+[设计导航](../README.md) · [业务后端架构](../../standards/backend-architecture.md) · [技术栈](../../standards/tech-stack.md) · [建表草案](schema.sql)
 
 ## 部署单元
 
@@ -9,15 +9,15 @@
 | 服务 | Nacos 登记 | 职责 |
 | --- | --- | --- |
 | `gateway/` | `<system>-gateway`，Data ID `<system>-gateway.yaml` | WebFlux 网关将 `/api/<system>/**` 原样转至 `lb://<system>-server`，透传 Bearer 与请求标识，限流和日志脱敏 |
-| `server/` | `<system>-server`，Data ID `<system>-server.yaml` | 主服务独立验签、本地授权、事务、审计。业务包增加在同一主服务内 |
+| `server/` | `<system>-server`，Data ID `<system>-server.yaml` | 主服务启动装配入口，聚合 `common/*` 与各业务 `module-*-biz` |
 
 两服务使用同一环境命名空间和系统专属 Group。Nacos 配置路由、限流阈值、超时、允许来源和日志级别。Redis 限流键按 `<env>:<system>:gw:rate:<route>:<key>` 隔离，授权以本系统 MySQL 为准。实际发行方、JWKS 地址、受众、客户端、作用域和初始管理员身份按系统登记。凭据遵循仓库本地与部署环境配置约定。未选定具体系统前不分配端口、库名或客户端。
 
 ## 代码边界
 
-- `platform/security` 和 `platform/authclient` 负责认证中心接入。`platform/web` 统一请求标识、异常、分页与响应脱敏。网关不代替资源服务器。
-- `modules/rbac` 独占成员、角色、权限目录、授权规则、菜单和策略版本。只对其他模块公开成员标识、权限判断、数据范围与引用检查门面。
-- `modules/audit` 独占审计记录，提供追加和受控查询。业务模块在自身服务内组织业务事务，不引用其他模块的实体、Mapper 或私有表，不跨模块 SQL JOIN。模块扩展通过注册接口接入。
+- `common/common-security` 负责 JWT 验签、认证中心客户端与实时内省，`common/common-web` 统一请求标识、异常、分页与 ID 字符串序列化，`common/common-mybatis` 负责持久化配置。网关不代替资源服务器，`server/` 仅保留启动类与主配置。
+- `module/module-system`（统一拆 `module-system-api` + `module-system-biz`）独占成员、角色、权限目录、授权规则、菜单和策略版本；通过 `-api` 暴露成员标识、权限判断、数据范围接口及删前引用核查 SPI。
+- `module/module-audit`（`module-audit-api` + `module-audit-biz`）独占审计记录，提供追加和受控查询。各业务模块严格遵守 `*-biz` 仅依赖他模块 `*-api`、不跨模块 SQL JOIN、不直接依赖他模块 `*-biz` 的物理隔离规则。
 - 依赖顺序为认证中心、基础组件、主服务、网关、前端。脚手架不要求额外的离线准入接口、存储桶或业务任务运行。
 
 ## 身份核验边界

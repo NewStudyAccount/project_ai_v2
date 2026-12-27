@@ -1,6 +1,6 @@
 # scaffold-app 数据库改造设计
 
-[实例说明](README.md) · [现有数据库](DATABASE.md) · [通用模型](../scaffold/DATABASE.md) · [数据库规范](../../DATABASE_STANDARD.md)
+[实例说明](README.md) · [现有数据库](DATABASE.md) · [通用模型](../scaffold/DATABASE.md) · [数据库四铁律](../../AGENTS.md)
 
 **实施进度见[变更任务](../../openspec/changes/standardize-scaffold-app-persistence/tasks.md)与[验收记录](ACCEPTANCE.md)。** 本次允许清空 `scaffold_app` 专属库，使用新编写的全量建表和初始化 SQL 从空库安装。无需迁移成员、角色、授权、菜单和审计数据。沿用 [scaffold-app 工程](../../systems/scaffold-app/) 的网关、主服务和本地 RBAC 边界，网关不取号、不访问业务库。当前实例未引入 Flyway，[现有建表脚本](backend/schema.sql)没有物理外键，两项均纳入回归检查。
 
@@ -15,7 +15,7 @@
 
 ## 2. 八张核心表与发号状态
 
-八张核心表均用 `id BIGINT UNSIGNED NOT NULL PRIMARY KEY`，独立取号。另增一张 [`id_sequence`](../../DATABASE_STANDARD.md) 基础设施表，由主服务 `platform/persistence` 独占。RBAC 仍维护七张表，审计模块维护一张表。两个模块通过同一个发号入口申请 ID，禁止直接操作发号表。
+八张核心表均用 `id BIGINT UNSIGNED NOT NULL PRIMARY KEY`，独立取号。另增一张 `id_sequence` 基础设施表，由主服务持久化层独占。RBAC 仍维护七张表，审计模块维护一张表。两个模块通过同一个发号入口申请 ID，禁止直接操作发号表。
 
 | 表 | 当前主键 | 目标约束与改动 |
 | --- | --- | --- |
@@ -32,7 +32,7 @@
 
 ### 3.1 DateTimeIdGenerator 在主服务内的实现
 
-在 `systems/scaffold-app/backend/server/src/main/java/com/projectai/scaffoldapp/platform/persistence/id/` 实现[统一发号器](../../DATABASE_STANDARD.md#java-发号器实现)。`gateway` 不引入发号器。RBAC 和审计模块通过构造器注入主服务同一个 `DateTimeIdGenerator`，后续业务模块也走该入口。每个主服务实例都连接 `scaffold_app` 的同一写主库，禁止调用认证中心取号。
+在 `systems/scaffold-app/backend/server/src/main/java/com/projectai/scaffoldapp/platform/persistence/id/` 实现统一发号器。`gateway` 不引入发号器。RBAC 和审计模块通过构造器注入主服务同一个 `DateTimeIdGenerator`，后续业务模块也走该入口。每个主服务实例都连接 `scaffold_app` 的同一写主库，禁止调用认证中心取号。
 
 | 新增类型 | 实施要求 |
 | --- | --- |
@@ -46,7 +46,7 @@
 
 ### 3.2 全量初始化与基础改造
 
-1. **全量脚本**　在 `docs/scaffold-app/backend/` 编写新版 `schema.sql` 和 `init.sql`。前者一次性创建全部九张表、唯一约束、检查约束和索引，后者初始化发号状态及业务种子。独占建库时先建发号行，再按[发号规则](../../DATABASE_STANDARD.md)独立预留 36 个号，供 1 行策略、1 个 ADMIN、11 项权限、11 条规则和 12 个菜单节点使用。通过本批次的 ADMIN ID 和目录 ID 填写关联，禁止写死主键或依赖插入顺序猜测。业务种子同事务提交，两个版本初值为 1，引导时间为空，无自然人绑定。重跑先检查单例和完整性，已初始化则保持现状，部分缺失时停止并核查，禁止重建授权。
+1. **全量脚本**　在 `docs/scaffold-app/backend/` 编写新版 `schema.sql` 和 `init.sql`。前者一次性创建全部九张表、唯一约束、检查约束和索引，后者初始化发号状态及业务种子。独占建库时先建发号行，再按[数据库四铁律](../../AGENTS.md)独立预留 36 个号，供 1 行策略、1 个 ADMIN、11 项权限、11 条规则和 12 个菜单节点使用。通过本批次的 ADMIN ID 和目录 ID 填写关联，禁止写死主键或依赖插入顺序猜测。业务种子同事务提交，两个版本初值为 1，引导时间为空，无自然人绑定。重跑先检查单例和完整性，已初始化则保持现状，部分缺失时停止并核查，禁止重建授权。
 2. **新增记录**　替换 `Members`、`Roles`、`Menus`、`AuditStore` 四处 `IdWorker.getId()`。补齐成员角色授予、角色复制及授权规则、动态按钮权限的 INSERT 主键。成员建档只把同一 `(issuer, subject)` 的冲突当作并发重复，主键冲突必须告警并回滚。更新行不改主键。禁止把中心 `sub` 解析成本地数字主键。
 3. **管理员保护**　`Members`、`Changes`、`RoutePolicy` 取消 `role_id=1`、角色 `id=1`、`grant(...,1,...)` 和 `containsKey(1L)`。通过唯一角色码获取实际 ID，锁后复核系统类型、启用状态和固定权限，缺失或不符时拒绝管理写入。覆盖首登引导、失管恢复、自撤权、最后管理员校验与启动检查。同步修订[恢复手册](backend/README.md)和测试中的固定值。
 4. **策略与接口**　`Changes`、`Members`、`Menus`、`RoutePolicy` 统一按 `singleton=1` 读写策略，检查条件更新影响行数。保留 ETag、版本冲突及提交后刷新语义。[OpenAPI](contracts/openapi.yaml) 中本地主键按 18 位字符串校验，逻辑码、中心用户 ID、版本、复合审计目标沿用原类型与规则。前端路由、选择器、树节点、请求体和响应均禁止转成 JavaScript 数字。
@@ -107,13 +107,13 @@ if (!wanted.isEmpty()) {
 
 1. **准备空库**　关闭实例入口、主服务和后台写入。核对目标环境和专属库 `scaffold_app` 后清空旧结构及数据，或直接选用新空库。移除失管恢复配置 `app.recovery.*` 和旧引导配置，禁止预先绑定自然人。
 2. **显式建库**　仅在空库执行新版 `schema.sql`，然后执行新版 `init.sql`。首次引导前应有 1 行发号状态和 36 行业务种子，成员、成员角色及审计表均为空。首次建库失败时停止启动，修正脚本后从空库重试。
-3. **完成中心登记**　按[认证中心重建计划](../auth-center/DATABASE_REDESIGN.md)完成系统、客户端、账号和准入配置。主服务配置新签发的内省凭据，并将指定账号的新 `sub` 以字符串写入 `app.bootstrap-subject`。中心管理员身份不自动授予本地 ADMIN。
+3. **完成中心登记**　按[认证中心接入契约与指南](../auth-center/contracts.md)完成系统、客户端、账号和准入配置。主服务配置新签发的内省凭据，并将指定账号的新 `sub` 以字符串写入 `app.bootstrap-subject`。中心管理员身份不自动授予本地 ADMIN。
 4. **引导首位管理员**　依次启动主服务、网关与前端。指定账号真实登录并通过内省后，核对本地成员、ADMIN 绑定、引导时间和成功审计。移除 `app.bootstrap-subject` 并重启，验证重复登录不会重复授权。其他成员和自定义角色通过管理功能按需创建。
 
 ## 6. 实施验收
 
-- 先落地发号器、`IdWindowTest` 和 `MySqlDateTimeIdGeneratorTest`，运行[共用测试向量](../../DATABASE_STANDARD.md#两套工程共用的测试向量)。核实种子预留区间无重叠，应用第一次取号大于种子末号，重启或重复执行初始化脚本不得重发。
+- 先落地发号器、`IdWindowTest` 和 `MySqlDateTimeIdGeneratorTest`，运行共用测试向量。核实种子预留区间无重叠，应用第一次取号大于种子末号，重启或重复执行初始化脚本不得重发。
 - 两个主服务实例并发建档、创建角色、分配权限和记录审计，检查九张表主键跨表唯一。模拟发号超时、审计失败及规则批量写入中途失败，断言无部分授权、无错误版本递增、无重复发号，数据库故障不会回退到 `IdWorker`。
 - 结构检查应为八张核心表加一张发号表。验证 1 行发号状态、36 行业务种子、重复初始化、无物理外键、无 Flyway、无启动 DDL。验证跨表并发、序列耗尽、回拨与恢复。
 - 在 `systems/scaffold-app/backend/` 执行 `./mvnw.cmd verify` 和 `./mvnw.cmd dependency:tree`，显式运行隔离 MySQL 的 `ManagementIntegrationTest`。使用非 1 的管理员角色 ID 覆盖引导、恢复、互撤、角色复制、按钮删除与授权竞争、审计失败回滚。
-- 在 `systems/scaffold-app/frontend/` 执行 `npm.cmd run type-check`、`npm.cmd test` 和 `npm.cmd run build`，按[精度验收样例](../../DATABASE_STANDARD.md)验证两个相邻的 18 位 ID 在列表、角色选择、菜单树、批量授权请求和落库后逐位一致，拒绝数字类型的 JSON ID。用新建账号验证真实登录、目录、内省及本地权限。
+- 在 `systems/scaffold-app/frontend/` 执行 `npm.cmd run type-check`、`npm.cmd test` 和 `npm.cmd run build`，按[数据库四铁律](../../AGENTS.md)验证两个相邻的 18 位 ID 在列表、角色选择、菜单树、批量授权请求和落库后逐位一致，拒绝数字类型的 JSON ID。用新建账号验证真实登录、目录、内省及本地权限。
