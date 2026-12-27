@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 810" width="1440" height="810" role="img" aria-labelledby="title desc">
+<title id="title">业务资料与系统成员</title>
+<desc id="desc">系统成员通过成员标识关联可选的业务资料。权限和审计统一由系统门面提供。</desc>
+<style>
+text{font-family:system-ui,'Microsoft YaHei',sans-serif;fill:#182341;font-size:21px}
+.head{font-size:26px;font-weight:700;fill:#3049ad}.code{font:21px Consolas,monospace}.small{font-size:18px;fill:#506080}
+</style>
+<defs><marker id="link" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#415dc3"/></marker></defs>
+<rect width="1440" height="810" fill="#f4f6fc"/>
+<text x="52" y="72" style="font-size:34px;font-weight:bold">03　业务资料与系统成员</text>
+<text x="52" y="116" class="small">BLOG　 /　 DATA MODEL　　03 — 06　　　逻辑关联不建物理外键。每个系统成员可以有零或一份业务资料。</text>
+<g transform="translate(52 170)">
+<rect width="485" height="230" rx="16" fill="white" stroke="#c9d2e7"/>
+<text x="28" y="50" class="head">所属系统　·　成员身份</text>
+<text x="28" y="100" class="code">sys_member</text>
+<text x="28" y="142" class="code">PK   id</text>
+<text x="28" y="188" class="small">角色、权限和菜单由系统管理，业务只用成员 ID。</text>
+</g>
+<g transform="translate(52 450)">
+<rect width="485" height="244" rx="16" fill="#eef1ff" stroke="#c9d2e7"/>
+<text x="28" y="52" class="head">系统提供的接口</text>
+<text x="28" y="100">获取当前成员与操作范围</text>
+<text x="28" y="146">检查分类授权引用，接收失权变更</text>
+<text x="28" y="192">追加管理操作审计</text>
+</g>
+<g transform="translate(760 170)">
+<rect width="628" height="524" rx="16" fill="white" stroke="#c9d2e7"/>
+<text x="30" y="50" class="head">Blog　·　业务资料</text>
+<text x="30" y="100" class="code">blog_profile</text>
+<text x="30" y="142" class="code">PK   member_id</text>
+<path d="M30 170H596" stroke="#dce2f4"/>
+<text x="30" y="216" class="small">公开主页</text>
+<text x="30" y="252" class="code">display_name, homepage_slug, profile</text>
+<text x="30" y="289" class="code">avatar_asset_id, banner_asset_id</text>
+<text x="30" y="344" class="small">个人素材额度与通知序号</text>
+<text x="30" y="381" class="code">quota_bytes, used_bytes, notice_seq</text>
+<text x="30" y="435" class="small">仅供业务派单和发布复核</text>
+<text x="30" y="473" class="code">access_active, access_version, access_check_seq</text>
+</g>
+<path d="M760 306H539" stroke="#415dc3" stroke-width="3" marker-end="url(#link)"/>
+<text x="647" y="285" text-anchor="middle">0..1 对 1</text>
+<path d="M760 566H539" stroke="#415dc3" stroke-width="3" stroke-dasharray="7 6" marker-end="url(#link)"/>
+<text x="647" y="545" text-anchor="middle">调用门面</text>
+<text x="52" y="759" class="small">业务成员字段统一引用系统成员 ID。个人资料按需建立，不能用于授予系统权限。</text>
+</svg>

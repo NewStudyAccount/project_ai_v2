@@ -1,0 +1,41 @@
+server:
+  port: 18101
+  error:
+    include-message: never
+spring:
+  application:
+    name: scaffold-app-server
+  config:
+    import: optional:nacos:scaffold-app-server.yaml?group=SCAFFOLD_APP_GROUP
+  cloud:
+    nacos:
+      server-addr: 192.168.99.100:8848
+      username: nacos
+      password: nacos
+      discovery:
+        namespace: local
+        group: SCAFFOLD_APP_GROUP
+      config:
+        namespace: local
+        group: SCAFFOLD_APP_GROUP
+  datasource:
+    url: jdbc:mysql://192.168.99.100:3306/scaffold_app?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: root
+    password: "123456"
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+    parser:
+      strict-duplicate-detection: true
+app:
+  issuer: https://localhost:8443
+  jwks: https://localhost:8443/oauth2/jwks
+  trust-store: C:/Users/QJJ/.gemini/antigravity/brain/d12babf7-58ae-427f-9cd8-725ea6f90762/scratch/local-run/localhost.p12
+  trust-store-password: local-tls-only
+  trust-store-type: PKCS12
+  audience: scaffold-app-api
+  spa: scaffold-app-web
+  introspection-client: scaffold-app-introspection
+  introspection-secret: "UU5nvrM_X5iE1pq26nD9kiUWMrg2b-_5tJgXcmLAfH0" # 待登记后通过私有配置补填
+  directory: false
+  bootstrap-subject: "" # 待指定本发行方的首位管理员，引导后移除

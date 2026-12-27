@@ -43,6 +43,10 @@ public class AuthorizationFlowStore {
         }
     }
 
+    public boolean exists(byte[] browserFingerprint, UUID id) {
+        return Boolean.TRUE.equals(redis.hasKey(key(browserFingerprint,id)));
+    }
+
     public Optional<Request> consume(byte[] browserFingerprint, UUID id) {
         String data = redis.opsForValue().getAndDelete(key(browserFingerprint, id));
         if (data == null) return Optional.empty();

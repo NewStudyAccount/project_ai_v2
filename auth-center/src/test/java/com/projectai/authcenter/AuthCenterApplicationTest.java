@@ -26,25 +26,31 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
-        "AUTH_ENVIRONMENT=test", "AUTH_ISSUER=https://auth.example.test",
-        "AUTH_MYSQL_HOST=mysql.example.test", "AUTH_MYSQL_PORT=3306", "AUTH_MYSQL_DATABASE=auth_test",
-        "AUTH_MYSQL_USER=test", "AUTH_MYSQL_PASSWORD=",
-        "AUTH_REDIS_HOST=redis.example.test", "AUTH_REDIS_PORT=6379",
-        "spring.flyway.enabled=false", "spring.sql.init.mode=never"
+        "auth-center.environment=test", "auth-center.issuer=https://auth.example.test",
+        "spring.datasource.url=jdbc:mysql://mysql.example.test:3306/auth_test?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8",
+        "spring.datasource.username=test", "spring.datasource.password=",
+        "spring.data.redis.host=redis.example.test", "spring.data.redis.port=6379",
+        "spring.data.redis.username=", "spring.data.redis.password=",
+        "server.ssl.enabled=false", "AUTH_JWKS_FILE=", "AUTH_SIGNING_KID=", "AUTH_PASSWORD_BLOCKLIST=",
+        "spring.sql.init.mode=never"
 })
 @AutoConfigureMockMvc
 class AuthCenterApplicationTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.projectai.authcenter.config.DatabaseGuard guard;
     @MockitoBean
     private SpaOrigins origins;
 
     @Test
     void unauthenticatedClientsReceiveEndpointSpecificErrors(@Autowired MockMvc mvc) throws Exception {
-        mvc.perform(get("/api/v1/me"))
+        var unauthenticated = mvc.perform(get("/api/v1/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Bearer"))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"))
-                .andExpect(jsonPath("$.traceId").isNotEmpty());
+                .andExpect(jsonPath("$.traceId").isNotEmpty()).andReturn().getResponse();
+        org.assertj.core.api.Assertions.assertThat(unauthenticated.getContentAsString())
+                .contains(unauthenticated.getHeader("X-Request-Id"));
         mvc.perform(get("/api/v1/directory/users"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_FAILED"));
@@ -100,5 +106,7 @@ class AuthCenterApplicationTest {
     @Test
     void unregisteredEndpointsAreClosed(@Autowired MockMvc mvc) throws Exception {
         mvc.perform(get("/unmatched")).andExpect(status().isForbidden());
+        mvc.perform(get("/activate")).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/activate")).andExpect(status().isForbidden());
     }
 }

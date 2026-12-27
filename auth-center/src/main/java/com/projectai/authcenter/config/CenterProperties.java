@@ -21,7 +21,7 @@ public record CenterProperties(
     public boolean isValidIssuer() {
         return issuer != null && "https".equalsIgnoreCase(issuer.getScheme())
                 && issuer.getHost() != null && issuer.getUserInfo() == null
-                && issuer.getQuery() == null && issuer.getFragment() == null;
+                && issuer.getQuery() == null && issuer.getFragment() == null && issuer.getRawPath().isEmpty();
     }
 
     @AssertTrue(message = "授权请求最长 5 分钟，会话最长 8 小时，授权请求不能超过会话期限")

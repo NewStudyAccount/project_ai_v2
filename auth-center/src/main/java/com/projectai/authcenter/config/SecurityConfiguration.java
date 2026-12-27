@@ -22,19 +22,21 @@ class SecurityConfiguration {
     @Bean
     @Order(1)
     SecurityFilterChain browser(HttpSecurity http, HttpErrors errors) throws Exception {
-        return http.securityMatcher("/", "/assets/**", "/login", "/activate", "/api/v1/csrf",
-                        "/api/v1/activate", "/api/v1/logout")
+        return http.securityMatcher("/", "/assets/**", "/login", "/api/v1/csrf",
+                        "/home", "/me", "/me/sessions", "/admin/**", "/sign-out", "/oauth/callback", "/oauth2/authorize",
+                        "/api/v1/logout")
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/activate")
-                        .csrfTokenRequestHandler(new BrowserCsrfHandler()))
+                .csrf(csrf -> csrf.csrfTokenRequestHandler(new BrowserCsrfHandler()))
                 .exceptionHandling(exceptions -> exceptions
                         .accessDeniedHandler((req, res, cause) ->
                                 errors.business(req, res, 403, "ACCESS_DENIED", "请求校验失败，请刷新后重试。"))
                         .authenticationEntryPoint((req, res, cause) ->
                                 errors.business(req, res, 403, "ACCESS_DENIED", "无权访问。")))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers(HttpMethod.GET, "/", "/assets/**", "/login", "/activate", "/api/v1/csrf")
+                        .requestMatchers(HttpMethod.POST, "/login", "/api/v1/logout").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/assets/**", "/login", "/api/v1/csrf",
+                                "/home", "/me", "/me/sessions", "/admin/**", "/sign-out", "/oauth/callback", "/oauth2/authorize")
                         .permitAll().anyRequest().denyAll())
                 .build();
     }
@@ -42,7 +44,8 @@ class SecurityConfiguration {
     @Bean
     @Order(2)
     SecurityFilterChain serverOnly(HttpSecurity http, HttpErrors errors) throws Exception {
-        return stateless(http.securityMatcher("/api/v1/directory/**", "/oauth2/introspect"))
+        return stateless(http.securityMatcher("/api/v1/directory/**", "/oauth2/introspect"),
+                "/oauth2/introspect","/api/v1/directory/users","/api/v1/directory/users/*")
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((req, res, cause) -> {
                     res.setHeader("WWW-Authenticate", "Basic realm=\"auth-center\"");
                     if (req.getRequestURI().endsWith("/oauth2/introspect")) errors.protocol(res, 401, "invalid_client");
@@ -53,7 +56,8 @@ class SecurityConfiguration {
     @Bean
     @Order(3)
     SecurityFilterChain centerApi(HttpSecurity http, HttpErrors errors) throws Exception {
-        return stateless(http.securityMatcher("/api/v1/me", "/api/v1/me/**", "/api/v1/admin/**"))
+        return stateless(http.securityMatcher("/api/v1/me", "/api/v1/me/**", "/api/v1/admin/**"),
+                "/api/v1/me","/api/v1/me/**","/api/v1/admin/**")
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((req, res, cause) -> {
                     res.setHeader("WWW-Authenticate", "Bearer");
                     errors.business(req, res, 401, "INVALID_TOKEN", "请重新登录。");
@@ -63,7 +67,12 @@ class SecurityConfiguration {
     @Bean
     @Order(4)
     SecurityFilterChain protocol(HttpSecurity http, HttpErrors errors) throws Exception {
-        return stateless(http.securityMatcher("/.well-known/openid-configuration", "/oauth2/**", "/userinfo"))
+        return http.securityMatcher("/.well-known/openid-configuration", "/oauth2/**", "/userinfo")
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(csrf -> csrf.disable()).logout(logout -> logout.disable()).requestCache(cache -> cache.disable())
+                .authorizeHttpRequests(r -> r.requestMatchers(HttpMethod.POST,"/oauth2/token","/oauth2/revoke","/userinfo")
+                        .permitAll().requestMatchers(HttpMethod.GET,"/.well-known/openid-configuration","/oauth2/jwks","/userinfo")
+                        .permitAll().anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((req, res, cause) -> {
                     if (req.getRequestURI().endsWith("/userinfo")) {
                         res.setHeader("WWW-Authenticate", "Bearer");
@@ -74,13 +83,16 @@ class SecurityConfiguration {
                 })).build();
     }
 
-    // 受保护的入口在接入对应认证提供方及实时校验前保持关闭。Cookie 不能授权无状态 API。
-    private HttpSecurity stateless(HttpSecurity http) throws Exception {
+    // 业务入口在用例事务中核验凭据和实时授权，禁止 Cookie 恢复认证。
+    private HttpSecurity stateless(HttpSecurity http,String... enabled) throws Exception {
         return http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
                 .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(requests -> requests.anyRequest().denyAll());
+                .authorizeHttpRequests(requests -> {
+                    if (enabled.length>0) requests.requestMatchers(enabled).permitAll();
+                    requests.anyRequest().denyAll();
+                });
     }
 
     private static final class BrowserCsrfHandler implements CsrfTokenRequestHandler {
@@ -109,7 +121,9 @@ class SecurityConfiguration {
     @Bean
     @Order(Ordered.LOWEST_PRECEDENCE)
     SecurityFilterChain unmatchedRequests(HttpSecurity http) throws Exception {
-        return http.logout(logout -> logout.disable())
+        return http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(csrf -> csrf.disable())
+                .logout(logout -> logout.disable())
                 .authorizeHttpRequests(requests -> requests.anyRequest().denyAll())
                 .requestCache(cache -> cache.requestCache(new NullRequestCache()))
                 .build();

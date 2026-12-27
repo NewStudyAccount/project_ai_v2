@@ -2,7 +2,7 @@
 
 [项目结构](PROJECT_STRUCTURE.md) · [统一认证中心](docs/auth-center/README.md) · [认证契约](docs/auth-center/contracts.md) · [业务系统清单](systems/README.md)
 
-业务后端采用 Java 21、Spring Boot 3、Spring Cloud、Spring Cloud Alibaba、Nacos、Spring Security、MyBatis-Plus、MySQL 8 和 Redis。统一认证中心采用 Java 21、Spring Boot 3、Spring Security、Spring Authorization Server、MyBatis-Plus、MySQL 和 Redis。认证中心是前后端一体的单体应用，不拆微服务，不接入 Spring Cloud 或 Nacos。下表固定初始化使用的具体版本。
+业务后端采用微服务架构，每个业务系统在 `systems/<系统标识>/backend/` 下均由**本系统专属网关服务（`gateway/`）+ 主业务服务（`server/`）**组成，技术栈为 Java 21、Spring Boot 3、Spring Cloud（含 Gateway 与 LoadBalancer）、Spring Cloud Alibaba、Nacos、Spring Security、MyBatis-Plus、MySQL 8 和 Redis。同一业务系统主服务内采用严格模块隔离而不拆分为多个微服务，便于单机部署及日后平滑拆分。统一认证中心采用 Java 21、Spring Boot 3、Spring Security、Spring Authorization Server、MyBatis-Plus、MySQL 和 Redis；认证中心是前后端一体的单体应用，不拆微服务，不接入 Spring Cloud、Nacos 或业务网关。下表固定初始化使用的具体版本。
 
 统一登录采用 OpenID Connect 1.0（OIDC）和 OAuth 2.0 授权码 + PKCE。认证中心用 Spring Authorization Server 签发令牌并管理系统准入；各业务 Vue 应用作为公共客户端，业务 API 用 Spring Security Resource Server 验证 access token，并独立维护角色、菜单、操作与数据权限。
 
@@ -49,7 +49,8 @@ Java 与 Vue 的版本基线适用于认证中心和业务系统；Spring Cloud�
 | [MySQL](https://dev.mysql.com/doc/relnotes/mysql/8.4/en/news-8-4-13-1.html) | `8.4.13.1` | `com.mysql:mysql-connector-j` 版本 `9.7.0` | 关系型业务数据及事务 |
 | [Redis](https://github.com/redis/redis/releases/tag/8.12.2) | `8.12.2` | Spring Data Redis `3.5.13`、Lettuce `6.6.0.RELEASE` | 缓存和有明确有效期的临时状态 |
 
-- **Nacos**　仅业务系统使用 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-discovery` 和 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-config`，均由 [Alibaba BOM](https://repo.maven.apache.org/maven2/com/alibaba/cloud/spring-cloud-alibaba-dependencies/2025.0.0.0/spring-cloud-alibaba-dependencies-2025.0.0.0.pom) 固定为 `2025.0.0.0`。认证中心使用 Spring Boot 外部化配置，不接入 Nacos。业务系统按环境划分命名空间，各自使用唯一服务名，显式记录 Group 和 Data ID。
+- **Nacos**　各业务系统的 `backend/gateway/` 与 `backend/server/` 使用 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-discovery` 和 `com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-config`，均由 [Alibaba BOM](https://repo.maven.apache.org/maven2/com/alibaba/cloud/spring-cloud-alibaba-dependencies/2025.0.0.0/spring-cloud-alibaba-dependencies-2025.0.0.0.pom) 固定为 `2025.0.0.0`。认证中心使用 Spring Boot 外部化配置，不接入 Nacos。各系统按环境划分命名空间，网关与主服务分别使用唯一服务名（`<system>-gateway`、`<system>-server`），显式记录 Group 和 Data ID。
+- **Spring Cloud Gateway（各业务系统 `backend/gateway/` 专用）**　每个业务系统的专属网关服务使用 `org.springframework.cloud:spring-cloud-starter-gateway-server-webflux`、`org.springframework.cloud:spring-cloud-starter-loadbalancer`（配合 `lb://` 服务发现路由，版本均由 Spring Cloud `2025.0.3` BOM 管理）及 `org.springframework.boot:spring-boot-starter-data-redis-reactive`（响应式限流，由 Spring Boot `3.5.16` BOM 管理）。**网关采用 WebFlux/Netty，严禁引入 `spring-boot-starter-web`（Servlet）**；主业务服务 `backend/server/` 使用 Servlet MVC（`spring-boot-starter-web`）。
 - **MyBatis-Plus**　按[官方安装说明](https://baomidou.com/getting-started/install/)使用 Boot 3 专用 Starter，避免重复引入其他 MyBatis Starter。启用[分页插件](https://baomidou.com/plugins/pagination/)时添加 `com.baomidou:mybatis-plus-jsqlparser` 版本 `3.5.19`。各系统分别维护自己的表和迁移。
 - **Redis**　通过 `spring-boot-starter-data-redis` 接入。键名按 `<环境>:<系统标识>:<用途>:<业务键>` 区分，记录过期时间、失效策略和服务不可用时的处理方式。会话存储与撤销依据见[认证数据模型](docs/auth-center/DATA_MODEL.md)。
 
@@ -80,7 +81,6 @@ Java 与 Vue 的版本基线适用于认证中心和业务系统；Spring Cloud�
 | 认证中心 | `org.bouncycastle:bcprov-jdk18on` | `1.87` | 直接声明并显式固定，支持 Spring Security 的 Argon2id 密码编码 |
 | 业务后端 | `org.springframework.boot:spring-boot-starter-oauth2-resource-server` | `3.5.16` | 直接声明，本地验证 JWT access token，敏感操作另行调用内省端点 |
 | 认证中心 | `org.springframework.session:spring-session-data-redis` | `3.5.7` | 必须引入，跨实例共享中心登录上下文 |
-| 认证中心 | `org.flywaydb:flyway-core`、`org.flywaydb:flyway-mysql` | `11.7.2` | Spring Boot 管理版本，启动时校验和执行版本化 SQL。升级时回归空库、历史校验和与恢复流程 |
 | 认证中心与业务后端 | `org.springframework.security:spring-security-oauth2-jose` | `6.5.11` | 随对应 Starter 引入，支持 ID Token 签发或资源令牌验证 |
 
 | 设计项 | 首期约定 |
@@ -95,6 +95,8 @@ Java 与 Vue 的版本基线适用于认证中心和业务系统；Spring Cloud�
 认证中心在 [SAS 令牌配置](https://docs.spring.io/spring-authorization-server/reference/core-model-components.html)中指定 `OAuth2TokenFormat.SELF_CONTAINED`，通过 `OAuth2TokenCustomizer<JwtEncodingContext>` 仅定制 access token 的头部和声明。换码与刷新使用相同的签发规则。ID Token 保留独立的 OIDC 受众及用途。
 
 业务后端按 [Spring Security JWT 资源服务器](https://docs.spring.io/spring-security/reference/6.5/servlet/oauth2/resource-server/jwt.html)配置 `JwtDecoder` 和访问令牌校验器。显式覆盖默认的 60 秒时间容差，保留签名、类型、发行方和受众校验，统一以 UTC 检查 `nbf ≤ now < exp`（`nbf` 存在时才校验）。到达 `exp` 时即拒绝，中心也执行相同边界。敏感操作由后端在本地校验通过后调用内省端点，按[接入契约](docs/auth-center/contracts.md)处理结果。普通操作只依赖本地验签与业务授权，撤销窗口见[会话规则](docs/auth-center/DESIGN.md)。
+
+认证中心和业务系统均遵循[数据库规范](DATABASE_STANDARD.md)，禁用 Flyway 和物理外键。认证中心现有依赖与迁移脚本的退出步骤见[数据库改造设计](docs/auth-center/DATABASE_REDESIGN.md)。
 
 ### 2.5 首次联调
 

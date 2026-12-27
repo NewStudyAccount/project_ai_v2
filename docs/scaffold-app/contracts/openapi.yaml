@@ -1,0 +1,1736 @@
+openapi: 3.1.1
+info:
+  title: 脚手架独立实例管理接口
+  version: 1.0.0
+servers:
+- url: /api/scaffold-app/v1/system
+security:
+- bearer: []
+paths:
+  /me:
+    get:
+      operationId: context
+      x-access: AUTHENTICATED
+      x-risk: NORMAL_OR_SENSITIVE_ON_ENROLLMENT
+      x-scope: scaffold-app.api
+      x-permission: null
+      x-admin-only: false
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /members:
+    get:
+      operationId: members
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.member.read
+      x-admin-only: false
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: query
+        name: id
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: query
+        name: roleId
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: query
+        name: enabled
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: addMember
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.member.add
+      x-admin-only: true
+      x-directory-scope: directory.read
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMember'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /members/{id}:
+    get:
+      operationId: member
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.member.read
+      x-admin-only: false
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /directory:
+    get:
+      operationId: directory
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.member.add
+      x-admin-only: true
+      x-directory-scope: directory.read
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /members/{id}/status:
+    patch:
+      operationId: setStatus
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.member.status
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Status'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /members/{id}/roles:
+    put:
+      operationId: assign
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.member.grant
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Bindings'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /members/{id}/effective-permissions:
+    get:
+      operationId: effective
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.member.read
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Effective'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /roles:
+    get:
+      operationId: roles
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.role.read
+      x-admin-only: false
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: addRole
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.role.write
+      x-admin-only: true
+      description: 复制时同时要求 sys.role.grant 和来源角色版本，副本停用。
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddRole'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /roles/{id}:
+    get:
+      operationId: role
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.role.read
+      x-admin-only: false
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Role'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    patch:
+      operationId: editRole
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.role.write
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditRole'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: deleteRole
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.role.write
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Delete'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /roles/{id}/rules:
+    put:
+      operationId: grant
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.role.grant
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rules'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /permissions:
+    get:
+      operationId: permissions
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.permission.read
+      x-admin-only: false
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: query
+        name: name
+        schema:
+          type: string
+      - in: query
+        name: code
+        schema:
+          type: string
+      - in: query
+        name: routeKey
+        schema:
+          type: string
+      - in: query
+        name: adminOnly
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /menus:
+    get:
+      operationId: menus
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.menu.read
+      x-admin-only: false
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Menus'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: addMenu
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.menu.write
+      x-admin-only: true
+      parameters:
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMenu'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MenuResult'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /menus/{id}:
+    patch:
+      operationId: editMenu
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.menu.write
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditMenu'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              description: 对象版本，双引号包裹
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    delete:
+      operationId: deleteMenu
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.menu.write
+      x-admin-only: true
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: header
+        name: If-Match
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Delete'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /audit:
+    get:
+      operationId: audit
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.audit.read
+      x-admin-only: false
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - in: query
+        name: cursor
+        schema:
+          type: string
+      - in: query
+        name: moduleCode
+        schema:
+          type: string
+      - in: query
+        name: targetId
+        schema:
+          type: string
+      - in: query
+        name: actorId
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      - in: query
+        name: outcome
+        schema:
+          type: string
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: requestId
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /audit/{id}:
+    get:
+      operationId: auditEntry
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.audit.read
+      x-admin-only: false
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Audit'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        traceId:
+          type: string
+        conflicts:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - code
+      - message
+      - traceId
+      additionalProperties: false
+    Result:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      required:
+      - id
+      additionalProperties: false
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        displayName:
+          type: string
+      required:
+      - id
+      - displayName
+      additionalProperties: false
+    Me:
+      type: object
+      properties:
+        memberId:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        roles:
+          type: array
+          items:
+            type: string
+        permissions:
+          type: array
+          items:
+            type: string
+            maxLength: 100
+            pattern: ^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$
+        menus:
+          type: array
+          items:
+            $ref: '#/components/schemas/Node'
+        policyVersion:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        directory:
+          type: boolean
+      required:
+      - memberId
+      - roles
+      - permissions
+      - menus
+      - policyVersion
+      - directory
+      additionalProperties: false
+    Member:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        enabled:
+          type: boolean
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        displayName:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+      required:
+      - id
+      - enabled
+      - version
+      - roles
+      additionalProperties: true
+    AddMember:
+      type: object
+      properties:
+        userId:
+          type: string
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - userId
+      - reason
+      additionalProperties: false
+    Status:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - enabled
+      - reason
+      additionalProperties: false
+    Bindings:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                pattern: '^[1-9][0-9]{17}$'
+              version:
+                type: string
+                pattern: ^[1-9][0-9]*$
+            required:
+            - id
+            - version
+            additionalProperties: false
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - roles
+      - reason
+      additionalProperties: false
+    Effective:
+      type: object
+      properties:
+        computedAt:
+          type: string
+          format: date-time
+        visibility:
+          type: string
+        permissions:
+          type: array
+          items:
+            type: object
+            properties:
+              permissionCode:
+                type: string
+                maxLength: 100
+                pattern: ^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$
+              scopes:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+              sources:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: true
+            required:
+            - permissionCode
+            - scopes
+            - sources
+            additionalProperties: false
+      required:
+      - computedAt
+      - visibility
+      - permissions
+      additionalProperties: false
+    Role:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        code:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        enabled:
+          type: boolean
+        roleType:
+          type: string
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        memberCount:
+          type: integer
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rule'
+        tree:
+          type: array
+          items:
+            $ref: '#/components/schemas/Node'
+      required:
+      - id
+      - code
+      - name
+      - enabled
+      - roleType
+      - version
+      additionalProperties: true
+    AddRole:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+        sourceId:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        sourceVersion:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - code
+      - name
+      - reason
+      additionalProperties: false
+    EditRole:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    Delete:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - reason
+      additionalProperties: false
+    Rule:
+      type: object
+      properties:
+        permissionCode:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$
+        scopeType:
+          type: string
+        scopeTarget:
+          type: string
+      required:
+      - permissionCode
+      additionalProperties: false
+    Rules:
+      type: object
+      properties:
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rule'
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+      required:
+      - rules
+      - reason
+      additionalProperties: false
+    Permission:
+      type: object
+      properties:
+        code:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$
+        name:
+          type: string
+        origin:
+          type: string
+        lifecycle:
+          type: string
+        adminOnly:
+          type: boolean
+        interfaces:
+          type: array
+          items:
+            type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        roles:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        sensitivity:
+          type: string
+      required:
+      - code
+      - name
+      - origin
+      - lifecycle
+      - adminOnly
+      - interfaces
+      - scopes
+      - roles
+      - sensitivity
+      additionalProperties: true
+    Node:
+      type: object
+      properties:
+        treeKey:
+          description: 未挂载页面、分组或固定规则的展示键，仅在授权树中使用
+          type: string
+        pageKey:
+          description: 未挂载页面的展示键，不作为授权或菜单 ID 提交
+          type: string
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        nodeType:
+          type: string
+        sortNo:
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
+        routeKey:
+          type: string
+        permissionCode:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Node'
+        pageId:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        adminOnly:
+          type: boolean
+        visible:
+          type: boolean
+        icon:
+          type: string
+        selectable:
+          type: boolean
+        lockedReason:
+          type: string
+      required:
+      - name
+      - nodeType
+      - children
+      additionalProperties: true
+    Menus:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Node'
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        pages:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - items
+      - version
+      additionalProperties: true
+    AddMenu:
+      oneOf:
+      - type: object
+        properties:
+          name:
+            type: string
+            minLength: 1
+            maxLength: 80
+          sortNo:
+            type: integer
+            minimum: -2147483648
+            maximum: 2147483647
+          reason:
+            type: string
+            minLength: 1
+            maxLength: 500
+          parentId:
+            anyOf:
+            - type: string
+              pattern: '^[1-9][0-9]{17}$'
+            - type: 'null'
+          icon:
+            type: string
+          visible:
+            type: boolean
+          nodeType:
+            const: DIRECTORY
+        required:
+        - name
+        - sortNo
+        - reason
+        - visible
+        - nodeType
+        additionalProperties: false
+      - type: object
+        properties:
+          name:
+            type: string
+            minLength: 1
+            maxLength: 80
+          sortNo:
+            type: integer
+            minimum: -2147483648
+            maximum: 2147483647
+          reason:
+            type: string
+            minLength: 1
+            maxLength: 500
+          parentId:
+            anyOf:
+            - type: string
+              pattern: '^[1-9][0-9]{17}$'
+            - type: 'null'
+          icon:
+            type: string
+          visible:
+            type: boolean
+          routeKey:
+            type: string
+          nodeType:
+            const: PAGE
+        required:
+        - name
+        - sortNo
+        - reason
+        - visible
+        - nodeType
+        - routeKey
+        additionalProperties: false
+      - type: object
+        properties:
+          name:
+            type: string
+            minLength: 1
+            maxLength: 80
+          sortNo:
+            type: integer
+            minimum: -2147483648
+            maximum: 2147483647
+          reason:
+            type: string
+            minLength: 1
+            maxLength: 500
+          pageId:
+            type: string
+            pattern: '^[1-9][0-9]{17}$'
+          permissionCode:
+            type: string
+            maxLength: 100
+            pattern: ^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$
+          nodeType:
+            const: BUTTON
+        required:
+        - name
+        - sortNo
+        - reason
+        - pageId
+        - permissionCode
+        - nodeType
+        additionalProperties: false
+    EditMenu:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        sortNo:
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        parentId:
+          anyOf:
+          - type: string
+            pattern: '^[1-9][0-9]{17}$'
+          - type: 'null'
+        icon:
+          type: string
+        visible:
+          type: boolean
+      required:
+      - name
+      - sortNo
+      - reason
+      - visible
+      - parentId
+      additionalProperties: false
+    MenuResult:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        nodeType:
+          type: string
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        sortNo:
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
+        pageId:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        permissionCode:
+          type: string
+          maxLength: 100
+          pattern: ^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$
+      required:
+      - id
+      - version
+      - nodeType
+      - name
+      - sortNo
+      additionalProperties: true
+    Audit:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: '^[1-9][0-9]{17}$'
+        actionCode:
+          type: string
+        targetId:
+          type: string
+        outcome:
+          type: string
+        moduleCode:
+          type: string
+        requestId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        actorSource:
+          type: string
+        detail:
+          type: object
+          additionalProperties: true
+      required:
+      - id
+      - actionCode
+      - targetId
+      - outcome
+      - moduleCode
+      - requestId
+      - createdAt
+      - actorSource
+      additionalProperties: true
+    MemberList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+        nextCursor:
+          type: string
+      required:
+      - items
+      additionalProperties: false
+    PersonList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+        nextCursor:
+          type: string
+      required:
+      - items
+      additionalProperties: false
+    RoleList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        nextCursor:
+          type: string
+      required:
+      - items
+      additionalProperties: false
+    PermissionList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        nextCursor:
+          type: string
+      required:
+      - items
+      additionalProperties: false
+    AuditList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Audit'
+        nextCursor:
+          type: string
+      required:
+      - items
+      additionalProperties: false
+  responses:
+    E400:
+      description: 参数错误
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E401:
+      description: 令牌失效
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E403:
+      description: 权限不足
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E404:
+      description: 资源不存在
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E409:
+      description: 业务或引用冲突
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E412:
+      description: 版本过期
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E428:
+      description: 缺少前置条件
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E429:
+      description: 请求过多
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    E503:
+      description: 依赖不可用
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

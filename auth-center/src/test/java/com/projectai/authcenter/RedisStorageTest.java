@@ -6,6 +6,10 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import com.projectai.authcenter.application.FixedWindowCounter;
+import com.projectai.authcenter.application.RateLimits;
+import com.projectai.authcenter.config.ClientAddress;
+import com.projectai.authcenter.config.Problem;
+import com.projectai.authcenter.config.Fingerprints;
 import com.projectai.authcenter.modules.protocol.AuthorizationFlowStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -28,14 +32,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @EnabledIfEnvironmentVariable(named = "AC_TEST_REDIS_PORT", matches = "[0-9]+")
 @SpringBootTest(properties = {
-        "AUTH_ISSUER=https://auth.example.test", "spring.flyway.enabled=false", "spring.sql.init.mode=never",
-        "AUTH_MYSQL_HOST=mysql.example.test", "AUTH_MYSQL_PORT=3306", "AUTH_MYSQL_DATABASE=auth_test",
-        "AUTH_MYSQL_USER=test", "AUTH_MYSQL_PASSWORD=",
-        "AUTH_REDIS_HOST=${AC_TEST_REDIS_HOST}", "AUTH_REDIS_PORT=${AC_TEST_REDIS_PORT}",
-        "AUTH_REDIS_USER=${AC_TEST_REDIS_USER:}", "AUTH_REDIS_PASSWORD=${AC_TEST_REDIS_PASSWORD:}"
+        "auth-center.issuer=https://auth.example.test", "server.ssl.enabled=false",
+        "spring.sql.init.mode=never",
+        "spring.datasource.url=jdbc:mysql://mysql.example.test:3306/auth_test",
+        "spring.datasource.username=test", "spring.datasource.password=",
+        "spring.data.redis.host=${AC_TEST_REDIS_HOST}", "spring.data.redis.port=${AC_TEST_REDIS_PORT}",
+        "spring.data.redis.username=${AC_TEST_REDIS_USER:}", "spring.data.redis.password=${AC_TEST_REDIS_PASSWORD:}",
+        "AUTH_JWKS_FILE=", "AUTH_SIGNING_KID=", "AUTH_PASSWORD_BLOCKLIST="
 })
 @AutoConfigureMockMvc
 class RedisStorageTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.projectai.authcenter.config.DatabaseGuard guard;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.projectai.authcenter.modules.user.Accounts users;
     private static final String ENV = "it-" + UUID.randomUUID().toString().substring(0, 12);
     private static final String PREFIX = ENV + ":auth-center:";
 
@@ -58,7 +68,41 @@ class RedisStorageTest {
 
     @DynamicPropertySource
     static void isolate(DynamicPropertyRegistry registry) {
-        registry.add("AUTH_ENVIRONMENT", () -> ENV);
+        registry.add("auth-center.environment", () -> ENV);
+        byte[] key = new byte[32];
+        new java.security.SecureRandom().nextBytes(key);
+        registry.add("AUTH_HMAC_KEY", () -> java.util.Base64.getEncoder().encodeToString(key));
+    }
+
+    @Test
+    void eachSceneHasIndependentLimits(@Autowired RateLimits limits, @Autowired Fingerprints tags,
+            @Autowired StringRedisTemplate redis) {
+        for (var scene : RateLimits.Scene.values()) {
+            var mode = switch (scene) {
+                case LOGIN, PASSWORD -> RateLimits.Mode.FAILURE;
+                default -> RateLimits.Mode.TAKE;
+            };
+            int subject = scene == RateLimits.Scene.REFRESH ? 12 : scene == RateLimits.Scene.ADMIN_PASSWORD ? 10 : 5;
+            int source = scene == RateLimits.Scene.REFRESH ? 120 : 30;
+            int ttl = scene == RateLimits.Scene.REFRESH ? 60 : 900;
+            for (int i = 0; i < subject; i++) limits.apply(scene, "account", "first", mode);
+            var next = mode == RateLimits.Mode.FAILURE ? RateLimits.Mode.CHECK : mode;
+            assertLimit(() -> limits.apply(scene, "account", "second", next), ttl);
+            for (int i = 0; i < source; i++) limits.apply(scene, "other" + i, "second", mode);
+            assertLimit(() -> limits.apply(scene, "extra", "second", next),
+                    mode == RateLimits.Mode.TAKE ? 60 : 900);
+            String purpose = scene.name().toLowerCase(java.util.Locale.ROOT) + "-subject";
+            String key = PREFIX + "limit:" + purpose + ":" + tags.tag(purpose, "account");
+            redis.expire(key, Duration.ofMillis(20));
+            await().atMost(Duration.ofSeconds(2)).until(() -> !redis.hasKey(key));
+            limits.apply(scene, "account", "first", next);
+        }
+    }
+
+    private void assertLimit(Runnable action, int ttl) {
+        var problem = org.junit.jupiter.api.Assertions.assertThrows(Problem.class, action::run);
+        assertThat(problem.status).isEqualTo(429);
+        assertThat(problem.retryAfter).isBetween(ttl - 3L, (long) ttl);
     }
 
     @Test

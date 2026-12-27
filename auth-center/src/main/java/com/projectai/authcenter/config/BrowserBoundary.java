@@ -47,7 +47,22 @@ class BrowserBoundary extends OncePerRequestFilter {
         try {
             if (allow(request, response, path)) chain.doFilter(request, response);
         } catch (ServletException | RuntimeException ex) {
-            if (response.isCommitted() || !dependencyFailure(ex)) throw ex;
+            if (response.isCommitted()) throw ex;
+            Throwable root = ex instanceof ServletException ? ex.getCause() : ex;
+            if (root instanceof Problem problem) {
+                response.resetBuffer();
+                if (problem.status==401) response.setHeader("WWW-Authenticate",
+                        problem.code.equals("AUTHENTICATION_FAILED") ? "Basic realm=\"auth-center\"" : "Bearer");
+                if (problem.retryAfter > 0) response.setHeader("Retry-After", Long.toString(problem.retryAfter));
+                if (protocol(path)) errors.protocol(response, problem.status, switch (problem.code) {
+                    case "RATE_LIMITED", "DEPENDENCY_UNAVAILABLE" -> "temporarily_unavailable";
+                    case "AUTHENTICATION_FAILED" -> "invalid_client";
+                    default -> problem.code.toLowerCase(java.util.Locale.ROOT);
+                });
+                else errors.business(request, response, problem.status, problem.code, problem.hint());
+                return;
+            }
+            if (!dependencyFailure(ex) && !(root instanceof org.springframework.dao.DataAccessException)) throw ex;
             response.resetBuffer();
             if (protocol(path)) errors.protocol(response, 503, "temporarily_unavailable");
             else errors.business(request, response, 503, "DEPENDENCY_UNAVAILABLE", "服务暂不可用，请稍后重试。");
@@ -97,7 +112,9 @@ class BrowserBoundary extends OncePerRequestFilter {
 
     private boolean dependencyFailure(Throwable cause) {
         while (cause != null) {
-            if (cause instanceof DataAccessResourceFailureException || cause instanceof QueryTimeoutException) return true;
+            if (cause instanceof DataAccessResourceFailureException || cause instanceof QueryTimeoutException
+                    || cause instanceof org.springframework.transaction.CannotCreateTransactionException
+                    || cause instanceof org.springframework.data.redis.RedisSystemException) return true;
             cause = cause.getCause();
         }
         return false;

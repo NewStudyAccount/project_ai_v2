@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>成员管理 · 系统管理平台</title>
+<style>
+:root{
+ --ui-nav:#11172e;--ui-nav-text:#b5c0dd;--ui-nav-hover:#212b50;--ui-canvas:#f4f6fc;--ui-surface:white;
+ --ui-text:#171e36;--ui-secondary:#46516c;--ui-muted:#5c6680;--ui-divider:#dfe4f1;--ui-outline:#7a85a0;
+ --ui-primary:#4055df;--ui-violet:#7141d9;--ui-selected:#3946cd;--ui-selected-bg:#ebeeff;
+ --ui-success:#217143;--ui-success-bg:#eaf7ef;--ui-danger:#b52e35;--ui-danger-bg:#fff0f0;
+ --ui-neutral:#535f78;--ui-neutral-bg:#edf0f6;--ui-info:#355d9d;--ui-info-bg:#edf3ff;
+ --gradient:linear-gradient(110deg,var(--ui-primary),var(--ui-violet));--side:224px;--line:1px solid var(--ui-divider);
+ --shadow:0 12px 32px rgb(17 23 46 / 18%);--ease:cubic-bezier(.22,1,.36,1);--gap:32px
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ui-canvas);color:var(--ui-text);font:14px/1.57 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p{margin:0}h1{font-size:24px;line-height:32px;letter-spacing:.5px}h2{font-size:18px}h3{font-size:15px;margin:20px 0 10px}b,strong,h1,h2,h3{font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:8px;border:1px solid var(--ui-outline);background:white;padding:0 12px;min-height:36px;max-width:100%}
+button,select,input[type=checkbox],input[type=radio],summary{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding:0 15px;border-color:#c2cadd;transition:background-color .16s,box-shadow .16s}
+button:hover{background:var(--ui-canvas);color:var(--ui-selected)}button:disabled{opacity:.48;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}
+[hidden]{display:none!important}svg{width:17px;height:17px;flex:none;vertical-align:middle}small,.small{font-size:12px;line-height:18px;color:var(--ui-muted)}.muted{color:var(--ui-muted)}.icon,.link,.flat{background:transparent;border:0;padding:0;min-height:32px}.icon{width:34px;flex:none}.icon:hover,.flat:hover{background:#ebeeff}.link{color:var(--ui-selected);font-weight:500}.link:hover{text-decoration:underline;background:transparent}.red,.link.red{color:var(--ui-danger)}
+.primary,.danger{color:white;border:0;padding:0 18px;background:var(--gradient);font-weight:500;box-shadow:0 2px 4px #3e37ad20}.danger{background:var(--ui-danger)}
+.primary:hover,.danger:hover{color:white;box-shadow:0 3px 12px #4038af38}.danger:hover{background:#9f242e}
+.row,.between,.wrap,.actions,.person{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.wrap,.actions{flex-wrap:wrap}.actions{gap:16px}.row>*:not(button),.between>*,.person>*,.wrap>*{min-width:0}
+header,aside{position:fixed;background:var(--ui-nav);color:white;z-index:4}header{inset:0 0 auto;height:56px;display:flex;align-items:center;padding-right:24px;gap:16px;border-bottom:1px solid #ffffff12}
+.brand{width:var(--side);padding-left:24px;font-size:18px;font-weight:600;letter-spacing:1px;flex:none;display:flex;align-items:center;gap:11px}.brand svg{width:32px;height:34px}
+header button,aside button{border:0;background:transparent;color:var(--ui-nav-text);padding:0 9px}
+header button:hover,aside button:hover{color:white!important;background:var(--ui-nav-hover)!important}
+header :focus-visible,aside :focus-visible{outline-color:white}header .trail{color:var(--ui-nav-text);font-size:13px;gap:10px}.trail span{color:#f2f5ff}
+.account{color:white;padding:0 5px;gap:10px}.account .avatar{width:31px;height:31px}.switchHint{font-size:12px;color:#c2cdec}.grow{flex:1}.sep{height:22px;border-left:1px solid #ffffff29}.sim{color:#c1caff;border:1px solid #8587ff4a;background:#6564df21;border-radius:5px;font-size:12px;padding:2px 9px}
+aside{inset:56px auto 0 0;width:var(--side);display:flex;flex-direction:column;padding:20px 14px 14px;overflow:auto}
+.navitem,.group,.guide{width:100%;justify-content:start;gap:13px;height:44px;padding:0 17px;font-size:15px;margin:3px 0;position:relative}
+.navitem span,.group span{overflow:hidden;text-overflow:ellipsis}.navitem svg,.guide svg{width:20px;height:20px}.navitem.active,.navitem.active:hover{color:#fff;font-weight:600;background:var(--gradient)!important;box-shadow:0 5px 16px #403bba33}.navitem.active:before{position:absolute;content:"";height:21px;left:0;width:3px;border-radius:0 3px 3px 0;background:#b6ceff}
+.group{font-size:12px;color:#97a6cd;height:30px;justify-content:space-between}.guide{margin-top:10px;font-size:14px}.guidebox{border-top:1px solid #ffffff1a}.art{min-height:40px;display:flex;align-items:end;overflow:hidden;flex:1;margin:0 -14px}.art svg{width:100%;height:auto}
+#workspace{margin:56px 0 0 var(--side)}#tabs{height:44px;background:white;display:flex;gap:6px;padding:6px 24px;overflow:auto;border-bottom:var(--line)}
+.tab{display:flex;align-items:center;gap:4px;border-radius:6px;color:var(--ui-muted);flex:none;padding:0 6px}
+.tab button{border:none;min-height:28px;padding:0 5px;font-size:13px;background:none;color:inherit}.tab.current,.tab:hover{background:var(--ui-selected-bg);color:var(--ui-selected)}.tab .icon{width:22px}.tab .icon:hover{color:#171e36}.tab .icon svg{width:13px}
+main{padding:25px var(--gap) 36px;max-width:1800px;margin:auto}.pageHead{margin-bottom:21px;min-height:36px}
+.panel{background:white;border:var(--line);border-radius:12px;box-shadow:0 2px 6px #19215104}
+.toolbar{display:flex;justify-content:space-between;gap:16px;padding:18px 22px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;gap:23px}.seg button{color:var(--ui-secondary);padding:0;border:none;background:none;position:relative;border-radius:0;gap:7px}.seg button.on{color:var(--ui-selected);font-weight:600}.seg button.on:after{content:'';height:3px;background:var(--ui-primary);border-radius:3px;position:absolute;bottom:-18px;left:0;right:0}
+.seg em{font-style:normal;font-size:12px;border-radius:5px;padding:0 6px;line-height:19px;background:var(--ui-neutral-bg)}.on em{background:var(--ui-selected-bg)}
+.filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.search{position:relative;display:block}.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ui-muted)}.search input{padding-left:36px;width:228px}
+.filters select{max-width:160px;min-width:126px}.filters button{padding:0 10px;color:var(--ui-secondary)}.filters input,.filters select{border-color:#9faac3}
+table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:10px 16px;overflow-wrap:anywhere}th{background:#f6f8fd;color:var(--ui-secondary);font-size:13px;font-weight:500;height:42px;padding-block:8px;white-space:nowrap}td{height:64px;border-bottom:1px solid #e8ecf5;color:var(--ui-secondary)}
+td:first-child,th:first-child{padding-left:24px}td:last-child,th:last-child{padding-right:24px}td:last-child:has(.actions){width:1%;white-space:nowrap}td .actions{flex-wrap:nowrap}td b{color:var(--ui-text)}tbody tr:hover{background:#f9faff}
+.avatar{width:36px;height:36px;flex:none;border-radius:50%}.person{gap:11px}.person .link{color:var(--ui-text);font-weight:600;min-height:24px}.person .link:hover{color:var(--ui-selected)}.person small,td small{display:block}.me{margin-left:7px;display:inline-block;font-size:11px;line-height:18px;color:var(--ui-selected);padding:0 5px;border-radius:4px;background:var(--ui-selected-bg)}
+.tag,.state{display:inline-flex;align-items:center;gap:5px;font-size:12px;line-height:20px;padding:2px 9px;border-radius:5px;color:var(--ui-neutral);background:var(--ui-neutral-bg);max-width:100%;overflow-wrap:anywhere}.tag svg,.state svg{width:14px;height:14px}.state{white-space:nowrap;border-radius:14px}.state.yes,.mint{background:var(--ui-success-bg);color:var(--ui-success)}.state.bad{color:var(--ui-danger);background:var(--ui-danger-bg)}.tags{gap:6px}.blue{color:var(--ui-info);background:var(--ui-info-bg)}.violet{color:#6740bb;background:#f2ecff}.indigo{color:var(--ui-selected);background:var(--ui-selected-bg)}.amber{color:#92540b;background:#fff4de}.teal{color:#116c72;background:#e5f6f6}.date,.code{font-size:13px}.code{font-family:Consolas,monospace;overflow-wrap:anywhere}
+.pager{padding:16px 22px;color:var(--ui-muted);font-size:13px}.pager .wrap{gap:6px}.pager button,.pager select{min-height:31px;padding:0 8px;min-width:31px;border-color:var(--ui-divider);border-radius:6px}.pager .on{color:white;background:var(--ui-primary);border-color:transparent}.pager select{margin-right:8px}
+.empty{text-align:center;padding:64px 16px;color:var(--ui-muted)}.empty>svg{width:40px;height:40px;color:#8997cc;margin-bottom:12px}.empty h2{margin-bottom:8px;color:var(--ui-text)}.empty button{margin-top:20px}
+dialog{margin:auto;border:0;box-shadow:var(--shadow);padding:0;border-radius:12px;width:min(420px,94%);max-height:94dvh;color:inherit;animation:enter .24s var(--ease)}
+dialog::backdrop{background:#11172e70}dialog[open]{display:flex;flex-direction:column}dialog.drawer{margin:0 0 0 auto;width:min(440px,100%);max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;animation:slide .32s var(--ease)}
+.dhead,.foot{padding:16px 22px;border-bottom:var(--line);flex:none}.foot{border-top:var(--line);border-bottom:none;justify-content:flex-end;flex-wrap:wrap}.inner{padding:20px 22px;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
+.inner .seg{border-bottom:var(--line);margin:14px 0 18px;gap:18px}.inner .seg button.on:after{bottom:0}.inner .seg button{height:43px}
+.drawer .inner{flex:1}.inner .person>.avatar{width:48px;height:48px}.inner .person b{font-size:16px}.inner .person{margin-bottom:10px}
+.field{display:grid;gap:7px;margin:14px 0;min-width:0}.field>:first-child{font-weight:500}.field input,.field select,.field textarea{width:100%;min-width:0}.field textarea{resize:vertical;min-height:74px;padding:8px 12px}.field input:disabled{background:var(--ui-canvas)}
+.choice,.line{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid #e7ebf4;padding:10px 0}.choice{cursor:pointer}.choice:hover{background:#f8f9ff}.choice input{min-height:16px;width:16px;height:16px;accent-color:var(--ui-primary);flex:none}.choice small,.line small{display:block}.choice select{min-height:32px;font-size:13px}.line{justify-content:space-between}.line>span:first-child{color:var(--ui-muted);flex:none}.line>div{text-align:right}
+.note,.diff,.error:not(:empty){font-size:13px;padding:12px 14px;background:var(--ui-info-bg);color:var(--ui-info);border-radius:8px;line-height:1.75;margin:10px 0}.diff{background:var(--ui-canvas);color:var(--ui-secondary);white-space:pre-line}.error:not(:empty){color:var(--ui-danger);background:var(--ui-danger-bg)}.dangertext{color:var(--ui-danger)}.block{padding:13px 0;border-bottom:var(--line)}.block .code{margin:4px 0;color:var(--ui-muted)}.pick{display:flex;width:100%;justify-content:start;min-height:58px;border:0;border-bottom:var(--line);border-radius:0;text-align:left;white-space:normal;padding:8px}.pick small{display:block}.pick.selected{background:var(--ui-selected-bg)}
+#toast{position:fixed;z-index:10;top:72px;left:50%;transform:translateX(-50%);background:#fff;padding:12px 20px;box-shadow:var(--shadow);border-radius:9px;color:var(--ui-success);max-width:92%;display:flex;align-items:center;gap:8px}#toast:empty{display:none}
+@keyframes slide{from{transform:translateX(100%)}}@keyframes enter{from{opacity:0;transform:translateY(12px)}}
+.opening{animation:enter .28s var(--ease)}
+@media(max-width:1199px){:root{--side:192px;--gap:24px}.brand{padding-left:16px;font-size:17px}td,th{padding-inline:10px}.actions{gap:11px}.datecol{display:none}.toolbar{padding:16px}.seg button.on:after{bottom:-8px}.search input{width:190px}header{gap:10px;padding-right:12px}.navitem{padding:0 12px}}
+@media(min-width:768px){body.fold{--side:72px}.fold .brand span,.fold aside span,.fold .group,.fold .art svg{display:none}.fold aside{padding-inline:10px}.fold .brand,.fold .navitem,.fold .guide{padding:0;justify-content:center}}
+@media(max-width:959px){.trail,.sep,.resetLabel,.switchHint{display:none!important}}
+@media(max-width:900px){
+ table,tbody,tr,td{display:block}thead{display:none}tbody{border-top:var(--line)}tr{padding:12px 16px;border-bottom:var(--line)}td,td:first-child,td:last-child,td:last-child:has(.actions),td.datecol{padding:4px 0;display:flex;align-items:center;gap:14px;border:none;width:auto;height:auto;white-space:normal}td[data-label]:before{content:attr(data-label);color:var(--ui-muted);font-size:13px;min-width:64px}td .actions{flex-wrap:wrap;gap:20px}td:first-child{font-weight:600}td:has(.actions){padding-bottom:0}.pager{flex-wrap:wrap;gap:10px}
+}
+@media(max-width:767px){
+ :root{--side:0px;--gap:16px}header{gap:6px;padding:0 10px}.brand{width:auto;font-size:15px;padding:0;gap:6px}.brand svg{width:25px}.sim,.account span,.account>svg:last-child{display:none}.account{padding:4px}header .icon{order:-1}.resetTop{padding:0 4px}
+ aside{display:none;width:220px}body.mobile aside{display:flex}body.mobile #veil{position:fixed;inset:56px 0 0;background:#11172e70;z-index:3}
+ main{padding-top:18px}.pageHead{margin-bottom:16px;flex-wrap:wrap}h1{font-size:20px}#tabs{padding-left:12px}.toolbar{gap:16px}.seg{gap:16px;max-width:100%;overflow:auto;padding-bottom:3px}.seg button{font-size:13px;gap:4px}.seg button.on:after{bottom:0}
+ .filters{width:100%;gap:8px}.filters .search,.search input{width:100%}.filters select{flex:1;min-width:100px;max-width:100%}.filters button{min-height:44px}.pager{padding:14px}.pager .wrap{gap:5px}.pager select{margin:0}.pager button{padding:0 6px}.inner,.dhead,.foot{padding:16px}.inner .seg{gap:15px}.avatar{width:34px;height:34px}
+ input,textarea,select,.primary,.danger,.foot button,.icon,.link{min-height:44px}input,select,textarea{font-size:16px}.icon{width:40px}.tags{flex:1}.actions .icon{width:32px}.actions{gap:10px}.choice{flex-wrap:wrap}
+}
+@media(max-width:365px){.seg{gap:9px}.seg em{padding:0 4px}.inner .seg{gap:10px}.foot{gap:6px}.foot button{padding:0 11px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* 菜单结构和角色授权共用层级与折叠图标 */
+.treeArrow,.twig{width:26px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--ui-muted)}
+.treeArrow svg{width:15px;height:15px;stroke-width:2.3}
+.menuGrid td{height:54px;padding-block:6px}
+.menuGrid td:first-child{width:30%}
+.nodeName{display:flex;align-items:center;gap:7px;padding-left:calc(var(--depth)*24px);color:var(--ui-text);font-weight:500}
+.nodeName>svg,.ruleRow label>svg{color:var(--ui-primary)}
+.nodeName.folder{font-weight:600}
+.menuGrid tr:has(.nodeName.folder){background:#fafbff}
+.nodeName.action{font-weight:400;color:var(--ui-secondary)}
+.nodeName.action>svg{color:var(--ui-muted);width:15px}
+.nodeName.action .twig::before{content:"";width:11px;height:13px;border:solid #bcc7de;border-width:0 0 1px 1px;border-bottom-left-radius:4px;transform:translateY(-5px)}
+.menuGrid tr:has(.nodeName.action) td{height:44px;padding-block:3px}
+.menuGrid td:nth-child(2) .tag{white-space:nowrap}
+.reserved{font-size:12px;color:var(--ui-muted);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.reserved svg{width:14px;height:14px}
+.ruleTools{margin:14px 0 8px}
+#ruleTree,#ruleTree ul{margin:0;list-style:none;padding:0}
+#ruleTree{border:var(--line);border-radius:9px;overflow:hidden}
+#ruleTree ul{margin-left:19px;border-left:1px solid var(--ui-divider)}
+.ruleRow{display:flex;align-items:center;min-height:44px;padding:0 10px 0 6px}
+.branch+.branch>.ruleRow{border-top:1px solid #edf0f6}
+.ruleRow label{cursor:pointer;display:flex;align-items:center;flex:1;gap:9px;padding:6px 0 6px 4px;min-width:0;min-height:44px}
+.ruleRow input{width:16px;height:16px;min-height:0;flex:none;accent-color:var(--ui-primary);margin:0}
+.ruleRow label:has(input:disabled),.ruleRow input:disabled{cursor:default}
+.ruleName{flex:1;min-width:0;font-weight:500}
+.ruleName small{display:block;font-weight:400;font-size:12px;line-height:16px}
+.branch.folder>.ruleRow{background:var(--ui-canvas)}
+.branch.action>.ruleRow:has(input:disabled){color:var(--ui-muted)}
+.branch.action .tag{padding:1px 6px}
+@media(min-width:901px) and (max-width:1099px){
+ .menuGrid td:first-child{width:24%}
+ .menuGrid td .actions{gap:8px;flex-wrap:wrap;min-width:120px}
+ .menuGrid .nodeName{padding-left:calc(var(--depth)*8px)}
+}
+
+
+.branch.action .ruleName{font-size:13px;font-weight:400}
+.ruleRow:has(input:enabled):hover{background:var(--ui-selected-bg)}
+.ruleRow:has(input:checked:enabled) .ruleName{color:var(--ui-selected)}
+.ruleRow .twig{position:relative}
+.ruleRow .twig:before{content:"";position:absolute;left:-6px;width:19px;border-bottom:var(--line)}
+@media(max-width:1199px){
+ .nodeName{padding-left:calc(var(--depth)*14px);gap:4px}
+ .menuGrid td,.menuGrid th{padding-inline:8px}
+ .menuGrid td:first-child{width:27%}
+}
+@media(max-width:900px){
+ .menuGrid tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:10px 14px}
+ .menuGrid td,.menuGrid td:first-child,.menuGrid tr:has(.nodeName.action) td{height:auto;width:auto;padding:0;min-width:0}
+ .menuGrid td[data-label]:before{display:none}
+ .menuGrid td:nth-child(2),.menuGrid td:nth-child(5){justify-content:flex-end}
+ .menuGrid td:nth-child(3){grid-row:2;grid-column:1;overflow-wrap:anywhere}
+ .menuGrid td:nth-child(5){grid-row:2;grid-column:2}
+ .menuGrid td:nth-child(4){grid-row:3;grid-column:1;gap:0;font-size:12px}
+ .menuGrid td:nth-child(4):before{display:inline;content:"排序 ";min-width:0;margin-right:6px}
+ .menuGrid tr:has(.nodeName.action) td:nth-child(4){display:none}
+ .menuGrid td:nth-child(6){grid-area:3/1/4/3;justify-content:end;justify-self:end}
+ .menuGrid td .actions{gap:12px}
+ .menuGrid .treeArrow{min-height:40px;width:36px}
+ .nodeName{padding-left:calc(var(--depth)*10px)}
+ .nodeName.action{min-height:40px;padding-left:calc(var(--depth)*14px)}
+ .menuGrid tr:not(:has(.nodeName.action)) td:nth-child(6){grid-area:4/1/5/3}
+ .menuGrid tr:not(:has(.nodeName.action)) td:nth-child(4){grid-column:1/3}
+ .menuGrid tr:has(.nodeName.action) td:nth-child(2) .tag{padding-inline:7px}
+}
+@media(max-width:460px){
+ #ruleTree ul{margin-left:12px}
+ .ruleRow{padding-inline:2px 8px;flex-wrap:wrap}
+ .ruleRow .twig,.ruleRow .treeArrow{width:22px;min-height:40px}
+ .ruleRow .twig:before{left:-2px;width:14px}
+ .ruleRow label{gap:6px}
+ .ruleRow .reserved svg{display:none}
+}
+@media(max-width:370px){
+ .nodeName.action{padding-left:calc(var(--depth)*7px);gap:2px}
+ .nodeName.action .twig{width:17px}
+ .nodeName.action>svg{display:none}
+ .ruleRow label{flex-wrap:wrap}
+ .ruleName{min-width:min(130px,75%)}
+ .ruleRow .reserved{margin-left:22px}
+ .menuGrid .actions{gap:8px}
+}
+.menuTypes{padding:0;margin:0 0 18px;min-width:0;border:0}
+.menuTypes legend{padding:0;margin-bottom:8px;font-weight:500}
+.menuTypes>div{display:flex;background:var(--ui-canvas);border:var(--line);padding:4px;border-radius:10px;gap:4px}
+.menuTypes label{position:relative;flex:1;display:flex;gap:7px;align-items:center;justify-content:center;min-height:38px;border-radius:7px;color:var(--ui-secondary);cursor:pointer}
+.menuTypes input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
+.menuTypes label:has(:checked){background:white;color:var(--ui-selected);box-shadow:0 1px 5px #11172e1f;font-weight:600}
+.menuTypes label:has(:focus-visible){outline:2px solid var(--ui-primary)}
+@media(max-width:767px){.menuTypes label{min-height:44px;gap:4px}}
+.customActions{margin:0 0 16px}.customActions button{white-space:normal;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header id="top"></header><div id="veil" data-do="toggleNav"></div><aside id="nav"></aside>
+<div id="workspace"><div id="tabs"></div><main id="main"></main></div>
+<dialog class="drawer" id="drawer" aria-labelledby="drawerTitle"></dialog>
+<dialog id="confirm" aria-labelledby="confirmTitle"></dialog>
+<div id="toast" role="status"></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const icons={
+ pointer:'M4 4l16 6-7 3-3 7z M13 13l7 7',tickets:'M3 4h18v6a2 2 0 0 0 0 4v6H3v-6a2 2 0 0 0 0-4z M15 4v16',members:'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12.5 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 3a4 4 0 0 1 0 8 M17 14a5 5 0 0 1 5 5v2',
+ roles:'M12 2 3 6v6c0 5 5 8 9 10 4-2 9-5 9-10V6z M8 12l3 3 5-6',
+ permissions:'M14 14a6 6 0 1 0-4-4l-8 8v4h4v-3h3v-3h2z M16 8h.1',
+ menus:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+ audit:'M14 3h4a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3 M9 2h6v4H9z M8 11h8M8 16h6',
+ menu:'M3 5h18M3 12h11M3 19h18M21 9l-3 3 3 3',down:'m6 9 6 6 6-6',right:'m9 6 6 6-6 6',left:'m15 6-6 6 6 6',
+ plus:'M12 5v14M5 12h14',x:'m6 6 12 12M6 18 18 6',search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M16 16l5 5',
+ reset:'M3 11a9 9 0 1 1 2 7M3 4v7h7',yes:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M7.8 12l3 3 5.7-6',
+ pause:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M10 9v6M14 9v6',
+ folder:'M3 5h7l2 3h9v12H3z',guide:'M12 6Q7 2 2 5v14q5-3 10 1 5-4 10-1V5q-5-3-10 1v14',
+ swap:'M3 7h18l-4-4M21 17H3l4 4',clock:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 6v6l4 2',
+ lock:'M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3M12 14v3'
+};
+const ic=k=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="${icons[k]||icons.menus}"/></svg>`;
+const btn=(a,t,c='',extra='')=>`<button type="button" data-do="${a}" class="${c}" ${extra}>${t}</button>`;
+const link=(a,t)=>btn(a,t,'link'),icon=(a,k,title)=>btn(a,ic(k),'icon',`title="${title}" aria-label="${title}"`);
+const avatar=id=>{
+ const n=Number(id)%10, [bg,shirt,hair,long,glass]=[
+ ['#ffdfcc','#bc5d44','#442b30',1],['#d4e6ff','#3458bd','#202742',0,1],['#fce0e9','#b74571','#432c39',1],
+ ['#c9f1ee','#117677','#293653',0],['#e5d9ff','#7354be','#292441',2],['#ffebcb','#cc763f','#523428',0,1],
+ ['#d6edfc','#3284ac','#2b3245',1,1],['#d6f1cf','#437256','#3a2c2a',0],['#ffe0de','#cf5b5a','#583834',2],['#dce0ff','#4c6092','#2a2341',0]
+ ][n],skin=n%3?'#ffcfaa':'#edb38c';
+ return `<svg class="avatar" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" fill="${bg}"/>
+ ${long===2?`<circle cx="24" cy="10" r="8" fill="${hair}"/>`:''}
+ <rect x="${long?10:12}" y="${long===2?9:6}" width="${long?28:24}" height="${long?31:20}" rx="12" fill="${hair}"/>
+ <path fill="${shirt}" d="M4 49Q6 34 24 34T44 49"/>
+ <path d="M20 28h8v9q-4 5-8 0" fill="${skin}"/>
+ <path fill="${skin}" d="M14 21q-5-2-2 4l3 1q1 6 9 8 8-2 9-8l3-1q3-6-2-4v-4l-6-5q-5 5-14 5z"/>
+ <g fill="#362638"><circle cx="19.7" cy="22.2" r="1.1"/><circle cx="28.3" cy="22.2" r="1.1"/></g>
+ <path d="M21.5 27q2.5 2 5 0" stroke="#ac5b51" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+ ${glass?'<g fill="none" stroke="#393349" stroke-width="1.2"><circle cx="19" cy="22" r="3.6"/><circle cx="29" cy="22" r="3.6"/><path d="M23 22h2"/></g>':''}
+ ${long?'':'<path fill="white" d="m19 34 5 5-5 3-3-6m13-2-5 5 5 3 3-6"/>'}</svg>`
+};
+const systemPages={members:'成员管理',roles:'角色管理',permissions:'权限目录',menus:'菜单管理',audit:'操作审计'};
+const pages={...systemPages,tickets:'模拟工单'};
+let permData=[
+ ['member.read','查看成员','GET /members · GET /members/{id} · GET /members/{id}/effective-permissions（仅管理员）'],
+ ['member.add','添加成员','GET /directory · POST /members'],['member.status','启停成员','PATCH /members/{id}/status'],['member.grant','分配角色','PUT /members/{id}/roles'],
+ ['role.read','查看角色','GET /roles · GET /roles/{id}'],['role.write','维护角色','POST /roles · PATCH /roles/{id} · DELETE /roles/{id}'],
+ ['role.grant','配置角色权限','PUT /roles/{id}/rules'],['permission.read','查看权限目录','GET /permissions'],
+ ['menu.read','查看菜单','GET /menus'],['menu.write','维护菜单','POST /menus · PATCH /menus/{id} · DELETE /menus/{id}'],
+ ['audit.read','查看操作审计','GET /audit · GET /audit/{id}']
+].map(([c,name,path])=>({code:'sys.'+c,name,path,page:c.split('.')[0]+(c.startsWith('audit')?'':'s'),button:!c.endsWith('.read'),fixed:!c.endsWith('.read')}));
+// 模拟工单独立于系统权限。
+const ticketSteps=[
+ ['claim','认领工单','待认领','处理中'],['finish','完成工单','处理中','已完成'],
+ ['release','退回工单','处理中','待认领'],['reopen','重新打开','已完成','待认领']
+].map(([key,name,from,to])=>({code:'demo.ticket.'+key,name,from,to}));
+const ticketRead='demo.ticket.read';
+permData.push({code:ticketRead,name:'查看工单',page:'tickets',button:false,fixed:false},
+ ...ticketSteps.map(step=>({...step,page:'tickets',button:true,fixed:false})));
+const registered=permData.slice();
+const all=Object.keys(pages),readCode=k=>permData.find(p=>p.page===k&&!p.button).code;
+const systemKeys=Object.keys(systemPages),systemRules=permData.filter(p=>p.page!=='tickets').map(p=>p.code);
+const byCode=code=>permData.find(p=>p.code===code);
+function addSample(data){
+ const nextId=items=>Math.max(...items.map(x=>x.id))+1;
+ const roleId=nextId(data.roles),folderId=nextId(data.menus);
+ data.buttons=permData.filter(p=>p.button&&(p.fixed||['demo.ticket.claim','demo.ticket.finish'].includes(p.code))).map(p=>p.code);
+ data.tickets=[
+  {id:3101,name:'会议室投影故障',state:'待认领'},{id:3102,name:'办公网络接入申请',state:'处理中'},
+  {id:3103,name:'更换设备标签',state:'已完成'},{id:3104,name:'访客终端报修',state:'待认领'}
+ ];
+ let code='DEMO_AGENT';while(data.roles.some(r=>r.code===code))code+='_1';
+ data.roles.splice(1,0,{id:roleId,code,name:'工单专员',desc:'模拟业务 · 可配置工单操作',color:'teal',on:true,rules:[ticketRead]});
+ data.members.splice(1,0,{id:nextId(data.members),uid:81001,on:true,roles:[roleId],created:now(960)});
+ data.menus.push({id:folderId,name:'模拟业务',key:'',parent:0,order:20,icon:'folder',on:true},
+  {id:folderId+1,name:pages.tickets,key:'tickets',parent:folderId,order:10,icon:'tickets',on:true});
+ return data
+}
+const now=(min=0)=>{const d=new Date(Date.now()-min*60000);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,19).replace('T',' ')};
+const names='林知远 沈清禾 陈宇航 顾思妍 周景行 苏雨晴 许嘉明 唐若溪 赵一鸣 宋安然 季明哲 白芷宁 陆星辰 吴悦 孙泽 郑小满 方予安 高言 徐嘉乐 刘梓萱 何子墨 张扬 温以宁 王浩 程可欣 罗毅 叶晴 李卓 余欣 沈尧 韩晓 林悠'.split(' ');
+const directory=[...names.map((name,i)=>({name,id:80001+i})),{name:'夏沐',id:81001}], center=m=>directory.find(d=>d.id===m?.uid), title=m=>center(m)?.name||'不可用用户';
+function initial(){
+ const roles=[
+ ['ADMIN','系统管理员',systemKeys,'拥有全部系统管理权限','indigo'],
+ ['AUDITOR','审计专员',['audit','members'],'查看成员和操作记录','violet'],
+ ['OBSERVER','系统观察员',systemKeys,'只读查看全部管理页面','blue'],
+ ['READER','成员查看员',['members'],'仅查看成员基本信息','teal'],
+ ['ROLE_READER','角色查看员',['roles','permissions'],'查看角色与权限目录','amber'],
+ ['MENU_READER','菜单查看员',['menus'],'查看菜单结构','mint'],
+ ['ARCHIVE','历史审计员',['audit'],'停用的审计角色','']
+ ].map(([code,name,keys,desc,color],i)=>({id:i+1,code,name,desc,color,on:i!==6,rules:i?keys.map(readCode):systemRules.slice()}));
+ const rr=[[1],[2,4],[3],[4],[5,6],[7],[2],[],[4],[3],[2],[6],[3],[4],[],[4,5],[6],[2],[4],[3],[7],[5],[6],[]];
+ const members=rr.map((r,i)=>({id:10001+i,uid:80001+i,on:![5,12,17,20].includes(i),roles:r,created:now(4600+i*1393)}));
+ const menus=[{id:1,name:'系统管理',key:'',parent:0,order:10,icon:'folder',on:true},...systemKeys.map((k,i)=>({id:i+2,name:pages[k],key:k,parent:1,order:(i+1)*10,icon:k,on:true}))];
+ const logs=[
+ ['分配角色',1,'沈清禾','新增角色 · 成员查看员','补充成员查询权限'],['停用成员',1,'苏雨晴','已启用 → 已停用','暂停本地访问，保留角色绑定'],
+ ['配置角色权限',2,'审计专员','新增权限 · 查看成员','便于核对操作人员'],['修改菜单',4,'权限目录','排序 25 → 30','调整导航顺序'],
+ ['移除管理员',1,'林知远','至少保留一名启用的管理员','测试管理员保护','拒绝'],['新增角色',2,'角色查看员','创建 ROLE_READER','配置只读角色'],
+ ['添加成员',1,'唐若溪','新增本地成员 10008','从认证中心目录添加'],['管理员引导',1,'林知远','分配系统管理员','首次登录初始化']
+ ].map(([act,n,target,diff,reason,result],i)=>({act,area:systemKeys[n-1],target:n===1?10001+names.indexOf(target):target,diff,reason,result:result||'成功',actor:i===7?0:10001,time:now([17,80,240,749,4500,6800,14351,50000][i]),id:1208-i}));
+ return addSample({members,roles,menus,logs,user:10001});
+}
+const storageKey='scaffold.rbac.preview.v2';
+let db;try{db=JSON.parse(localStorage.getItem(storageKey))}catch{}db??=initial();if(!db.buttons)addSample(db);
+// 原型保留既有授权与按钮绑定。直接录入的按钮随本地数据保存。
+function syncButtons(){
+ db.buttonDetails??={};
+ permData=registered.map((p,i)=>({...p,order:(i+1)*10,...db.buttonDetails[p.code]}));
+ for(const code of db.buttons){
+  if(!byCode(code)&&db.buttonDetails[code])permData.push({code,...db.buttonDetails[code],button:true,fixed:false,custom:true})
+ }
+}
+syncButtons();
+function persist(){try{localStorage.setItem(storageKey,JSON.stringify(db))}catch{memoryOnly=true}}
+let memoryOnly=false, page='members', tabs=[], filters={}, cursor=1,size=8,collapsed=new Set(),treeClosed=new Set(),timer;
+const find=(list,id)=>db[list].find(v=>v.id===+id),member=id=>find('members',id),role=id=>find('roles',id),menu=id=>find('menus',id);
+const me=()=>member(db.user), assigned=m=>m.roles.map(role).filter(Boolean);
+function effective(m){
+ const map=new Map();
+ if(m.on) for(const r of assigned(m).filter(r=>r.on))for(const c of r.rules){
+  const permission=byCode(c);
+  if(!permission||(permission.button&&!r.rules.includes(readCode(permission.page)))||(permission.fixed&&r.id!==1)||(permission.button&&!permission.fixed&&!db.buttons.includes(c)))continue;
+  if(!map.has(c))map.set(c,[]);
+  map.get(c).push(r);
+ }
+ return map;
+}
+const admin=()=>me().on&&me().roles.includes(1),can=k=>all.includes(k)&&effective(me()).has(readCode(k));
+const status=(on,y='已启用',n='已停用')=>`<span class="state ${on?'yes':''}">${ic(on?'yes':'pause')}${on?y:n}</span>`;
+const tag=r=>`<span class="tag ${r.on?r.color:''}">${r.id===1?ic('roles'):''}${esc(r.name)}${r.on?'':' · 停用'}</span>`;
+const badges=rs=>`<div class="wrap tags">${rs.length?rs.map(tag).join(''):'<span class="muted">未分配角色</span>'}</div>`;
+const person=(m,detail=false)=>`<div class="person">${avatar(m.uid)}<div>${detail?`<b>${title(m)}</b><small>成员 ID　${m.id}</small>`:link('person:'+m.id,title(m))}${m===me()&&!detail?'<span class="me">我</span>':''}</div></div>`;
+const children=(id,list=db.menus)=>list.filter(m=>m.parent===id).sort((a,b)=>a.order-b.order||a.id-b.id);
+const visible=id=>children(id).filter(m=>m.on&&(m.key?can(m.key):visible(m.id).length));
+function navTree(id=0,level=0){
+ return visible(id).map(m=>m.key?btn('go:'+m.key,ic(m.icon)+`<span>${esc(m.name)}</span>`,'navitem '+(page===m.key?'active':''),`title="${esc(m.name)}"`):
+ btn('group:'+m.id,`<span>${esc(m.name)}</span>${ic(collapsed.has(m.id)?'right':'down')}`,'group')+(collapsed.has(m.id)&&!document.body.classList.contains('fold')?'':navTree(m.id,level+1))).join('')
+}
+const logo='<svg viewBox="0 0 36 36"><path fill="#9cb9ff" d="M18 1 34 10 18 19 2 10z"/><path fill="#6481ff" d="M2 10 18 19V35L2 26z"/><path fill="#835af6" d="M34 10 18 19V35L34 26z"/><path fill="#fff" d="m18 9 8 4.5-8 4.5-8-4.5z"/><path fill="#263576" d="m10 13.5 8 4.5 8-4.5v8L18 26l-8-4.5z"/></svg>';
+const art=`<svg viewBox="0 0 224 204" fill="none" stroke="#667bf6" stroke-width=".7" aria-hidden="true"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#7480ff" stop-opacity=".35"/><stop offset="1" stop-color="#343fbc" stop-opacity=".03"/></linearGradient><g id="cube"><path d="M0 0l38-21 38 21-38 21zM38 21v42L0 42V0M38 63l38-21V0" fill="url(#g)"/></g></defs>
+ <g opacity=".23">${Array.from({length:10},(_,i)=>`<path d="M-10 ${35+i*22}l244 135M-10 ${167+i*22}l244-135"/>`).join('')}</g>
+ <g opacity=".62"><use href="#cube" transform="translate(88 68) scale(1.18)"/><use href="#cube" transform="translate(36 118) scale(.68)"/><use href="#cube" transform="translate(168 128) scale(.47)"/><path d="M62 105V65l42-23V19M178 62l22-12V30" stroke-dasharray="3 3"/><g fill="#96bbff"><circle cx="104" cy="19" r="2"/><circle cx="200" cy="30" r="2"/><circle cx="62" cy="65" r="2"/></g></g></svg>`;
+function shell(){
+ const first=visibleFirst(0);
+ if(!can(page))page=first||'';
+ tabs=tabs.filter(can);if(page&&!tabs.includes(page))tabs.push(page);
+ document.title=(pages[page]||'当前身份')+' · 系统管理平台';
+ $('#top').innerHTML=`<div class="brand">${logo}<span>系统管理平台</span></div>${icon('toggleNav','menu','展开或收起导航')}<div class="row trail">${page==='tickets'?'模拟业务':'系统管理'} ${ic('right')} <span>${pages[page]||'当前身份'}</span></div>
+ <div class="grow"></div><span class="sim">模拟环境</span>${btn('reset',ic('reset')+'<span class="resetLabel">重置数据</span>','resetTop','aria-label="重置模拟数据"')}<i class="sep"></i>
+ ${btn('switch',avatar(me().uid)+`<span>${title(me())}</span><span class="switchHint">切换身份</span>`+ic('down'),'account','title="切换模拟身份" aria-label="切换模拟身份"')}`;
+ $('#nav').innerHTML=navTree()+`<div class="art">${art}</div><div class="guidebox">${btn('guide',ic('guide')+'<span>原型使用指南</span>','guide','title="原型使用指南"')}</div>`;
+ $('#tabs').innerHTML=tabs.map(k=>`<div class="tab ${page===k?'current':''}">${btn('go:'+k,ic(k)+pages[k])}${tabs.length>1?icon('closeTab:'+k,'x','关闭'+pages[k]):''}</div>`).join('')||'<div class="tab">当前身份</div>';
+ $('#tabs .current')?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function visibleFirst(id){const m=visible(id)[0];return m&&(m.key||visibleFirst(m.id))}
+function go(k,reset=true){
+ document.body.classList.remove('mobile');if(reset){cursor=1;filters={}}
+ page=k;shell();render();scrollTo(0,0);$('#main').classList.remove('opening');void $('#main').offsetWidth;$('#main').classList.add('opening');
+}
+function toast(t){
+ clearTimeout(timer);$('#toast').innerHTML=ic('yes')+esc(t);timer=setTimeout(()=>$('#toast').innerHTML='',2400)
+}
+// 列表、筛选与分页
+const opt=(v,t,sel)=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(t)}</option>`;
+const opts=(items,sel)=>items.map(([k,t])=>opt(k,t,sel)).join('');
+const selectFilter=(k,t,items)=>`<select data-filter="${k}" aria-label="${t}">${opt('',t,filters[k])}${opts(items,filters[k])}</select>`;
+const search=t=>`<label class="search">${ic('search')}<input type="search" data-filter="q" value="${esc(filters.q)}" placeholder="${t}" aria-label="${t}"></label>`;
+const matches=(...xs)=>xs.some(x=>String(x).toLowerCase().includes((filters.q||'').trim().toLowerCase()));
+const segments=(arr,current,prefix)=>`<div class="seg">${arr.map(([k,t,num])=>btn(prefix+':'+k,t+(num===undefined?'':`<em>${num}</em>`),k===current?'on':'',`aria-pressed="${k===current}"`)).join('')}</div>`;
+const actions=(...items)=>`<div class="actions">${items.filter(Boolean).join('')}</div>`;
+const empty=(t,t2='',cta='')=>`<div class="empty">${ic('folder')}<h2>${t}</h2>${t2}<div>${cta}</div></div>`;
+const stateFilter=()=>selectFilter('state','全部状态',[['on','已启用'],['off','已停用']]);
+const fit=m=>!filters.state||m.on===(filters.state==='on');
+const dim=(t,sub)=>`<b>${esc(t)}</b><small class="code">${esc(sub)}</small>`;
+const roleCount=r=>db.members.filter(m=>m.roles.includes(r.id)).length;
+const logTarget=l=>l.area==='members'&&can('members')?title(member(l.target))+' · '+l.target:l.target;
+const refs=p=>db.roles.filter(r=>r.rules.includes(p.code));
+// 按注册页面绑定按钮，移动页面时保留其按钮。内置管理员独立保留固定操作。
+function permissionTree(includeUnlinked=false,showFixed=false){
+ const pageNode=m=>{
+  const permissions=permData.filter(p=>p.page===m.key).sort((x,y)=>x.order-y.order||(x.code<y.code?-1:x.code>y.code?1:0));
+  return {kind:'page',id:m.id,name:m.name,menu:m,permission:permissions.find(p=>!p.button),
+   nodes:permissions.filter(p=>p.button&&(db.buttons.includes(p.code)||(showFixed&&p.fixed))).map(p=>({kind:'action',id:p.code,name:p.name,permission:p,nodes:[]}))};
+ };
+ const branch=id=>children(id).map(m=>m.key?pageNode(m):{kind:'folder',id:m.id,name:m.name,menu:m,nodes:branch(m.id)});
+ const roots=branch(0);
+ if(includeUnlinked){
+  const unlinked=all.filter(k=>!db.menus.some(m=>m.key===k));
+  if(unlinked.length)roots.push({kind:'folder',id:'unlinked',name:'未挂载菜单的页面',nodes:unlinked.map(key=>pageNode({id:key,key,name:pages[key],on:false}))})
+ }
+ return roots
+}
+function menuTable(editable){
+ const roots=permissionTree();
+ function walk(nodes,depth=0){
+  return nodes.flatMap(n=>{
+   const m=n.menu,p=n.permission,action=n.kind==='action',open=!treeClosed.has(n.id);
+   const arrow=n.nodes.length?btn('tree:'+n.id,ic(open?'down':'right'),'icon treeArrow',`aria-expanded="${open}" aria-label="${open?'收起':'展开'}${esc(n.name)}"`):'<span class="twig"></span>';
+   const name=`<div class="nodeName ${n.kind}" style="--depth:${Math.min(depth,5)}">${arrow}${ic(action?'pointer':m.icon)}<span>${esc(n.name)}</span></div>`;
+   const type=action?'<span class="tag teal">按钮</span>':p?'<span class="tag indigo">页面</span>':'<span class="tag amber">目录</span>';
+   const ops=action?actions(link('buttonInfo:'+p.code,'详情'),editable&&btn('removeButton:'+p.code,'删除','link red')):
+    actions(link('menu:'+m.id,'详情'),editable&&link('editMenu:'+m.id,'编辑'),editable&&link('showMenu:'+m.id,m.on?'隐藏':'显示'));
+   const row=[name,type,p?`<span class="code">${p.code}</span>`:'—',action?p.order:m.order,
+    action?(p.fixed?`<span class="reserved">${ic('lock')}管理员专用</span>`:'<span class="tag blue">可分配</span>'):status(m.on,'显示','隐藏'),ops];
+   return [row,...(open?walk(n.nodes,depth+1):[])]
+  })
+ }
+ return '<div class="menuGrid">'+table(['菜单名称','类型','权限码','排序','显隐 / 限制','操作'],walk(roots),false)+'</div>'
+}
+function buttonFields(){
+ const owners=db.menus.filter(m=>m.key);
+ return field('所属页面',`<select id="buttonPage">${opts([['','请选择所属页面'],...owners.map(m=>[m.id,m.name])],'')}</select>`)+
+ field('按钮名称','<input id="buttonName" maxlength="80" placeholder="例如 导出明细">')+
+ field('权限码','<input id="buttonCode" class="code" maxlength="100" placeholder="例如 reports.detail.export" autocomplete="off" spellcheck="false"><small>按 模块.资源.操作 填写，每段以小写字母开头，可含数字与下划线。</small>')+
+ field('排序（数字越小越靠前）','<input id="buttonOrder" type="number" step="1" value="10">')+
+ note('保存后即可在角色管理中勾选此按钮。新增权限码不会自动生成业务操作。')
+}
+function saveMenuButton(){
+ const target=menu($('#buttonPage').value),name=$('#buttonName').value.trim(),code=$('#buttonCode').value.trim(),order=$('#buttonOrder').valueAsNumber;
+ if(!target?.key)return error('请选择按钮所属的页面');
+ if(!name)return error('请填写按钮名称');
+ if(!/^[a-z][a-z0-9_]{0,63}(\.[a-z][a-z0-9_]{0,63}){2}$/.test(code)||code.length>100)return error('请按 模块.资源.操作 填写权限码，例如 reports.detail.export');
+ if(!Number.isInteger(order)||order<-2147483648||order>2147483647)return error('排序必须为有效的整数');
+ const known=byCode(code);
+ if(db.buttons.includes(code)||known&&!known.button)return error('权限码已占用，请使用其他权限码');
+ if(known&&known.page!==target.key)return error('此权限码属于「'+pages[known.page]+'」，请检查所属页面');
+ if(known?.fixed&&known.name!==name)return error('此权限码仅用于内置操作「'+known.name+'」，不能改名');
+ const diff=`所属页面　${target.name}\n按钮名称　${name}\n权限码　${code}\n排序　${order}\n${known?.fixed?'恢复管理员按钮节点，固定权限保持不变。':'保存后可在角色权限树中单独授权。'}`;
+ change('新增按钮','menus',name,diff,()=>{
+  db.buttons.push(code);db.buttonDetails[code]={name,page:target.key,order};syncButtons()
+ })
+}
+function removeButton(p){
+ if(!p?.button||!db.buttons.includes(p.code))return;
+ const bound=refs(p).filter(r=>!(p.fixed&&r.id===1));
+ if(bound.length)return panel('暂不能删除 · '+p.name,note('以下角色仍在使用此按钮。请先在角色管理中取消该权限，再删除按钮。')+
+  bound.map(r=>line(tag(r),btn('rules:'+r.id,'配置权限','link'))).join(''));
+ change('删除按钮','menus',p.name,`${pages[p.page]} / ${p.code}\n${p.fixed?'仅移除菜单树中的按钮节点。内置管理员的权限和实际操作保持不变。':'删除后将从角色权限树中移除。'}可通过「新增菜单 → 按钮」重新加入。`,
+  ()=>{db.buttons=db.buttons.filter(c=>c!==p.code);delete db.buttonDetails[p.code];syncButtons()},true)
+}
+function buttonInfo(p){
+ const item=db.menus.find(m=>m.key===p.page);
+ panel('按钮权限详情',line('所属页面',esc(item?.name||pages[p.page]))+line('按钮名称',esc(p.name))+line('排序',p.order)+line('权限码',`<span class="code">${p.code}</span>`)+line('分配限制',p.fixed?'管理员专用':'可分配给普通角色')+
+ note(p.custom?'自定义权限可以分配给角色。实际操作由页面和服务端按权限码接入。':p.fixed?'删除此节点不会撤销管理员固定权限。':`工单从「${p.from}」变为「${p.to}」。角色获得此权限后，成员可以操作对应状态的工单。`)+
+ (can('permissions')&&p.path?'<h3>关联接口</h3><div class="diff code">'+p.path.split(' · ').join('\n')+'</div>':''),can('permissions')?btn('perm:'+p.code,'查看权限详情','primary'):'')
+}
+function table(headers,rows,paginate=true){
+ if(!rows.length)return empty('没有符合条件的记录','试试更换筛选条件',btn('clear','清除筛选'));
+ const count=Math.ceil(rows.length/size);
+ cursor=Math.min(count,Math.max(1,cursor));
+ const shown=paginate?rows.slice((cursor-1)*size,cursor*size):rows;
+ const cols=headers.map(h=>`<th class="${h.includes('时间')?'datecol':''}">${h}</th>`).join('');
+ const body=shown.map(row=>`<tr>${row.map((v,i)=>`<td ${i&&headers[i]!=='操作'?`data-label="${headers[i]}"`:''} class="${headers[i].includes('时间')?'datecol date':''}">${v}</td>`).join('')}</tr>`).join('');
+ return `<table><thead><tr>${cols}</tr></thead><tbody>${body}</tbody></table>`+(paginate?`<div class="between pager"><span>共 ${rows.length} 条记录</span><div class="wrap"><select aria-label="每页数量" id="size">${opts([8,12,20].map(n=>[n,n+' 条 / 页']),size)}</select>${btn('pg:'+(cursor-1),ic('left'),'','aria-label="上一页" '+(cursor===1?'disabled':''))}${Array.from({length:count},(_,i)=>i+1).filter(n=>Math.abs(n-cursor)<3).map(n=>btn('pg:'+n,n,n===cursor?'on':'')).join('')}${btn('pg:'+(cursor+1),ic('right'),'','aria-label="下一页" '+(cursor===count?'disabled':''))}</div></div>`:'')
+}
+function ticketAllowed(step){
+ return !!step&&can('tickets')&&db.buttons.includes(step.code)&&effective(me()).has(step.code)
+}
+function customButtons(){
+ const codes=effective(me());
+ const controls=permData.filter(p=>p.custom&&p.page===page&&codes.has(p.code)).sort((a,b)=>a.order-b.order);
+ return controls.length?`<div class="wrap customActions"><small>自定义按钮 · 权限验证</small>${controls.map(p=>btn('tryPermission:'+p.code,esc(p.name))).join('')}</div>`:''
+}
+function renderTickets(main){
+ const available=ticketSteps.filter(ticketAllowed).map(x=>byCode(x.code)).sort((a,b)=>a.order-b.order);
+ const summary=available.length?available.map(x=>`<span class="tag teal">${esc(x.name)}</span>`).join(''):(customButtons()?'':'<span class="tag">仅可查看</span>');
+ const rows=db.tickets.filter(v=>matches('WO-'+v.id,v.name)&&(!filters.state||v.state===filters.state)).map(v=>{
+  const applicable=available.filter(x=>x.from===v.state);
+  return [`<b>${v.name}</b>`,'WO-'+v.id,`<span class="tag ${v.state==='待认领'?'amber':v.state==='处理中'?'blue':'mint'}">${v.state}</span>`,
+   applicable.length?actions(...applicable.map(x=>link('ticket:'+v.id+':'+x.code,esc(x.name)))):'<small style="white-space:nowrap">无可用操作</small>']
+ });
+ main.innerHTML=`<div class="between pageHead"><h1>模拟工单</h1><span class="tag violet">业务示例</span></div>${customButtons()}
+ <section class="panel"><div class="toolbar"><div class="wrap"><b>${title(me())}</b><span class="muted">当前权限</span>${summary}</div>
+ <div class="filters">${search('搜索工单名称或编号')}${selectFilter('state','全部状态',['待认领','处理中','已完成'].map(k=>[k,k]))}${btn('clear','重置')}</div></div>
+ ${table(['工单名称','工单编号','当前状态','操作'],rows,false)}</section>
+ ${note('按钮按当前角色权限和工单状态显示。切换为林知远，在「角色管理 → 工单专员 → 配置权限」中调整，再切回夏沐验证。')}`
+}
+function runTicket(id,code){
+ const v=find('tickets',id),step=ticketSteps.some(x=>x.code===code)&&byCode(code);
+ if(!v||!ticketAllowed(step)||v.state!==step.from)return;
+ const diff=`WO-${id}　${v.name}\n${step.from} → ${step.to}`;
+ ask(step.name,diff,()=>{
+  if(!ticketAllowed(step)||v.state!==step.from)return error('权限或状态已变化，请重新检查');
+  v.state=step.to;
+  db.logs.unshift({id:db.logs[0].id+1,actor:db.user,act:step.name,area:'tickets',target:'WO-'+v.id,diff,reason:'模拟工单操作',result:'成功',time:now()});
+  persist();confirmBox.close();render();toast(step.name+'成功')
+ },false,false,'确认'+step.name)
+}
+function render(){
+ let left='',right='',list='',cta='',rows;
+ const a=admin(),main=$('#main');
+ if(!page){
+ const msg=!me().on?'本地成员已停用':!me().roles.length?'尚未分配角色':!effective(me()).size?'当前角色没有可用权限':'当前没有可见菜单';
+ main.innerHTML=`<div class="panel">${empty(msg,title(me())+' · 成员 ID '+me().id+'<br>请联系管理员，或切换其他模拟身份。',btn('switch','切换模拟身份','primary'))}</div>`;return;
+ }
+ if(page==='tickets'){
+  renderTickets(main);return
+ }
+ if(page==='members'){
+ const ms=db.members,n=ms.filter(m=>m.on).length;
+ left=segments([['','全部成员',ms.length],['on','已启用',n],['off','已停用',ms.length-n]],filters.state||'','filter');
+ right=search('搜索成员 ID')+selectFilter('role','全部角色',[[0,'未分配角色'],...db.roles.map(r=>[r.id,r.name])]);
+ cta=btn('add',ic('plus')+'添加成员','primary');
+ rows=ms.filter(m=>matches(m.id)&&fit(m)&&(!filters.role||(filters.role==='0'?!m.roles.length:m.roles.includes(+filters.role)))).map(m=>[
+ person(m),m.id,badges(assigned(m)),status(m.on),m.created.slice(0,16),
+ actions(link('person:'+m.id,'详情'),a&&link('assign:'+m.id,'分配角色'),a&&btn('memberStatus:'+m.id,m.on?'停用':'启用',m.on?'link red':'link'))]);
+ list=table(['成员','成员 ID','已分配角色','本地状态','加入时间','操作'],rows)
+ }else if(page==='roles'){
+ left=search('搜索角色名称或代码');right=stateFilter()+selectFilter('kind','全部类型',[['system','系统内置'],['custom','自定义']]);
+ cta=btn('editRole',ic('plus')+'新建角色','primary');
+ rows=db.roles.filter(r=>matches(r.name,r.code)&&fit(r)&&(!filters.kind||filters.kind===(r.id===1?'system':'custom'))).map(r=>[
+ dim(r.name,r.code),r.id===1?'系统内置':'自定义',roleCount(r),r.rules.length,status(r.on),
+ actions(link('role:'+r.id,'详情'),a&&r.id!==1?link('rules:'+r.id,'配置权限'):link('viewRules:'+r.id,'查看权限'),a&&r.id!==1&&link('editRole:'+r.id,'编辑'))]);
+ list=table(['角色名称 / 代码','角色类型','关联成员','权限数','状态','操作'],rows)
+ }else if(page==='permissions'){
+ left=search('搜索权限名称或权限码');right=selectFilter('area','全部页面',Object.entries(pages))+selectFilter('type','全部权限',[['r','可分配'],['w','管理员专用']]);
+ rows=permData.filter(p=>matches(p.code,p.name)&&(!filters.area||p.page===filters.area)&&(!filters.type||filters.type===(p.fixed?'w':'r'))).map(p=>[
+ dim(p.name,p.code),pages[p.page],`<span class="tag ${p.fixed?'violet':'teal'}">${p.fixed?'管理员专用':'可分配'}</span>`,refs(p).length,status(true),actions(link('perm:'+p.code,'查看引用'))]);
+ list=table(['权限名称 / 权限码','关联页面','分配限制','关联角色','状态','操作'],rows)
+ }else if(page==='menus'){
+ cta=btn('editMenu',ic('plus')+'新增菜单','primary');
+ left='<span class="muted">在「新增菜单」中创建目录、页面或按钮。内置管理操作仅管理员可用。</span>';
+ right=btn('expand',treeClosed.size?'全部展开':'全部收起');
+ list=menuTable(a)
+ }else{
+ left=search('操作、目标或请求 ID');
+ right=selectFilter('actor','全部操作者',Array.from(new Set(db.logs.map(l=>l.actor))).map(i=>[i,i?title(member(i)):'系统']))+selectFilter('area','全部页面',Object.entries(pages))+selectFilter('result','全部结果',[['成功','成功'],['拒绝','拒绝']])+`<input type="date" aria-label="操作日期" data-filter="day" value="${esc(filters.day)}">`;
+ rows=db.logs.filter(l=>matches(l.act,logTarget(l),'REQ-'+l.id)&&(!filters.actor||l.actor===+filters.actor)&&(!filters.result||filters.result===l.result)&&(!filters.day||l.time.startsWith(filters.day))&&(!filters.area||l.area===filters.area)).map(l=>[
+ dim(l.act,'REQ-'+l.id),pages[l.area],esc(logTarget(l)),l.actor?(can('members')?title(member(l.actor)):l.actor):'系统',l.result==='成功'?status(true,'成功'):'<span class="state bad">已拒绝</span>',l.time,actions(link('log:'+l.id,'详情'))]);
+ list=table(['操作 / 请求 ID','所属页面','操作对象','操作人','结果','操作时间','操作'],rows)
+ }
+ main.innerHTML=`<div class="between pageHead"><h1>${pages[page]}</h1>${a?cta:''}</div>${customButtons()}<section class="panel"><div class="toolbar">${left}<div class="filters">${right}${page!=='menus'?btn('clear',ic('reset')+'重置','','title="重置筛选条件"'):''}</div></div>${list}</section>`;
+}
+document.addEventListener('input',e=>{
+ const el=e.target;
+ if(el.matches('input[type=search][data-filter]')&&!e.isComposing){
+ const pos=el.selectionStart;filters.q=el.value;cursor=1;render();
+ const field=$('[data-filter=q]');field.focus();field.setSelectionRange(pos,pos)
+ }
+ if(el.id==='directorySearch'||el.id==='switchSearch')$$('.candidate').forEach(b=>b.hidden=!b.dataset.text.includes(el.value.trim()))
+});
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.dataset.filter&&el.type!=='search'){filters[el.dataset.filter]=el.value;cursor=1;render()}
+ if(el.matches('#ruleTree input')){
+  if(el.hasAttribute('data-directory')){
+   el.closest('li').querySelectorAll('input[data-permission]:enabled').forEach(input=>input.checked=el.checked)
+  }
+  if(el.closest('li').classList.contains('action')&&el.checked){
+   el.closest('li.page').querySelector('input[data-permission]').checked=true
+  }
+  if(el.closest('li').classList.contains('page')&&!el.checked){
+   el.closest('li').querySelectorAll('li.action input:enabled').forEach(input=>input.checked=false)
+  }
+  $('#drawer .error').textContent='';refreshRules()
+ }
+ if(el.closest('#buttonFields'))$('#drawer .error').textContent='';
+ if(el.id==='size'){size=+el.value;cursor=1;render()}
+ if(el.id==='menuKey'){$('#menuName').value=pages[el.value]||'';$('#menuIcon').value=el.value||'folder'}
+});
+// 抽屉与变更确认
+const drawer=$('#drawer'),confirmBox=$('#confirm');
+let submitAction,confirmAction;
+const field=(label,control)=>`<label class="field"><span>${label}</span>${control}</label>`;
+const textField=(id,label,value='',max=60)=>field(label,`<input id="${id}" value="${esc(value)}" maxlength="${max}">`);
+const line=(t,v)=>`<div class="line"><span>${t}</span><div>${v}</div></div>`,note=t=>`<div class="note">${t}</div>`;
+const error=t=>{const el=$(confirmBox.open?'#confirm .error':'#drawer .error');el.textContent=t;el.scrollIntoView({block:'nearest'});el.focus()};
+function panel(title,content,footer='',submit){
+ submitAction=submit;
+ drawer.innerHTML=`<div class="between dhead"><h2 id="drawerTitle">${esc(title)}</h2>${icon('dismiss','x','关闭')}</div><div class="inner">${content}<div class="error" role="alert" tabindex="-1"></div></div><div class="foot row">${btn('dismiss',submit?'取消':'关闭')}${submit?btn('submit',footer,'primary'):footer}</div>`;
+ if(!drawer.open)drawer.showModal();else drawer.querySelector('.inner').scrollTop=0
+}
+function ask(t,desc,action,danger=false,withReason=true,ok='确认提交'){
+ confirmAction=action;
+ confirmBox.innerHTML=`<div class="between dhead"><h2 id="confirmTitle">${esc(t)}</h2>${icon('cancel','x','关闭确认框')}</div>
+ <div class="inner"><div class="diff">${esc(desc)}</div>${withReason?field('操作原因（必填）','<textarea id="reason" maxlength="500" placeholder="请简要说明本次变更的原因"></textarea>'):''}<div class="error" tabindex="-1" role="alert"></div></div>
+ <div class="foot row">${btn('cancel','取消','','autofocus')}${btn('commit',esc(ok),danger?'danger':'primary')}</div>`;
+ confirmBox.showModal()
+}
+function change(act,area,target,diff,fn,danger=false,deny='',targetId=null){
+ if(!admin())return;
+ ask(act+' · '+target,diff,reason=>{
+ if(!admin())return error('当前身份没有管理权限');
+ const actor=db.user;
+ if(!deny)fn();
+ db.logs.unshift({id:db.logs[0].id+1,actor,act,area,target:targetId??target,diff:deny||diff,reason,result:deny?'拒绝':'成功',time:now()});persist();
+ if(deny){error(deny+'。已记录本次拒绝。');$('#confirm [data-do=commit]').disabled=true;return}
+ confirmBox.close();drawer.close();filters={};cursor=1;treeClosed.clear();shell();render();toast(act+'成功'+(memoryOnly?'，仅当前窗口有效':''))
+ },danger,true,'确认'+act)
+}
+const delta=(a,b,label)=>[...b.filter(x=>!a.includes(x)).map(x=>'＋ 新增　'+label(x)),...a.filter(x=>!b.includes(x)).map(x=>'− 移除　'+label(x))].join('\n');
+const checked=()=>$$('#drawer input[type=checkbox]:checked').map(el=>el.value);
+function guard(m,on,ids){return db.members.some(v=>v===m?on&&ids.includes(1):v.on&&v.roles.includes(1))?'':'至少需要保留一名已启用的系统管理员'}
+function memberDetail(m,tab='base'){
+ let content=person(m,true)+segments([['base','基本信息'],['roles','已分配角色'],...(admin()?[['eff','有效权限']]:[])],tab,'mt:'+m.id);
+ if(tab==='base')content+=line('成员 ID',m.id)+line('中心用户 ID',m.uid)+line('姓名',title(m))+line('本地状态',status(m.on))+line('加入时间',m.created)+note('姓名由认证中心提供。本系统只管理本地状态与角色。');
+ if(tab==='roles')content+=assigned(m).map(r=>line(tag(r),status(r.on))).join('')||empty('尚未分配角色');
+ if(tab==='eff'&&admin()){
+ const map=effective(m);
+ content+=`<div class="between"><b>生效权限（${map.size}）</b><small>${now().slice(11)} 计算</small></div>`+note('仅本地授权结果 · 同一权限按来源角色合并。模拟数据使用全部范围。');
+ content+=map.size?permData.filter(p=>map.has(p.code)).map(p=>`<div class="block"><div class="between"><b>${esc(p.name)}</b><small>全部范围</small></div><div class="code">${p.code}</div><div class="wrap tags"><small>来源</small>${badges(map.get(p.code))}</div></div>`).join(''):empty(m.on?'当前没有有效权限':'成员已停用','已停用的成员或角色不产生权限。')
+ }
+ panel('成员详情',content,admin()?btn('assign:'+m.id,'分配角色','primary'):'')
+}
+function assign(m){
+ panel('分配角色',person(m,true)+note('可选择多个角色。取消勾选会移除对应绑定。')+db.roles.map(r=>{
+ const has=m.roles.includes(r.id);
+ return `<label class="choice"><input type="checkbox" value="${r.id}" ${has?'checked':''} ${!r.on&&!has?'disabled':''}><span class="grow">${tag(r)}<small>${esc(r.desc||r.code)}</small></span></label>`
+ }).join(''),'下一步',()=>{
+ const ids=checked().map(Number),diff=delta(m.roles,ids,id=>role(id).name);
+ if(!diff)return error('请先调整角色选择');
+ change('分配角色','members',title(m),diff,()=>m.roles=ids,!ids.includes(1)&&m.roles.includes(1),guard(m,m.on,ids),m.id)
+ })
+}
+function addMember(){
+ const available=directory.filter(d=>!db.members.some(m=>m.uid===d.id));
+ panel('添加成员',note('从模拟认证中心选择一名已准入用户。新成员默认启用，初始无角色。')+textField('directorySearch','按中心用户 ID 查询')+(available.map(d=>`<label class="choice candidate" data-text="${d.id}"><input type="radio" name="uid" value="${d.id}">${avatar(d.id)}<span>${d.name}<small>中心用户 ID　${d.id}</small></span></label>`).join('')||empty('目录用户均已添加')),'下一步',()=>{
+ const uid=+$('#drawer input:checked')?.value;if(!uid)return error('请选择一名用户');
+ const id=Math.max(...db.members.map(m=>m.id))+1;
+ change('添加成员','members',title({uid}),'新增本地成员 '+id+'，暂不分配角色。',()=>db.members.unshift({uid,id,on:true,roles:[],created:now()}),false,'',id)
+ })
+}
+function roleDetail(r){
+ const mutable=r.id!==1&&admin();
+ const info=line('角色名称',tag(r))+line('角色代码',esc(r.code))+line('状态',status(r.on))+line('说明',esc(r.desc||'—'))+line('关联成员',roleCount(r)+' 人')+
+ (r.id===1?note('管理员固定持有 11 项系统管理权限，不能编辑、复制、停用或删除。'):'')+
+ '<h3>已配置权限 · '+r.rules.length+'</h3>'+permData.filter(p=>r.rules.includes(p.code)).map(p=>line(esc(p.name),'<span class="code">'+p.code+'</span>')).join('')+
+ (mutable?'<h3>角色操作</h3><div class="wrap">'+btn('copy:'+r.id,'复制角色')+btn('roleStatus:'+r.id,r.on?'停用角色':'启用角色')+btn('deleteRole:'+r.id,'删除角色','red')+'</div>':'');
+ panel('角色详情',info,mutable?btn('rules:'+r.id,'配置权限','primary'):'')
+}
+function editRole(r,copy=false){
+ if(r?.id===1)return;
+ const editing=r&&!copy;
+ panel(editing?'编辑角色':copy?'复制角色':'新建角色',
+ textField('rname','角色名称',copy?r.name+'（副本）':r?.name,80)+
+ (editing?line('角色代码',esc(r.code)):textField('rcode','角色代码（字母开头，允许数字和下划线）','',64))+
+ field('说明',`<textarea id="rdesc" maxlength="255">${esc(r?.desc)}</textarea>`)+
+ (copy?note('副本初始停用，仅复制当前可分配的有效规则，不复制成员。'):editing?'':note('创建后在角色列表中配置权限，再到成员管理分配角色。'))+
+ (editing?'<div class="wrap">'+btn('copy:'+r.id,'复制角色')+btn('roleStatus:'+r.id,r.on?'停用角色':'启用角色')+btn('deleteRole:'+r.id,'删除角色','red')+'</div>':''),'下一步',()=>{
+ const name=$('#rname').value.trim(),code=editing?r.code:$('#rcode').value.trim().toUpperCase(),desc=$('#rdesc').value.trim();
+ if(!name||!/^[A-Z][A-Z0-9_]{0,63}$/.test(code))return error('请填写名称和格式正确的角色代码');
+ if(!editing&&db.roles.some(x=>x.code===code))return error('角色代码已存在，请更换');
+ if(editing&&r.name===name&&r.desc===desc)return error('请先修改角色信息');
+ const diff=editing?'名称：'+r.name+' → '+name+'\n说明：'+(r.desc||'无')+' → '+(desc||'无'):'角色代码 '+code+(copy?'\n从 '+r.name+' 复制 '+r.rules.length+' 项权限，初始停用。':'\n初始启用，暂无权限。');
+ change(editing?'编辑角色':copy?'复制角色':'新建角色','roles',name,diff,()=>{
+ if(editing)Object.assign(r,{name,desc});else db.roles.splice(1,0,{name,code,desc,id:Math.max(...db.roles.map(x=>x.id))+1,on:!copy,color:'blue',rules:copy?[...r.rules]:[]})
+ })
+ })
+}
+function ruleBranch(nodes,r,readonly){
+ return nodes.map(n=>{
+  const p=n.permission,folder=n.kind==='folder',action=n.kind==='action',hasChildren=!!n.nodes.length;
+  const arrow=hasChildren?btn('ruleFold',ic('down'),'icon treeArrow',`aria-expanded="true" aria-label="展开或收起${esc(n.name)}"`):'<span class="twig"></span>';
+  const input=`<input type="checkbox" ${folder?'data-directory':`data-permission value="${p.code}" ${r.rules.includes(p.code)?'checked':''}`} ${readonly||p?.fixed?'disabled':''} aria-label="${esc(n.name)}">`;
+  const label=folder?ic('folder'):'';
+  const hint=action&&!p.fixed?'<span class="tag teal">按钮</span>':action?`<span class="reserved">${ic('lock')}管理员专用</span>`:folder?'<small class="directoryCount"></small>':!n.menu.on?'<small>未显示</small>':'';
+  return `<li class="branch ${n.kind}"><div class="ruleRow">${arrow}<label>${input}${label}<span class="ruleName">${esc(n.name)}${p?`<small class="code">${p.code}</small>`:''}</span>${hint}</label></div>
+    ${hasChildren?`<ul>${ruleBranch(n.nodes,r,readonly)}</ul>`:''}</li>`
+ }).join('')
+}
+// 统计实际可选项，锁定的操作不参与自定义角色的全选、半选或保存。
+function refreshRules(){
+ const tree=$('#ruleTree'),readonly=tree.dataset.readonly==='true';
+ const leaves=readonly?'input[data-permission]':'input[data-permission]:enabled';
+ function count(parent){
+  const boxes=[...parent.querySelectorAll(leaves)];
+  return [boxes.filter(el=>el.checked).length,boxes.length]
+ }
+ tree.querySelectorAll('[data-directory]').forEach(input=>{
+  const [selected,total]=count(input.closest('li'));
+  input.disabled=readonly||total===0;
+  input.checked=selected===total&&total>0;
+  input.indeterminate=selected>0&&selected<total;
+  input.closest('label').querySelector('.directoryCount').textContent=selected+' / '+total
+ });
+ const [selected,total]=count(tree);
+ $('#ruleCount').textContent=`已选 ${selected} / ${total} 项${readonly?'权限':'可分配权限'}`;
+ $('#ruleExpand').textContent=tree.querySelector('ul[hidden]')?'全部展开':'全部收起'
+}
+function foldRules(button,collapsed){
+ button.setAttribute('aria-expanded',String(!collapsed));
+ button.innerHTML=ic(collapsed?'right':'down');
+ button.closest('li').querySelector(':scope > ul').hidden=collapsed
+}
+function editRules(r,readonly=false){
+ readonly=readonly||r.id===1||!admin();
+ const description=readonly?'当前为只读视图，勾选项表示该角色已拥有的权限。':'勾选按钮会同时勾选所属页面。取消页面会清除下属按钮。内置管理操作仅管理员可用。';
+ const contents=`<p class="muted">${description}</p><div class="between ruleTools"><b id="ruleCount" aria-live="polite"></b>${btn('ruleExpand','全部收起','link','id="ruleExpand"')}</div>
+ <ul id="ruleTree" data-readonly="${readonly}">${ruleBranch(permissionTree(true,r.id===1),r,readonly)}</ul>`;
+ if(readonly)panel('查看权限 · '+r.name,contents);
+ else panel('配置权限 · '+r.name,contents,'下一步',()=>{
+  const selected=checked();
+  const codes=permData.filter(p=>!p.fixed&&selected.includes(p.code)&&(!p.button||db.buttons.includes(p.code)&&selected.includes(readCode(p.page)))).map(p=>p.code);
+  const diff=delta(r.rules,codes,c=>permData.find(p=>p.code===c).name);
+  if(!diff)return error('请先调整权限选择');
+  change('配置角色权限','roles',r.name,diff,()=>r.rules=codes)
+ });
+ if(!readonly){
+  $$('#ruleTree > li').forEach(li=>{
+   if(li.querySelector('input[value="demo.ticket.read"],li.action input:enabled'))return;
+   if(li.querySelector('input[data-permission]:checked'))return;
+   const arrow=li.querySelector(':scope > .ruleRow .treeArrow');
+   if(arrow)foldRules(arrow,true)
+  })
+ }
+ refreshRules()
+}
+function permDetail(p){
+ const sample=p.page==='tickets';
+ panel('权限详情',line('权限名称',esc(p.name))+line('权限码',p.code)+line('所属模块',p.custom?esc(p.code.split('.')[0]):sample?'模拟业务 · demo':'系统管理 · sys')+line('来源',p.custom?'自定义按钮':'代码登记')+line('菜单节点',p.button?(db.buttons.includes(p.code)?'已添加':'未添加'):(db.menus.some(m=>m.key===p.page)?'已添加':'未添加'))+(sample?'':line('风险等级','敏感'))+line('支持范围','全部 · ALL')+line('分配限制',p.fixed?'管理员专用':'普通角色可分配')+line('关联页面',pages[p.page])+
+ (p.custom?note('新建按钮仅定义权限码。由业务页面和接口使用同一权限码执行检查。'):sample?note('仅用于模拟工单的交互验证。'):'<h3>关联接口</h3><div class="diff code">'+p.path.split(' · ').join('\n')+'</div>')+'<h3>引用角色</h3>'+(refs(p).length?badges(refs(p)):'暂无引用')+note('权限目录只读。请在角色管理中授权。'))
+}
+function menuGuard(list){
+ const seen=new Set();
+ for(const item of list){
+ let m=item,ids=new Set(),shown=true;
+ while(m){
+ if(ids.has(m.id))return '目录不能循环嵌套';
+ ids.add(m.id);shown=shown&&m.on;
+ if(!m.parent)break;
+ m=list.find(x=>x.id===m.parent);
+ if(!m||m.key)return '请先移走子项，父节点必须为有效目录'
+ }
+ if(item.key&&shown)seen.add(item.key)
+ }
+ return ['members','roles','menus'].some(k=>!seen.has(k))?'成员管理、角色管理和菜单管理必须保留可见入口':''
+}
+const menuPath=m=>m?.key==='tickets'?'/demo/tickets':m?.key?'/system/'+m.key:'目录';
+const parentName=m=>menu(m.parent)?.name||'顶层';
+const menuSummary=m=>[m.name,menuPath(m),parentName(m),'排序 '+m.order,m.on?'显示':'隐藏','图标 '+m.icon].join(' · ');
+function changeMenu(act,m,next){
+ const list=db.menus.filter(x=>x!==m);if(next)list.push(next);
+ const diff=(m?menuSummary(m):'')+(m&&next?'\n↓\n':'')+(next?menuSummary(next):'\n删除该节点，不移除注册路由。');
+ change(act,'menus',(next||m).name,diff,()=>db.menus=list,!next||!next.on,menuGuard(list))
+}
+function editMenu(m){
+ const free=Object.entries(pages).filter(([key])=>!db.menus.some(v=>v!==m&&v.key===key));
+ const types=[['folder','目录','folder'],['page','页面','menus']];
+ if(!m)types.push(['button','按钮','pointer']);
+ let type=m?.key?'page':'folder';
+ const pageKey=m?.key||free[0]?.[0]||'';
+ const drafts={folder:{name:m?.name&&!m.key?m.name:'',icon:m&&!m.key?m.icon:'folder'},
+  page:{name:m?.key?m.name:pages[pageKey]||'',icon:m?.key?m.icon:pageKey}};
+ const selector=`<fieldset class="menuTypes"><legend>菜单类型</legend><div>${types.map(([value,label,icon])=>
+  `<label><input type="radio" name="menuType" value="${value}" ${type===value?'checked':''}>${ic(icon)}${label}</label>`).join('')}</div></fieldset>`;
+ const route=free.length?field('注册页面',`<select id="menuKey">${opts(free,pageKey)}</select>`):note('所有注册页面均已加入菜单。要调整已有页面的位置，请在菜单列表中编辑它的上级目录。');
+ panel(m?'编辑菜单':'新增菜单',selector+
+ `<div id="buttonFields" hidden>${m?'':buttonFields()}</div><div id="pageFields" hidden>${route}</div><div id="navFields">`+
+ textField('menuName','菜单名称',m?.name,80)+field('上级目录',`<select id="parent">${opts([[0,'顶层'],...db.menus.filter(x=>x!==m&&!x.key).map(x=>[x.id,x.name])],m?.parent||0)}</select>`)+
+ field('图标',`<select id="menuIcon">${opts([['folder','文件夹'],['members','成员'],['roles','盾牌'],['permissions','钥匙'],['menus','网格'],['audit','清单'],['tickets','工单'],['clock','时钟']],m?.icon||'folder')}</select>`)+
+ field('排序（数字越小越靠前）',`<input id="sort" type="number" step="1" value="${m?.order??10}">`)+
+ field('全局显隐',`<select id="visible">${opts([['1','显示'],['0','隐藏']],m&&!m.on?'0':'1')}</select>`)+
+ '</div>'+(m?btn('deleteMenu:'+m.id,'删除菜单','red'):''),'下一步',()=>{
+ if(type==='button')return saveMenuButton();
+ const next={id:m?.id||Math.max(...db.menus.map(x=>x.id))+1,name:$('#menuName').value.trim(),key:type==='page'?$('#menuKey').value:'',parent:+$('#parent').value,order:$('#sort').valueAsNumber,icon:$('#menuIcon').value,on:$('#visible').value==='1'};
+ if(!next.name||!Number.isInteger(next.order))return error('请填写菜单名称和整数排序值');
+ if(m&&menuSummary(m)===menuSummary(next)&&m.parent===next.parent)return error('请先修改菜单信息');
+ changeMenu(m?'修改菜单':'新增菜单',m,next)
+ })
+ function showType(){
+  const noPage=type==='page'&&!free.length;
+  $('#buttonFields').hidden=type!=='button';
+  $('#pageFields').hidden=type!=='page';
+  $('#navFields').hidden=type==='button'||noPage;
+  $('#drawer [data-do=submit]').disabled=noPage;
+  $('#drawer .error').textContent='';
+  if(type!=='button'){
+   $('#menuName').value=drafts[type].name;
+   $('#menuIcon').value=drafts[type].icon
+  }
+ }
+
+ $('.menuTypes').addEventListener('change',e=>{
+  if(type!=='button')drafts[type]={name:$('#menuName').value,icon:$('#menuIcon').value};
+  type=e.target.value;
+  showType()
+ });
+ showType()
+}
+function switcher(){
+ panel('切换模拟身份',note('林知远可管理系统，夏沐可体验模拟工单。点右上角头像可切回。')+textField('switchSearch','按模拟姓名或成员 ID 查找')+
+ db.members.map(m=>btn('as:'+m.id,avatar(m.uid)+`<span class="grow">${title(m)} · ${m.id}<small>${!m.on?'已停用':esc(assigned(m).map(r=>r.name).join('、')||'未分配角色')}</small></span>${m===me()?ic('yes'):ic('swap')}`,'pick candidate '+(m===me()?'selected':''),`data-text="${title(m)} ${m.id}"`)).join(''))
+}
+function guide(){
+ panel('原型使用指南',note('本原型使用虚构数据，不连接认证中心或业务服务。'+(memoryOnly?'当前浏览器不允许保存，刷新将丢失修改。':'修改保存在当前浏览器，右上角可重置模拟数据。'))+
+ '<h3>01　核对有效权限</h3><p>打开沈清禾的成员详情，进入「有效权限」。她的查看成员权限有两个来源，试着移除其中一个角色。</p><h3>02　体验只读身份</h3><p>点击右上角头像，切换到陈宇航试用只读页面。切换至唐若溪可查看无角色状态。</p><h3>03　试用授权流程</h3><p>在「菜单管理 → 新增菜单」中选择「按钮」，选择模拟工单，填写「退回工单」和权限码 demo.ticket.release，设置排序并保存。也可输入新的权限码来验证授权。打开角色管理，给工单专员勾选「认领工单」和「退回工单」。保存后切换为夏沐，可认领、退回对应的工单。</p><h3>04　检查保护和审计</h3><p>尝试停用唯一管理员，或隐藏成员管理菜单。操作会被拒绝，可在操作审计中查看原因。</p><h3>05　调整导航</h3><p>展开菜单中的页面，查看按钮权限。调整页面上级和顺序时，按钮跟随页面移动。隐藏页面仍可从已打开的标签访问，撤销权限后对应标签会关闭。</p>',btn('switch','切换模拟身份','primary'))
+}
+document.addEventListener('click',e=>{
+ const trigger=e.target.closest('[data-do]');if(!trigger||trigger.disabled)return;
+ const [action,id,t]=trigger.dataset.do.split(':'),m=member(id),r=role(id),item=menu(id);
+ switch(action){
+ case 'toggleNav':document.body.classList.toggle(innerWidth<768?'mobile':'fold');shell();break;
+ case 'group':collapsed.has(+id)?collapsed.delete(+id):collapsed.add(+id);shell();break;
+ case 'go':if(can(id))go(id);break;
+ case 'closeTab':tabs=tabs.filter(k=>k!==id);if(page===id)go(tabs.at(-1));else shell();break;
+ case 'guide':document.body.classList.remove('mobile');guide();break;
+ case 'dismiss':drawer.close();break;
+ case 'cancel':confirmBox.close();break;
+ case 'submit':submitAction?.();break;
+ case 'commit':{
+ const input=$('#reason'),reason=input?.value.trim();if(input&&!reason){error('请填写操作原因');input.focus();return}
+ confirmAction(reason);break
+ }
+ case 'reset':ask('重置模拟数据','将清除本原型中的所有模拟修改和新增记录，恢复初始角色、成员与菜单。',()=>{
+ db=initial();syncButtons();persist();confirmBox.close();tabs=[];size=8;collapsed.clear();treeClosed.clear();go('members');toast('已恢复初始模拟数据')
+ },true,false,'确认重置');break;
+ case 'switch':switcher();break;
+ case 'as':db.user=m.id;persist();drawer.close();tabs=[];collapsed.clear();treeClosed.clear();go('');toast('已切换为 '+title(m));break;
+ case 'clear':filters={};cursor=1;render();break;
+ case 'pg':cursor=+id;render();break;
+ case 'filter':filters.state=id;cursor=1;render();break;
+ case 'tryPermission':{
+  const permission=byCode(id);
+  if(permission?.custom&&permission.page===page&&can(page)&&effective(me()).has(id))
+   panel('权限验证通过',line('当前成员',title(me()))+line('按钮',esc(permission.name))+line('权限码',id)+note('原型仅验证当前成员是否拥有此权限，不会执行实际业务操作。'));
+  break
+ }
+ case 'ticket':runTicket(id,t);break;
+ case 'person':memberDetail(m);break;
+ case 'mt':memberDetail(m,t);break;
+ case 'role':roleDetail(r);break;
+ case 'viewRules':editRules(r,true);break;
+ case 'ruleFold':foldRules(trigger,trigger.getAttribute('aria-expanded')==='true');refreshRules();break;
+ case 'ruleExpand':{
+  const collapse=!$('#ruleTree ul[hidden]');
+  $$('#ruleTree .treeArrow').forEach(b=>foldRules(b,collapse));refreshRules();break
+ }
+ case 'perm':permDetail(permData.find(p=>p.code===id));break;
+ case 'menu':panel('菜单详情',line('菜单名称',esc(item.name))+line('上级',esc(parentName(item)))+line('排序',item.order)+line('状态',status(item.on,'显示','隐藏'))+line('路由',menuPath(item))+line('页面权限',item.key?readCode(item.key):'跟随可见子项'),admin()?btn('editMenu:'+id,'编辑菜单','primary'):'');break;
+ case 'buttonInfo':buttonInfo(permData.find(p=>p.code===id));break;
+ case 'tree':treeClosed.has(+id)?treeClosed.delete(+id):treeClosed.add(+id);render();$('#main [data-do="tree:'+id+'"]')?.focus({preventScroll:true});break;
+ case 'expand':treeClosed=treeClosed.size?new Set():new Set(db.menus.map(x=>x.id));render();$('#main [data-do=expand]').focus({preventScroll:true});break;
+ case 'log':{
+ const l=find('logs',id);
+ panel('审计详情',line('请求 ID','REQ-'+l.id)+line('操作时间',l.time)+line('操作人',l.actor?(can('members')?title(member(l.actor))+' · ':'')+l.actor:'系统')+line('所属页面',pages[l.area])+line('操作',esc(l.act))+line('对象',esc(logTarget(l)))+line('结果',l.result)+'<h3>操作原因</h3><p>'+esc(l.reason)+'</p><h3>'+(l.result==='成功'?'变更明细':'拒绝原因')+'</h3><div class="diff">'+esc(l.diff)+'</div>');break
+ }
+ default:
+ if(!admin())return;
+ switch(action){
+ case 'add':addMember();break;
+ case 'assign':assign(m);break;
+ case 'memberStatus':change(m.on?'停用成员':'启用成员','members',title(m),m.on?'已启用 → 已停用\n立即停止本地访问，保留现有角色绑定。':'已停用 → 已启用\n按当前仍有效的角色恢复访问。',()=>m.on=!m.on,m.on,guard(m,!m.on,m.roles),m.id);break;
+ case 'editRole':case 'copy':editRole(r,action==='copy');break;
+ case 'rules':editRules(r);break;
+ case 'roleStatus':if(r.id!==1)change(r.on?'停用角色':'启用角色','roles',r.name,`${r.on?'已启用 → 已停用':'已停用 → 已启用'}\n关联 ${roleCount(r)} 名成员，保留现有绑定。`,()=>r.on=!r.on,r.on);break;
+ case 'deleteRole':if(r.id!==1)change('删除角色','roles',r.name,'将永久删除 '+r.code+'。请先停用、解除成员绑定并清空权限。',()=>db.roles=db.roles.filter(x=>x!==r),true,r.on||roleCount(r)||r.rules.length?'当前角色'+(r.on?'尚未停用，':'')+'关联 '+roleCount(r)+' 名成员，保留 '+r.rules.length+' 项权限，暂不能删除':'');break;
+ case 'removeButton':removeButton(byCode(id));break;
+ case 'editMenu':editMenu(item);break;
+ case 'deleteMenu':changeMenu('删除菜单',item,null);break;
+ case 'showMenu':changeMenu(item.on?'隐藏菜单':'显示菜单',item,{...item,on:!item.on});break
+ }
+ }
+});
+window.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('mobile')});
+go(page);
+</script>
+</body>
+</html>

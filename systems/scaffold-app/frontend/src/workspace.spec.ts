@@ -1,0 +1,249 @@
+import { beforeEach,afterEach,describe,expect,it,vi } from 'vitest'
+import { mount,flushPromises,enableAutoUnmount } from '@vue/test-utils'
+import { nextTick,ref } from 'vue'
+import GrantTree from './GrantTree.vue'
+import MenuForm from './MenuForm.vue'
+import Management from './Management.vue'
+import Editor from './Editor.vue'
+import { difference,scoped,type Rule } from './model'
+import { api,context,emptyMessage,refresh,tabs,pages,allowed,canWrite,policyNotice,routeAccess,type Context,type Node } from './workspace'
+
+vi.mock('./session',async()=>({epoch:(await import('vue')).ref(0),token:async()=>'synthetic',clearSession:vi.fn()}))
+vi.mock('vue-router',()=>({useRouter:()=>({currentRoute:{value:{query:{}}},push:vi.fn()})}))
+enableAutoUnmount(afterEach)
+const query='sys.member.read'
+const admin='sys.member.add'
+const code='reports.test.print'
+const button:Node={id:'3',name:'打印',nodeType:'BUTTON',pageId:'2',sortNo:2,children:[],visible:false,permissionCode:code,selectable:true}
+const page:Node={...button,id:'2',nodeType:'PAGE',name:'成员管理',routeKey:'member',permissionCode:query,pageId:undefined,
+  children:[button,{...button,id:'4',name:'添加成员',adminOnly:true,selectable:false,permissionCode:admin}]}
+const group:Node={id:'1',name:'管理',nodeType:'DIRECTORY',visible:true,sortNo:1,children:[page]}
+const me:Context={memberId:'9007199254740993',permissions:[query,admin],menus:[group],roles:['ADMIN'],policyVersion:'1',directory:false}
+function response(body:unknown,status=200) {
+  return {ok:status===200,status,json:async()=>body,headers:new Headers()}
+}
+const fetcher=vi.fn()
+beforeEach(()=>{
+  vi.stubGlobal('fetch',fetcher)
+  context.value={...me}
+  HTMLDialogElement.prototype.showModal=function(){this.open=true}
+  HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new Event('close'))}
+})
+afterEach(()=>{fetcher.mockReset();vi.unstubAllGlobals()})
+
+describe('权限上下文',()=>{
+  it('三种空态与深链权限相互独立',()=>{
+    context.value={...me,roles:[],permissions:[],menus:[]}
+    expect(emptyMessage.value).toBe('尚未分配角色')
+    context.value={...me,permissions:[],menus:[]}
+    expect(emptyMessage.value).toBe('当前角色没有可用权限')
+    context.value={...me,roles:['READER'],menus:[]}
+    expect(emptyMessage.value).toBe('当前没有可见菜单')
+    expect(allowed('member')).toBe(true)
+    expect(routeAccess('member')).toBe(true)
+    expect(routeAccess('audit')).toBe('/denied')
+    expect(canWrite('member.add')).toBe(false)
+  })
+  it('乱序结果不恢复失权标签，拒绝本人请求时停止',async()=>{
+    tabs.value=['member']
+    let resolve!:(r:unknown)=>void
+    fetcher.mockReturnValueOnce(new Promise(r=>{resolve=r}))
+    const first=refresh()
+    await flushPromises()
+    fetcher.mockResolvedValueOnce(response({...me,policyVersion:'2',permissions:[]}))
+    await refresh()
+    resolve(response(me))
+    await first
+    expect(tabs.value).toEqual([])
+    expect(context.value?.policyVersion).toBe('2')
+    fetcher.mockResolvedValueOnce(response({},403))
+    await refresh()
+    expect(context.value).toBeUndefined()
+    expect(fetcher).toHaveBeenCalledTimes(3)
+  })
+  it('写入失败不重放',async()=>{
+    for (const s of [409,412,503]) {
+      fetcher.mockResolvedValueOnce(response({message:'冲突',traceId:'link'},s))
+      await expect(api('/roles','PUT',{reason:'操作'},'2')).rejects.toMatchObject({status:s})
+    }
+    expect(fetcher).toHaveBeenCalledTimes(3)
+    expect(fetcher.mock.calls[0][1].headers.get('If-Match')).toBe('"2"')
+  })
+})
+
+describe('配置权限',()=>{
+  it('按钮联动、目录半选与锁定项',async()=>{
+    const model=ref<Rule[]>([])
+    const w=mount(GrantTree,{props:{nodes:[group],readonly:false,modelValue:model.value,
+      'onUpdate:modelValue':(r:Rule[])=>{model.value=r;void w.setProps({modelValue:r})}}})
+    const inputs=w.findAll('input')
+    await inputs[1].setValue(true)
+    expect(model.value).toEqual([scoped(query)])
+    expect(inputs[0].element.indeterminate).toBe(true)
+    await inputs[0].setValue(true)
+    expect(model.value).toEqual([scoped(query),scoped(code)])
+    expect(inputs[3].element.disabled).toBe(true)
+    await inputs[2].setValue(false)
+    expect(model.value).toEqual([scoped(query)])
+    await inputs[2].setValue(true)
+    await inputs[1].setValue(false)
+    expect(model.value).toEqual([])
+    expect(difference(['A','B'],['A','C'])).toContain('移除　B')
+  })
+  it('固定角色和范围只读',()=>{
+    const w=mount(GrantTree,{props:{nodes:[{...page,scopes:['ALL','SELF']}],readonly:true,modelValue:[scoped(query)]}})
+    expect(w.findAll('input').every(i=>i.element.disabled)).toBe(true)
+    expect(w.get('select').attributes('disabled')).toBeDefined()
+  })
+  it('菜单草稿相互隔离，页面候选为空',async()=>{
+    const w=mount(MenuForm,{props:{nodes:[group],pages:[]}})
+    await w.get('input').setValue('业务')
+    await w.get('select').setValue('PAGE')
+    expect(w.vm.missing).toBe(true)
+    await w.get('select').setValue('BUTTON')
+    await w.findAll('select')[1].setValue('2')
+    await w.findAll('input')[0].setValue('打印')
+    await w.findAll('input')[1].setValue(code)
+    expect(w.vm.data()).toEqual({nodeType:'BUTTON',pageId:'2',name:'打印',sortNo:10,permissionCode:code})
+    await w.get('select').setValue('DIRECTORY')
+    expect(w.vm.data().name).toBe('业务')
+  })
+  it('目录关闭时不允许添加',async()=>{
+    fetcher.mockResolvedValueOnce(response({items:[]}))
+    const w=mount(Management,{props:{page:pages[0]}})
+    await flushPromises()
+    expect(w.text()).toContain('未开通目录')
+    expect(w.get('.heading button').attributes('disabled')).toBeDefined()
+  })
+  it('删除冲突可定位角色，不重放，保留原因',async()=>{
+    context.value={...me,permissions:[...me.permissions,'sys.role.grant','sys.menu.write']}
+    const w=mount(Editor,{props:{kind:'menu',nodes:[group],pages:[],version:'3'}})
+    await w.vm.open({...button},'delete')
+    await nextTick()
+    await w.get('textarea').setValue('移除打印')
+    await w.get('form').trigger('submit')
+    fetcher.mockResolvedValueOnce(response({message:'存在引用',conflicts:[{name:'报表',roleType:'CUSTOM',enabled:false,id:'8'}]},409))
+    await w.get('.confirm form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('配置权限')
+    expect(w.get('textarea').element.value).toBe('移除打印')
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+})
+
+it('其他标签页只发送新版本通知',async()=>{
+  await policyNotice('1')
+  await policyNotice({token:'invalid'})
+  expect(fetcher).not.toHaveBeenCalled()
+  fetcher.mockResolvedValueOnce(response({...me,policyVersion:'2',roles:[],permissions:[]}))
+  await policyNotice('2')
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(context.value?.roles).toEqual([])
+})
+it.each([2,4])('只读列表 %i 查询与筛选',async(index)=>{
+  fetcher.mockResolvedValue(response({items:[]}))
+  const w=mount(Management,{props:{page:pages[index]}})
+  await flushPromises()
+  await w.get('.filters input').setValue('report')
+  await w.get('.filters').trigger('submit')
+  await flushPromises()
+  expect(fetcher.mock.calls[1][0]).toContain('=report')
+  expect(w.find('.heading button').exists()).toBe(false)
+  expect(w.text()).toContain('没有符合条件')
+})
+it('冲突需重读，重复点击只提交一次，保留草稿再确认',async()=>{
+  const w=mount(Editor,{props:{kind:'menu',nodes:[group],pages:[],version:'3'}})
+  await w.vm.open({...button},'delete')
+  await nextTick()
+  await w.get('textarea').setValue('已核实')
+  await w.get('form').trigger('submit')
+  fetcher.mockResolvedValueOnce(response({message:'冲突'},412)).mockResolvedValueOnce(response({items:[group],version:'4'}))
+  await Promise.all([w.get('.confirm form').trigger('submit'),w.get('.confirm form').trigger('submit')])
+  await flushPromises()
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  expect(w.get('textarea').element.value).toBe('已核实')
+  expect(w.text()).toContain('最新菜单')
+  await w.get('form').trigger('submit')
+  fetcher.mockResolvedValueOnce(response({id:'3'}))
+  await w.get('.confirm form').trigger('submit')
+  await flushPromises()
+  expect(fetcher.mock.calls[2][1].headers.get('If-Match')).toBe('"4"')
+  expect(w.emitted('saved')).toHaveLength(1)
+})
+describe('18 位相邻本地 ID 精度保护',()=>{
+  const idA='202612270905030042'
+  const idB='202612270905030043'
+  const idC='202612270905030044'
+  const idD='202612270905030045'
+
+  it('api 按字符串接收嵌套与列表中的相邻 ID 并拒绝数字型 ID',async()=>{
+    const valid={items:[{id:idA,version:'1'},{id:idB,version:'2'}]}
+    fetcher.mockResolvedValueOnce(response(valid))
+    await expect(api('/roles')).resolves.toEqual(valid)
+    fetcher.mockResolvedValueOnce(response({items:[{id:202612270905030043}]}))
+    await expect(api('/roles')).rejects.toThrow('记录标识无效')
+  })
+
+  it('Editor 选中相邻角色 ID 提交批量绑定并重查',async()=>{
+    context.value={...me,memberId:idA,permissions:[...me.permissions,'sys.member.grant']}
+    const member={id:idB,enabled:true,version:'1',roles:[]}
+    const roles=[
+      {id:idC,code:'r44',name:'角色44',roleType:'CUSTOM',enabled:true,version:'2',memberCount:0,rules:[],tree:[]},
+      {id:idD,code:'r45',name:'角色45',roleType:'CUSTOM',enabled:true,version:'3',memberCount:0,rules:[],tree:[]},
+    ]
+    fetcher
+      .mockResolvedValueOnce(response(member))
+      .mockResolvedValueOnce(response({items:roles}))
+    const w=mount(Editor,{props:{kind:'member',nodes:[],pages:[],version:'1'}})
+    await w.vm.open(member,'binding')
+    await flushPromises()
+    const checkboxes=w.findAll<HTMLInputElement>('input[type=checkbox]')
+    await checkboxes[1]!.setValue(true)
+    await w.get('textarea').setValue('仅分配角色45')
+    await w.get('form').trigger('submit')
+    fetcher.mockResolvedValueOnce(response({id:idB,version:'2'}))
+    await w.get('.confirm form').trigger('submit')
+    await flushPromises()
+    expect(fetcher.mock.calls[2]![0]).toBe(`/api/scaffold-app/v1/system/members/${idB}/roles`)
+    expect(JSON.parse(String(fetcher.mock.calls[2]![1].body))).toEqual({
+      reason:'仅分配角色45',
+      roles:[{id:idD,version:'3'}],
+    })
+  })
+
+  it('MenuForm 与 GrantTree 保留相邻目录、页面与按钮 ID',async()=>{
+    const pageA:Node={id:idA,name:'页面42',nodeType:'PAGE',routeKey:'member',parentId:idC,sortNo:1,visible:true,permissionCode:query,selectable:true,children:[]}
+    const pageB:Node={id:idB,name:'页面43',nodeType:'PAGE',routeKey:'role',parentId:idD,sortNo:2,visible:true,permissionCode:'sys.role.read',selectable:true,children:[
+      {id:'202612270905030046',name:'按钮46',nodeType:'BUTTON',pageId:idB,sortNo:1,visible:false,permissionCode:code,selectable:true,children:[]},
+    ]}
+    const dirA:Node={id:idC,name:'目录44',nodeType:'DIRECTORY',sortNo:1,visible:true,children:[pageA]}
+    const dirB:Node={id:idD,name:'目录45',nodeType:'DIRECTORY',sortNo:2,visible:true,children:[pageB]}
+
+    const mf=mount(MenuForm,{props:{nodes:[dirA,dirB],pages:[]}})
+    await mf.get('select').setValue('DIRECTORY')
+    await mf.findAll('select')[1]!.setValue(idD)
+    await mf.get('input').setValue('子目录')
+    expect(mf.vm.data()).toMatchObject({nodeType:'DIRECTORY',parentId:idD,name:'子目录'})
+
+    await mf.get('select').setValue('BUTTON')
+    await mf.findAll('select')[1]!.setValue(idB)
+    await mf.findAll('input')[0]!.setValue('导出按钮')
+    await mf.findAll('input')[1]!.setValue(code)
+    expect(mf.vm.data()).toEqual({nodeType:'BUTTON',pageId:idB,name:'导出按钮',sortNo:10,permissionCode:code})
+
+    const model=ref<Rule[]>([])
+    const gt=mount(GrantTree,{props:{nodes:[dirA,dirB],readonly:false,modelValue:model.value,
+      'onUpdate:modelValue':(r:Rule[])=>{model.value=r;void gt.setProps({modelValue:r})}}})
+    // 勾选按钮 46 自动联动其所属相邻页面 idB（不误选 idA）
+    const checks=gt.findAll('input[type=checkbox]')
+    await checks[checks.length-1]!.setValue(true)
+    expect(model.value).toEqual([scoped('sys.role.read'),scoped(code)])
+  })
+})
+
+it('限流等待期间禁止发送新请求',async()=>{
+  fetcher.mockResolvedValueOnce(response({},429))
+  await expect(api('/members')).rejects.toMatchObject({status:429})
+  await expect(api('/members')).rejects.toMatchObject({status:429})
+  expect(fetcher).toHaveBeenCalledTimes(1)
+})

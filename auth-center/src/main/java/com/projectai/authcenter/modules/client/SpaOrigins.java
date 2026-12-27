@@ -26,7 +26,7 @@ public class SpaOrigins {
         return jdbc.sql("""
                 SELECT EXISTS (
                     SELECT 1 FROM oauth2_registered_client c
-                    JOIN ac_client_binding b ON b.registered_client_id = c.id
+                    JOIN ac_client_binding b ON b.registered_client_id = c.registered_client_id
                     WHERE b.status = 'ENABLED' AND b.client_purpose IN ('CENTER_SPA', 'SYSTEM_SPA')
                     AND (LOCATE(CONCAT(',', :origin, '/'), CONCAT(',', c.redirect_uris)) > 0
                         OR FIND_IN_SET(:origin, c.redirect_uris) > 0)

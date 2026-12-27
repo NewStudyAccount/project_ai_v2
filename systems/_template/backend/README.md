@@ -1,75 +1,32 @@
-# Java 后端目录
+# Java 后端设计模板
 
-[系统说明](../README.md) · [项目结构](../../../PROJECT_STRUCTURE.md) · [固定版本](../../../TECH_STACK.md) · [接口契约](../contracts/README.md)
+[系统说明](../README.md) · [业务后端统一模块结构](../../../BACKEND_STRUCTURE.md) · [项目结构](../../../PROJECT_STRUCTURE.md) · [固定版本](../../../TECH_STACK.md) · [接口契约](../contracts/README.md)
 
-本系统的后端负责业务规则、身份和权限校验、事务与数据访问，向前端提供 HTTP API。按[认证中心契约](../../../docs/auth-center/contracts.md)接入统一认证，在本系统内判断具体操作权限与数据归属。以下目录相对于本系统根目录，按需创建。
+本系统的 Java 后端（`systems/<系统标识>/backend/`）采用 Maven 聚合父工程，标配**本系统专属网关服务（`gateway/`）+ 主业务服务（`server/`）**两个微服务，均注册到 Nacos；主业务服务内采用严格模块隔离而不拆分为多个微服务，便于单机部署及日后直接拆分。目录树、`platform/` 横向底座、模块边界、无物理外键事务原则、Resource Server / 敏感操作内省及测试基线统一遵循[业务系统微服务架构与后端模块结构规范](../../../BACKEND_STRUCTURE.md)，本文件仅登记**当前系统特有的双服务配置、模块划分与数据归属**（复制到 `docs/<系统标识>/backend/README.md` 后填写并移除占位提示）。
 
-## 目录树
+## 1. 本系统模块与表归属
 
-```text
-backend/
-├── pom.xml
-├── mvnw
-├── mvnw.cmd
-├── .mvn/wrapper/maven-wrapper.properties
-└── src/
-    ├── main/
-    │   ├── java/<根包路径>/
-    │   │   ├── Application.java
-    │   │   ├── config/
-    │   │   ├── shared/
-    │   │   └── modules/<module>/
-    │   │       ├── api/
-    │   │       │   └── dto/
-    │   │       ├── application/
-    │   │       ├── domain/
-    │   │       └── infrastructure/
-    │   └── resources/
-    │       ├── application.yaml
-    │       ├── mapper/<module>/
-    │       └── db/migration/
-    └── test/
-        ├── java/<根包路径>/modules/<module>/
-        └── resources/
-```
+| 模块（`modules/<module>`） | 核心职责 | 独占维护的 MySQL 表（禁建物理外键） | 对其他模块提供的服务 |
+| --- | --- | --- | --- |
+| `<module-a>` | 填写该业务模块职责 | `<sys>_<table_a>` | 填写 `facade/` 或公开服务方法（仅传 ID 与不可变 DTO） |
+| `<module-b>` | 填写该业务模块职责 | `<sys>_<table_b>` | 填写 `facade/` 或公开服务方法（仅传 ID 与不可变 DTO） |
 
-`<根包路径>` 由实际组织及应用包名转换，例如 `com.example.app` 对应 `com/example/app`。`<module>` 是全小写业务包名。启动类放在根包，保证组件扫描覆盖各业务模块。
+- **根包路径**：`com.projectai.<system>`（如 `com.projectai.ordermanagement`）
+- **模块隔离与未来拆分**：严禁跨模块 SQL `JOIN` 或注入他模块 `Mapper`，非强一致联动走领域事件，配套 `ArchitectureTest` 守卫边界
+- **跨模块事务固定加锁顺序**：`<table_1>` → `<table_2>` → `<table_3>`（同类多行按主键 `id` 升序）
+- **按需启用项**：按实际需要勾选 `platform/cache/`（Redis）、`platform/storage/`（对象存储）、`modules/<m>/facade/`、`modules/<m>/domain/` 与 `resources/mapper/<m>/`
 
-## 新代码放在哪里
+## 2. 环境、网关路由、Nacos 与中间件登记
 
-| 位置 | 职责 | 示例 |
+| 配置项 | 拟用值 / 约定 | 说明 |
 | --- | --- | --- |
-| `api/` 与 `api/dto/` | HTTP 参数校验、响应映射、请求与响应对象 | `CatalogController`、`CatalogItemResponse` |
-| `application/` | 编排用例、权限判断与事务边界 | `CatalogQueryService` |
-| `domain/` | 核心业务规则、值对象和仓储接口 | `CatalogItem`、`CatalogRepository` |
-| `infrastructure/` | 实现仓储，放置 MyBatis-Plus Mapper、持久化实体和外部服务适配器 | `CatalogMapper`、`CatalogEntity` |
-| `config/` | 应用级配置和框架集成 | 安全配置、序列化配置 |
-| `shared/` | 多个业务模块实际共用的稳定能力 | 统一异常映射、请求关联标识 |
+| 网关服务（`backend/gateway/`） | Nacos 服务名 `<system>-gateway`，Group `<SYS>_GROUP`，Data ID `<system>-gateway.yaml` | 转发 `/api/<system>/**` → `lb://<system>-server`；如有 SSE/文件流端点另注无缓冲透传 |
+| 主业务服务（`backend/server/`） | Nacos 服务名 `<system>-server`，Group `<SYS>_GROUP`，Data ID `<system>-server.yaml` | 仅存非秘密配置，按环境隔离命名空间 |
+| MySQL 逻辑库与 SQL 脚本 | `<system>` · `docs/<system>/backend/schema.sql` | 不引入 Flyway，严禁物理外键，由人工/运维在目标库显式执行 |
+| Redis 键前缀（如启用） | `<env>:<system>:<purpose>:<key>` | 写明各键 TTL、主动失效时机与不可用降级行为 |
+| 敏感凭据环境变量 | `DB_*`、`REDIS_*`、`<SYS>_INTROSPECTION_SECRET` | 由运行环境注入，严禁进入源码或 Nacos 明文 |
 
-请求由接口层进入应用服务。领域逻辑独立于 Controller 和数据库实现。跨模块调用使用对方公开的应用服务，避免越过业务规则直接访问对方的表或仓储。简单查询可从接口和应用服务起步。
+## 3. 系统级特殊约束与本地验证
 
-## 配置与迁移
-
-按[统一技术栈](../../../TECH_STACK.md)第 2.4 节和[接入契约](../../../docs/auth-center/contracts.md)配置 Spring Security Resource Server。业务 API 使用 Bearer JWT，不建立浏览器登录会话。
-
-- 本地验证签名、类型、发行方、受众、客户端、有效期和 scope，按 `(iss, sub)` 检查本地操作权限与资源归属。普通操作无需内省。
-- 后端按接口和业务动作判定敏感级别。敏感或未分类的受保护操作还须用服务端凭据向中心内省同一枚 JWT。每次操作独立检查，禁止复用上一次结果。令牌无效返回 401，权限不足返回 403，内省不可用返回 503。
-- 显式校验 `now < exp`，禁止默认过期宽限。公钥不可用且刷新失败时返回 503。按[目录契约](../../../docs/auth-center/contracts.md)使用服务端凭据与用户 JWT 限定人员可见范围，不记录敏感请求头。
-- 登记普通与敏感操作并覆盖撤销前后及中心故障场景。仅做本地验证的请求可能在中心撤销后继续通过，直至 JWT 到期。
-
-- 使用 Java 21 和 Spring Boot 3。通过 Spring Cloud 与 Spring Cloud Alibaba 接入 Nacos，以系统标识作为默认服务名，登记各环境配置。通过 Spring Security 接入统一认证并实施本系统的业务授权。
-- 使用 MyBatis-Plus 操作 MySQL 8。常规读写使用 `BaseMapper`，自定义 XML 放入 `src/main/resources/mapper/<module>/`。按业务范围约束读写条件，分页查询限制每页记录数。
-- Redis 缓存键以 `<环境>:<系统标识>:` 开头，说明过期时间、数据更新后的失效方式和缓存不可用时的行为。
-
-- `application.yaml` 存放非敏感默认值，通过环境变量注入凭证。测试使用独立配置与隔离数据。
-
-## 验证
-
-初始化后，在 `backend/` 下通过 PowerShell 执行。其他平台使用 `./mvnw` 替换 `.\mvnw.cmd`。
-
-```powershell
-.\mvnw.cmd -v
-.\mvnw.cmd verify
-```
-
-测试包与生产包对应。领域规则覆盖边界值，接口测试覆盖校验失败与越权，持久化测试覆盖查询条件和事务回滚。新增对外字段时同步检查契约及前端类型。
+- 记录本系统特有的并发防重、缓存失效、对象存储鉴权、定时任务或外部系统调用约束。
+- 在 `systems/<系统标识>/backend/` 执行 `.\mvnw.cmd -v`、`.\mvnw.cmd dependency:tree` 与 `.\mvnw.cmd verify`，确认普通操作本地验签、敏感操作实时内省（含中心故障返回 503）及无外键删前引用检查测试通过。

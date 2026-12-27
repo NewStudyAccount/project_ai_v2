@@ -26,7 +26,7 @@ async function request(path: string, options: RequestInit = {}): Promise<Respons
     throw new AccountRequestError('无权操作或请求来源不合法，请从认证中心重新进入。')
   }
   if (response.status === 400) {
-    throw new AccountRequestError('请检查账号、一次性码和新密码。')
+    throw new AccountRequestError('请检查输入的账号和密码。')
   }
   const data: unknown = await response.json().catch(() => null)
   const trace = data && typeof data === 'object' && 'traceId' in data && typeof data.traceId === 'string'
@@ -41,19 +41,4 @@ export async function getLoginToken(): Promise<string> {
     throw new AccountRequestError('无法准备登录，请重试。')
   }
   return data.token
-}
-
-export interface ActivationInput {
-  username: string
-  code: string
-  newPassword: string
-}
-
-export async function activateAccount(input: ActivationInput): Promise<void> {
-  const result = await request('/api/v1/activate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
-  if (result.status !== 204) throw new AccountRequestError('无法确认设置结果，请尝试重新登录。')
 }

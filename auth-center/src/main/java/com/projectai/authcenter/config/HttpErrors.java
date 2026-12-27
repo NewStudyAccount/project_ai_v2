@@ -1,7 +1,6 @@
 package com.projectai.authcenter.config;
 
 import java.io.IOException;
-import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,7 +17,7 @@ class HttpErrors {
     }
 
     String traceId(HttpServletRequest request) {
-        if (request.getAttribute(TRACE) == null) request.setAttribute(TRACE, UUID.randomUUID().toString());
+        if (request.getAttribute(TRACE) == null) request.setAttribute(TRACE, RequestTrace.current());
         return (String) request.getAttribute(TRACE);
     }
 

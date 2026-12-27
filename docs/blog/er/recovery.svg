@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1540" height="1050" viewBox="0 0 1540 1050" role="img" aria-labelledby="title desc">
+<title id="title">Blog 并发控制与故障恢复</title>
+<desc id="desc">按写入、审核和计数展示逻辑引用与同事务写入关系。全库无物理外键。</desc>
+<style>text{font-family:"Microsoft YaHei",sans-serif;fill:#182341}.code{font:18px Consolas,monospace}.head{font:700 24px Consolas,monospace;fill:#3546ac}.label{font-size:18px;fill:#536483}</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#5064bf"/></marker></defs>
+<rect width="1540" height="1050" fill="#f4f6fc"/>
+<text x="60" y="65" font-size="32" font-weight="bold">并发控制与故障恢复</text>
+<text x="60" y="103" class="label">实线指向逻辑引用目标，虚线表示同一事务写入。图中仅列与恢复有关的字段。</text>
+<text x="60" y="155" font-size="21" font-weight="bold">命令与消息</text><text x="215" y="155" class="label">成员维度串行</text>
+<g transform="translate(60 173)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_command</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  member_id, operation_code</text>
+<text x="22" y="116" class="code" xml:space="preserve">    command_key</text>
+<text x="22" y="144" class="code" xml:space="preserve">    request_hash, expires_at</text>
+<text x="22" y="187" class="label">同键同参返回原结果</text></g>
+<g transform="translate(560 173)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_profile</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  member_id</text>
+<text x="22" y="116" class="code" xml:space="preserve">    access_check_seq</text>
+<text x="22" y="144" class="code" xml:space="preserve">    notice_seq</text>
+<text x="22" y="187" class="label">按收件人分配连续序号</text></g>
+<g transform="translate(1060 173)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_notice</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  id</text>
+<text x="22" y="116" class="code" xml:space="preserve">UQ  recipient_id, recipient_seq</text>
+<text x="22" y="144" class="code" xml:space="preserve">UQ  recipient_id, event_key</text>
+<text x="22" y="187" class="label">补读只推进连续游标</text></g>
+<path d="M482 278h76"  stroke="#5064bf" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M982 278h76"  stroke="#5064bf" stroke-width="2.5" marker-start="url(#arrow)"/>
+<text x="60" y="450" font-size="21" font-weight="bold">审核快照</text><text x="215" y="450" class="label">仅在待审时保护封面</text>
+<g transform="translate(60 468)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_review</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  id</text>
+<text x="22" y="116" class="code" xml:space="preserve">REF series_id, series_cover_id</text>
+<text x="22" y="144" class="code" xml:space="preserve">    series_draft_version</text>
+<text x="22" y="187" class="label">决定只消费送审快照</text></g>
+<g transform="translate(560 468)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_series</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  id</text>
+<text x="22" y="116" class="code" xml:space="preserve">REF cover_id, draft_cover_id</text>
+<text x="22" y="144" class="code" xml:space="preserve">    draft_version, row_version</text>
+<text x="22" y="187" class="label">保留送审以后保存的新草稿</text></g>
+<g transform="translate(1060 468)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_asset</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  id</text>
+<text x="22" y="116" class="code" xml:space="preserve">    storage_status, retry_at</text>
+<text x="22" y="144" class="code" xml:space="preserve">    charged_bytes, asset_kind</text>
+<text x="22" y="187" class="label">对象清除后再退款</text></g>
+<path d="M482 573h76"  stroke="#5064bf" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M982 573h76"  stroke="#5064bf" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="60" y="745" font-size="21" font-weight="bold">统计入账</text><text x="215" y="745" class="label">同批次只记一次</text>
+<g transform="translate(60 763)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_article</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  id</text>
+<text x="22" y="116" class="code" xml:space="preserve">    work_version, row_version</text>
+<text x="22" y="144" class="code" xml:space="preserve">    view_count</text>
+<text x="22" y="187" class="label">计数不递增两个版本号</text></g>
+<g transform="translate(560 763)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_metric_batch</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  batch_id</text>
+<text x="22" y="116" class="code" xml:space="preserve">    metric_date, payload_hash</text>
+<text x="22" y="144" class="code" xml:space="preserve">    committed_at</text>
+<text x="22" y="187" class="label">重试比对冻结批次摘要</text></g>
+<g transform="translate(1060 763)"><rect width="420" height="210" rx="14" fill="white" stroke="#c9d2e7"/><text x="22" y="41" class="head">blog_daily_metric</text><path d="M22 58H398" stroke="#e3e7f1"/>
+<text x="22" y="88" class="code" xml:space="preserve">PK  metric_date, target_type,</text>
+<text x="22" y="116" class="code" xml:space="preserve">    target_id, metric_code,</text>
+<text x="22" y="144" class="code" xml:space="preserve">    audience, source_group</text>
+<text x="22" y="187" class="label">按来源与自然日累加</text></g>
+<path d="M482 868h76" stroke-dasharray="7 5" stroke="#5064bf" stroke-width="2.5" marker-start="url(#arrow)"/>
+<path d="M982 868h76" stroke-dasharray="7 5" stroke="#5064bf" stroke-width="2.5" marker-end="url(#arrow)"/>
+<path d="M270 678V698H1270V680" fill="none" stroke="#5064bf" stroke-width="2" marker-end="url(#arrow)"/><text x="60" y="1020" class="label">PK 主键　 UQ 唯一键　 REF 逻辑引用　 ·　 所有表均无物理外键</text></svg>

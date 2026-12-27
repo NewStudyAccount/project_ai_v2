@@ -1,5 +1,10 @@
+<script setup lang="ts">
+import { ended } from './session'
+</script>
+
 <template>
-  <main class="entry">
+  <RouterView v-if="$route.meta.protected && !ended" />
+  <main v-else class="entry">
     <svg class="waves" viewBox="0 0 1024 500" preserveAspectRatio="none" aria-hidden="true">
       <path v-for="n in 42" :key="n"
         :d="`M-25 ${158+n*6} C195 ${525-n*5} 345 ${140+n*7} 512 258 S813 ${418-n*10} 1048 ${32+n*6}`" />
@@ -11,7 +16,12 @@
         </svg>
         统一认证中心
       </div>
-      <RouterView :key="$route.fullPath" />
+      <template v-if="ended">
+        <h1>登录状态</h1><p role="status">{{ ended }}</p>
+        <a href="/home">重新进入</a>
+      </template>
+      <RouterView v-else-if="$route.path !== '/oauth/callback'" :key="$route.fullPath" />
+      <p v-else role="status">正在验证身份…</p>
     </section>
   </main>
 </template>

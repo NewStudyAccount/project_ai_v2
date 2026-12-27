@@ -1,8 +1,8 @@
 # 项目结构
 
-[AI 开发规范](AGENTS.md) · [技术栈与固定版本](TECH_STACK.md) · [前端视觉与交互规范](FRONTEND_DESIGN.md) · [统一认证中心](docs/auth-center/README.md) · [业务系统清单](systems/README.md)
+[AI 开发规范](AGENTS.md) · [技术栈与固定版本](TECH_STACK.md) · [业务后端结构](BACKEND_STRUCTURE.md) · [前端视觉与交互规范](FRONTEND_DESIGN.md) · [统一认证中心](docs/auth-center/README.md) · [业务系统清单](systems/README.md)
 
-仓库按系统划分。`auth-center/` 是单体部署的统一认证中心，`systems/` 下每套业务系统拥有独立的目录。认证中心在一个 Spring Boot 应用中提供 Vue 页面、认证协议端点和管理 API；前后端目录只用于源码分层。认证中心不采用微服务架构。
+仓库按系统划分。`auth-center/` 是单体部署的统一认证中心；其余所有业务系统位于 `systems/` 下独立目录，采用微服务架构——每个业务系统的 `backend/` 均由**本系统专属网关服务（`gateway/`）+ 主业务服务（`server/`）**组成，不设跨系统共用总网关；主业务服务内采用严格模块隔离而不拆分为多个微服务，以适应单机部署并便于日后直接拆分。认证中心在一个 Spring Boot 应用中提供 Vue 页面、认证协议端点和管理 API，不采用微服务架构、不接入 Nacos 或微服务网关。
 
 ## 目录总览
 
@@ -12,17 +12,20 @@ project_ai_v2/
 ├── AGENTS.md
 ├── PROJECT_STRUCTURE.md
 ├── TECH_STACK.md
+├── BACKEND_STRUCTURE.md         除认证中心以外业务系统的微服务架构、网关与模块结构规范
 ├── FRONTEND_DESIGN.md           跨系统配色、布局、组件状态与动效
 ├── openspec/                    与代码一同管理的行为规格和变更记录
 │   ├── config.yaml              项目上下文、编写和验收规则
 │   ├── specs/                   按系统和能力组织的现行行为规格
 │   └── changes/                 在途变更，完成后移入 archive/
-├── auth-center/                  单体认证中心源码
+├── auth-center/                  单体认证中心源码（不接 Nacos 与网关）
 │   ├── pom.xml                   唯一 Spring Boot 应用
 │   ├── ui/                       Vue 源码，构建后并入同一个 JAR
 │   └── src/main/                 Java 源码与 Spring Boot 资源
 ├── docs/
 │   ├── auth-center/              认证中心说明、设计、数据模型、配置与接口契约
+│   ├── scaffold/                 通用系统脚手架与 RBAC 设计
+│   ├── blog/                     后续内容模块设计，接入所属系统
 │   └── system-a/                 示例，按系统保存说明和契约
 └── systems/
     ├── README.md                 业务系统清单与新增步骤
@@ -33,10 +36,15 @@ project_ai_v2/
     │   └── contracts/
     └── system-a/                 示例，尚未创建
         ├── frontend/
-        └── backend/
+        └── backend/              聚合父工程：本系统 gateway/ 网关 + server/ 主业务服务
+            ├── pom.xml
+            ├── gateway/          本系统专属微服务网关
+            └── server/           本系统主业务微服务（内部模块隔离）
 ```
 
 [认证中心工程](auth-center/)已初始化，目标源码布局见上方目录树。[业务系统模板](systems/_template/README.md)用于创建业务系统。系统说明、设计文件和契约定义统一放在 `docs/<系统标识>/`。系统目录只保留代码及构建运行所需文件。模板不参与构建、部署或认证接入。
+
+[通用系统脚手架](docs/scaffold/README.md)描述可独立使用的管理系统骨架。具体系统落地时按实际标识登记。[Blog](docs/blog/README.md)保留独立的模块设计入口，后续接入所属系统的前后端与接口命名空间，不单独登记系统或部署网关。
 
 ## 先确定系统，再定位文件
 
@@ -47,7 +55,7 @@ project_ai_v2/
 | OpenSpec 行为规格与变更 | `openspec/specs/<系统标识>/<能力名>/spec.md`、`openspec/changes/<变更名>/` | 按 [AI 开发规范](AGENTS.md)管理可验收行为、变更差异和任务，使用[仓库内配置](openspec/config.yaml) |
 | 系统职责、依赖与启动方式 | `docs/<系统标识>/README.md` | 当前系统的运行与联调说明 |
 | Vue 页面、请求与交互 | 业务系统 `<系统根>/frontend/`；认证中心 `<系统根>/ui/` | Vue 源码与 npm 锁文件；认证中心构建结果并入单体 JAR |
-| Java 服务、权限与数据 | 业务系统 `<系统根>/backend/`；认证中心 `<系统根>/src/main/` | 业务系统独立构建；认证中心仅一个 Maven 应用 |
+| Java 服务、网关、权限与数据 | 业务系统 `<系统根>/backend/`（`gateway/` + `server/`）；认证中心 `<系统根>/src/main/` | 每个业务系统按[微服务与后端结构规范](BACKEND_STRUCTURE.md)包含专属网关服务与主业务服务（系统内模块隔离）；认证中心仅一个单体 Maven 应用 |
 | HTTP 接口定义及示例 | `docs/<系统标识>/contracts/` | 当前系统提供的 OpenAPI 定义及引用文件 |
 
 ## 跨系统协作
