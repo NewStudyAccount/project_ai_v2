@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数据字典 · scaffold-app 交互原型</title>
+<style>
+:root{
+ --ui-nav:#11172e;--ui-nav-text:#b5c0dd;--ui-nav-hover:#212b50;--ui-canvas:#f4f6fc;--ui-surface:#fff;
+ --ui-text:#171e36;--ui-secondary:#46516c;--ui-muted:#5c6680;--ui-divider:#dfe4f1;--ui-outline:#7a85a0;
+ --ui-primary:#4055df;--ui-violet:#7141d9;--ui-hover:#3946cd;--ui-pressed:#303daf;
+ --ui-selected:#3946cd;--ui-selected-bg:#ebeeff;--ui-success:#217143;--ui-success-bg:#eaf7ef;
+ --ui-warning:#8a510a;--ui-warning-bg:#fff4de;--ui-danger:#b52e35;--ui-danger-bg:#fff0f0;
+ --ui-info:#355d9d;--ui-info-bg:#edf3ff;--ui-neutral:#535f78;--ui-neutral-bg:#edf0f6;
+ --grad:linear-gradient(110deg,var(--ui-primary),var(--ui-violet));--side:224px;--gap:32px;
+ --line:1px solid var(--ui-divider);--shade:0 12px 32px rgb(17 23 46 / 18%);
+ font:14px/22px system-ui,'PingFang SC','Microsoft Yahei',sans-serif;color:var(--ui-text);
+ background:var(--ui-canvas);font-variant-numeric:tabular-nums
+}
+*{box-sizing:border-box}body,h1,h2,h3,p,dl,dd{margin:0}h1{font-size:24px;line-height:32px}h2{font-size:18px;line-height:26px}h3{font-size:15px}h1,h2,h3,strong,b{font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:8px;background:white;border:1px solid var(--ui-outline);min-height:36px;padding:6px 12px;max-width:100%;min-width:0}
+button{border-color:#cbd2e4;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-weight:500;white-space:nowrap;transition:background-color .16s,color .16s,border-color .16s}
+button:hover:enabled{color:var(--ui-hover);background-color:var(--ui-selected-bg);border-color:var(--ui-primary)}
+button:active:enabled{color:var(--ui-pressed)}button:disabled{cursor:not-allowed;opacity:.54}
+:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}header :focus-visible,aside :focus-visible{outline-color:white}
+button.primary,.activeNav{background:var(--grad);color:white;border-color:transparent}
+button.primary:hover:enabled,button.destructive:hover:enabled{color:white;box-shadow:0 3px 10px #4055df33;filter:brightness(.94)}
+button.destructive{background:var(--ui-danger);color:white;border-color:transparent}
+button.link,button.icon,.bare{border:0;background:transparent;color:var(--ui-primary);padding:5px 6px}
+button.icon{width:34px;padding:4px;color:var(--ui-secondary);flex:none}
+button.danger{color:var(--ui-danger)}button.danger:hover:enabled{color:var(--ui-danger);background-color:var(--ui-danger-bg)}
+svg{width:17px;height:17px;flex:none;vertical-align:middle;stroke-linejoin:round;stroke-linecap:round}
+code,.mono{font:13px/20px ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:var(--ui-secondary)}
+p,small,.muted,dt{color:var(--ui-muted)}small,.small{font-size:12px;line-height:18px}
+.row,.split,.actions,.wrap{display:flex;align-items:center;gap:8px;min-width:0}.split{justify-content:space-between;gap:12px}.wrap{flex-wrap:wrap}.grow{flex:1;min-width:0}
+.stack{display:grid;gap:16px;min-width:0}.stack>*{min-width:0}.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.break{overflow-wrap:anywhere}
+header,aside{position:fixed;z-index:4;background:var(--ui-nav);color:white}
+header{height:56px;inset:0 0 auto;padding:0 24px;display:flex;gap:12px;align-items:center}
+header .brand{font-size:17px;letter-spacing:.6px}header .mark{width:31px;height:31px}
+header .demo{border:1px solid #606a8d;padding:1px 8px;font-size:12px;color:#dbe3ff;border-radius:5px}
+header button,header button.icon,aside button{border:0;color:var(--ui-nav-text);background:transparent}
+header button:hover:enabled,aside button:hover:enabled{color:white;background-color:var(--ui-nav-hover)}
+.avatar{background:#dce2ff;color:#344393;border-radius:50%;width:29px;height:29px;display:grid;place-items:center;font-weight:600;font-size:13px}
+#account{color:white;padding:4px 6px;gap:10px}.sep{height:18px;border-left:1px solid #48516d}
+aside{top:56px;bottom:0;width:var(--side);padding:24px 12px 16px;display:flex;flex-direction:column;overflow:auto}
+aside h3{font-size:12px;font-weight:500;color:#a3aecf;margin:0 14px 10px;letter-spacing:1px}
+aside button{width:100%;justify-content:flex-start;gap:13px;padding:11px 16px;margin-bottom:5px;position:relative;min-height:44px}
+aside button svg{width:19px;height:19px}.activeNav:before{content:'';position:absolute;background:white;left:0;width:3px;height:19px;border-radius:2px}
+aside .foot{margin-top:auto;border-top:1px solid #333c5d;padding:16px 12px 0;color:var(--ui-nav-text)}
+main{padding:calc(56px + 22px) var(--gap) 28px;margin-left:var(--side)}
+.crumb{font-size:13px;color:var(--ui-muted);margin-bottom:12px}.crumb svg{width:13px}
+.heading{margin-bottom:22px}.heading .actions{gap:12px}
+.layout{display:grid;grid-template-columns:clamp(240px,21vw,304px) minmax(0,1fr);gap:20px;align-items:start}
+.panel{background:white;border:var(--line);border-radius:12px;min-width:0;box-shadow:0 2px 4px #171e3603}
+#library{padding:18px 12px 12px}.libhead{padding:0 6px 12px}.libhead h2{font-size:16px}
+.search{position:relative;display:block;min-width:0}.search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ui-muted)}
+.search input{padding-left:34px;width:100%;appearance:none}
+.segment{background:var(--ui-canvas);border-radius:8px;padding:3px;display:flex;gap:3px;margin:12px 0 3px}
+.segment button{min-height:29px;border:none;background:none;padding:2px 6px;flex:1;color:var(--ui-muted);font-size:13px;border-radius:6px}
+.segment button[aria-pressed=true]{color:var(--ui-selected);background:white;box-shadow:0 1px 4px #23275a1c;font-weight:600}
+#types{max-height:max(368px,calc(100dvh - 366px));overflow:auto;scrollbar-width:thin;padding:4px}
+.typegroup{font-size:12px;color:var(--ui-muted);padding:10px 10px 6px}
+.dtype{border:0;width:100%;justify-content:start;padding:10px;text-align:left;gap:10px;margin-bottom:2px;min-height:60px;background:transparent}
+.dtype .count{font-weight:400;font-size:12px;line-height:20px;min-width:22px;color:var(--ui-muted);text-align:center}
+.dtype code{font-weight:400;font-size:12px;color:var(--ui-muted)}.dtype svg{color:var(--ui-muted)}
+.dtype[aria-current=true]{background:var(--ui-selected-bg);color:var(--ui-selected);font-weight:600}
+.dtype[aria-current=true] svg,.dtype[aria-current=true] code,.dtype[aria-current=true] .count{color:var(--ui-selected)}
+.detailHead{padding:22px 24px 16px}.emblem{display:grid;place-items:center;border-radius:11px;background:var(--ui-selected-bg);color:var(--ui-primary);width:46px;height:46px;flex:none}
+.emblem svg{width:24px;height:24px}.title{gap:12px;align-items:center}.title h2{overflow-wrap:anywhere}
+.title .icon{min-height:22px;width:24px;padding:0}.title .icon svg{width:14px}.subtitle{margin-top:12px;font-size:13px}
+.tabs{padding:0 24px;border-bottom:var(--line);display:flex;gap:26px}
+.tabs button{background:transparent;border:none;border-radius:0;padding:10px 0 13px;color:var(--ui-secondary);position:relative;min-height:44px}
+.tabs button[aria-pressed=true]{color:var(--ui-primary);font-weight:600}.tabs button[aria-pressed=true]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--grad);border-radius:4px}
+.qty{background:var(--ui-neutral-bg);border-radius:5px;line-height:18px;padding:0 6px;font-size:12px;font-weight:500;color:var(--ui-neutral)}
+[aria-pressed=true] .qty{background:var(--ui-selected-bg);color:var(--ui-selected)}
+.tools{display:flex;align-items:center;gap:10px;padding:20px 24px;flex-wrap:wrap}.tools .search{flex:1;max-width:245px;min-width:150px}
+.tools select{padding-right:6px}.tools .spacer{flex:1}.tools .actions{margin-left:auto}
+.badge{display:inline-flex;align-items:center;justify-content:center;border-radius:4px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:500;gap:5px;max-width:100%;overflow-wrap:anywhere}
+.red{background:var(--ui-danger-bg);color:var(--ui-danger)}.amber{background:var(--ui-warning-bg);color:var(--ui-warning)}
+.green{background:var(--ui-success-bg);color:var(--ui-success)}.blue{background:var(--ui-info-bg);color:var(--ui-info)}
+.gray{background:var(--ui-neutral-bg);color:var(--ui-neutral)}.violet{background:var(--ui-selected-bg);color:var(--ui-selected)}
+.badge svg{width:13px;height:13px}.status{color:var(--ui-success);display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.status:before{content:'';background:currentColor;border-radius:100%;height:7px;width:7px}.status.off{color:var(--ui-muted)}
+.tableScroll{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{padding:10px 10px;border-bottom:var(--line);white-space:nowrap}
+th{color:var(--ui-secondary);background:#f7f8fc;font-weight:500;height:42px;font-size:13px}td{height:60px}tr:hover td{background:#f8f9ff}
+td:first-child,th:first-child{padding-left:24px}td:last-child,th:last-child{padding-right:22px;text-align:right}
+td .actions{justify-content:end;gap:0}td .link{padding:5px 7px}#liveLabel{min-width:0}#liveLabel .tagName{max-width:100%;white-space:nowrap}.tagName{font-size:14px;line-height:22px;max-width:165px;padding:2px 10px;display:inline-block;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.labelBtn{border:0;background:none;padding:0;justify-content:start;border-radius:4px;min-width:0;max-width:100%}
+.codeval{max-width:150px}.sort{color:var(--ui-muted);width:70px}.default{font-size:12px;color:var(--ui-primary);border:1px solid #c8d0ff;padding:0 5px;line-height:18px;border-radius:4px}
+.pager{padding:15px 24px;color:var(--ui-muted);font-size:13px;flex-wrap:wrap}.pager button,.pager select{min-height:30px;padding:4px 7px;font-size:13px}
+.page{color:var(--ui-selected);background:var(--ui-selected-bg);min-width:30px;text-align:center;padding:4px;border-radius:6px;font-weight:600}
+.empty{text-align:center;padding:48px 12px;color:var(--ui-muted);display:grid;justify-items:center;gap:10px}.empty>svg{width:32px;height:32px}
+.note{display:flex;align-items:flex-start;gap:9px;background:var(--ui-info-bg);color:var(--ui-info);border-radius:8px;padding:12px;font-size:13px;line-height:20px}
+.note svg{margin-top:2px}.notice{margin:16px 24px 0}.note.warn{color:var(--ui-warning);background:var(--ui-warning-bg)}
+#popup{position:fixed;z-index:12;background:white;border-radius:10px;border:var(--line);padding:6px;box-shadow:var(--shade);min-width:158px;max-height:80dvh;overflow:auto}
+#popup button{border:0;width:100%;display:flex;justify-content:start;gap:10px;font-weight:400}#popup hr{border:none;border-top:var(--line);margin:5px}
+dialog{margin:auto;padding:0;width:min(420px,calc(100vw - 28px));max-width:100%;border:0;border-radius:12px;box-shadow:var(--shade);color:inherit;background:white;max-height:92dvh}
+dialog::backdrop,#veil{background:rgb(17 23 46 / 44%)}dialog[open]{display:flex;flex-direction:column}
+dialog.drawer{margin:0 0 0 auto;height:100dvh;max-height:100dvh;width:min(440px,100%);border-radius:0;animation:slide .2s cubic-bezier(.22,1,.36,1)}
+@keyframes slide{from{transform:translateX(24px);opacity:.3}}
+.dhead,.dfoot{padding:16px 22px;flex:none}.dhead{border-bottom:var(--line)}.dfoot{border-top:var(--line);justify-content:end;gap:12px;flex-wrap:wrap}
+.dbody{overflow:auto;flex:1 1 auto;padding:22px;overscroll-behavior:contain;overflow-wrap:anywhere}
+.field{display:grid;gap:6px;color:var(--ui-text);font-weight:500}.field input,.field select,.field textarea{width:100%;font-weight:400}
+.field small{font-weight:400}input:disabled,input[readonly],select:disabled{background:var(--ui-canvas);color:var(--ui-secondary)}
+textarea{resize:vertical;min-height:82px}input[type=checkbox]{width:17px;height:17px;min-height:0;margin:0;accent-color:var(--ui-primary)}
+.check{display:flex;gap:8px;align-items:center;min-height:36px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.info{display:grid;grid-template-columns:85px minmax(0,1fr);gap:12px 8px}.info dd{overflow-wrap:anywhere}
+[role=alert]{background:var(--ui-danger-bg);color:var(--ui-danger);padding:10px 12px;border-radius:8px;margin-bottom:14px}
+#message{position:fixed;z-index:20;bottom:24px;left:50%;transform:translateX(-50%);padding:12px 18px;color:white;background:var(--ui-nav);box-shadow:var(--shade);border-radius:8px;max-width:90%;width:max-content}
+#message:empty,[hidden],.mobile,#veil,#hamburger{display:none!important}
+.log{border-bottom:var(--line);padding:17px 24px}.log:last-child{border:0}.log p{margin-top:5px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pad{padding:22px 24px}.sample{border:var(--line);background:#fafbff;border-radius:10px;padding:16px;display:grid;gap:14px}
+details{overflow-wrap:anywhere}summary{cursor:pointer;color:var(--ui-primary)}pre{white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;padding:12px;background:var(--ui-canvas);margin:8px 0;font-size:12px}
+#mobileType{display:none}.previewGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+@media(max-width:1199px){:root{--side:192px;--gap:24px}.layout{grid-template-columns:222px minmax(0,1fr);gap:14px}
+ .detailHead,.pad,.tools,.tabs,.pager,.log{padding-inline:16px}th:first-child,td:first-child{padding-left:16px}th:last-child,td:last-child{padding-right:12px}
+ .tabs{gap:19px}.optional{display:none}.tools{gap:8px}.tools .search{min-width:124px}.emblem{display:none}.typegroup{padding-top:6px}}
+@media(max-width:1079px){.layout{display:block}#library{display:none}#mobileType{display:flex;margin-bottom:14px;width:100%;justify-content:space-between}.heading{margin-bottom:16px}
+ .optional{display:table-cell}.detailHead .emblem{display:grid}.tools .search{max-width:none}.tools .spacer{display:none}}
+@media(max-width:930px){.optional{display:none}.detailHead .emblem{display:none}.previewGrid{grid-template-columns:1fr}}
+@media(max-width:767px){:root{--side:0px;--gap:16px}header{padding:0 12px;gap:8px}aside{display:none;width:236px}
+ #hamburger,aside.show,.mobile{display:flex!important}aside.show+#veil{display:block!important;position:fixed;inset:56px 0 0;z-index:3}
+ .desktop,.crumb,header .demo,.heading .textLabel{display:none!important}main{padding-top:74px}.heading .actions{gap:6px}
+ h1{font-size:20px}.heading button{padding:7px 9px}.detailHead{padding-block:16px 8px}.title h2{font-size:17px}
+ .tabs{gap:0;justify-content:space-between;padding-inline:12px}.tabs button{font-size:13px;gap:4px}
+ .tools{padding-block:12px}.tools .search{min-width:130px;flex:1}.tools .actions{justify-content:flex-end}
+ .drawer{min-width:100%}.dhead,.dfoot,.dbody{padding:16px}.two{grid-template-columns:1fr}button,input,select{min-height:44px}
+ input,textarea,select{font-size:16px}.notice{margin:10px 12px 0}.tagName{max-width:124px}
+ td,th{padding:8px 5px}td:first-child,th:first-child{padding-left:12px}td:last-child,th:last-child{padding-right:8px}
+ .tableScroll td:first-child,.tableScroll th:first-child{padding-left:12px}.mobile.codeval{font-size:11px;max-width:126px;display:block!important}.tools .spacer{display:none}
+ .title .icon{min-height:30px}.title h2{font-size:16px}.title code{font-size:12px}.title{gap:5px}
+ .pager{padding:12px;gap:6px}.pager .actions{gap:4px}.pager button,.pager select{min-height:38px}
+ .log .split{align-items:start;flex-wrap:wrap}.dfoot button{flex:1}.notice{font-size:12px}
+}
+@media(max-width:520px){.tools .actions{width:100%}.tools .actions .primary{margin-left:auto}.actions .export{order:-1}
+ .tabs .qty{display:none}.detailHead>.split{align-items:start}.tagName{max-width:86px}
+ .default{font-size:11px;padding:0 3px}.tableScroll .row{gap:4px}.tableScroll button.icon{width:32px}.tableScroll td .link{padding-inline:4px}
+ .tools input,.tools select{font-size:14px}.tableScroll .actions:has(.icon) .link{display:none}.tableScroll button.icon{width:44px}.detailHead .actions{gap:0}.dfoot{gap:6px}.dfoot button{padding-inline:8px}}
+@media(max-width:374px){.tabs button{font-size:12px}.tabs{padding-inline:8px}.heading .actions{gap:0}.heading .icon{width:30px}
+ .tableScroll td .actions:has(.icon) .link,.heading svg.svg-plus,.pager select{display:none}.heading button{padding:6px}.tagName{max-width:72px}.mobile.codeval{max-width:90px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<aside id="nav" aria-label="系统导航"></aside><div id="veil" data-act="nav"></div>
+<main>
+ <div class="crumb row" id="crumb"></div>
+ <div class="split heading"><h1>数据字典</h1><div class="actions" id="pageActions"></div></div>
+ <button id="mobileType" data-act="choose"></button>
+ <div class="layout">
+  <section class="panel" id="library" aria-label="字典列表"></section>
+  <section class="panel" id="detail" aria-label="选中字典"></section>
+ </div>
+</main>
+<div id="popup" hidden></div>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div role="status" id="message"></div>
+<script>
+'use strict'
+const $=s=>document.querySelector(s), html=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
+const paths={
+ plus:'M5 12h14M12 5v14',close:'M6 6l12 12M6 18 18 6',down:'M6 9l6 6 6-6',left:'M15 6l-6 6 6 6',right:'M9 6l6 6-6 6',bars:'M3 5h18M3 12h18M3 19h18',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0M15 15l6 6',more:'M5 12h.1M12 12h.1M19 12h.1',
+ book:'M12 6q-5-4-10-2v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',list:'M8 5h13M8 12h13M8 19h13M3 5h.4M3 12h.4M3 19h.4',
+ member:'M4 21v-2a6 6 0 0 1 12 0v2 M10 3a4 4 0 1 1 0 8a4 4 0 0 1 0-8 M17 4q5 4 0 7 M18 14q4 1 3 7',
+ role:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6',permission:'M10 12a5 5 0 1 1 3 3l-6 6H3v-4z M17 7v1',
+ menu:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',audit:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',
+ tree:'M9 2h6v6H9zM2 16h6v6H2zM16 16h6v6h-6zM12 8v4M5 16v-4h14v4',
+ lock:'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2M7 10V7a5 5 0 0 1 10 0v3M12 15v2',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 2.83q-1 .4-1 2M12 17h.1',
+ clock:'M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v6l3 2',reset:'M3 10a9 9 0 0 1 15-5l3 3M21 3v5h-5M21 14a9 9 0 0 1-15 5l-3-3M3 21v-5h5',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6M12 7h.1',edit:'M4 16 16 4q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4',
+ copy:'M9 9h12v12H9zM5 15H3V3h12v2',trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7',
+ upload:'M4 15v5h16v-5M12 15V3M7 8l5-5 5 5',download:'M4 15v5h16v-5M12 3v12M7 10l5 5 5-5',
+ power:'M12 2v10M6 5a9 9 0 1 0 12 0',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',eye:'M2 12q10-16 20 0-10 16-20 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+ flag:'M5 22V4q4-3 8 0t7 0v10q-4 3-7 0t-8 0',link:'M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2'
+}
+const icon=n=>'<svg aria-hidden="true" class="svg-'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(n==='more'?3.6:1.75)+'"><path d="'+paths[n]+'"/></svg>'
+const btn=(act,label,symbol='',cls='',key='',attrs='')=>'<button type="button" class="'+cls+'" data-act="'+act+'" data-key="'+html(key)+'" '+attrs+'>'+(symbol?icon(symbol):'')+label+'</button>'
+const ib=(act,title,symbol,key='',attrs='')=>btn(act,'',symbol,'icon',key,'title="'+html(title)+'" aria-label="'+html(title)+'" '+attrs)
+const badge=(text,c='gray')=>'<span class="badge '+c+'">'+html(text)+'</span>'
+const stat=on=>'<span class="status '+(on?'':'off')+'">'+(on?'启用':'停用')+'</span>'
+const note=(s,cls='')=>'<div class="note '+cls+'">'+icon('info')+'<span>'+s+'</span></div>'
+const empty=(s,extra='')=>'<div class="empty">'+icon('book')+html(s)+extra+'</div>'
+const options=(entries,active)=>entries.map(([k,v])=>'<option value="'+html(k)+'" '+(String(k)===String(active)?'selected':'')+'>'+html(v)+'</option>').join('')
+const colors={red:'红色',amber:'橙色',blue:'蓝色',green:'绿色',violet:'紫色',gray:'灰色'}
+function seed(){
+ const make=(name,key,desc,rows,refs=[],builtin=false,tree=false)=>({name,key,desc,refs,builtin,tree,on:true,v:1,retired:[],items:rows.map(([label,value,color,count=0,def=false,on=true,parent=''],i)=>({label,value,color,count,def,on,parent,sort:10*(i+1),remark:''}))})
+ const dictionaries=[
+ make('工单优先级','ticket.priority','用于工单创建、筛选及列表中的优先级展示。',[
+ ['紧急','URGENT','red',18],['高','HIGH','amber',86],['普通','NORMAL','blue',324,true],['低','LOW','green',52],['暂缓','DEFERRED','gray',7,false,false]
+ ],[['工单管理','新建工单','优先级','单选'],['工单管理','工单列表','优先级','筛选'],['工单管理','工单详情','优先级','标签']]),
+ make('工单来源','ticket.source','记录工单的受理渠道。',[['在线提交','WEB','blue',62,true],['电话','PHONE','green',24],['邮件','EMAIL','violet',14],['其他','OTHER','gray']],[['工单管理','新建工单','来源','单选']]),
+ make('服务分类','service.category','按业务层级选择服务，只允许选择末级分类。',[
+ ['设备服务','DEVICE','blue'],['设备报修','REPAIR','amber',38,false,true,'DEVICE'],['设备申领','REQUEST','green',8,false,true,'DEVICE'],
+ ['账号服务','ACCOUNT','violet'],['账号开通','OPEN','blue',12,false,true,'ACCOUNT'],['权限申请','ACCESS','green',4,false,true,'ACCOUNT']
+ ],[['工单管理','新建工单','服务分类','级联']],false,true),
+ make('回访满意度','feedback.rating','服务完成后可选的评价等级。',[['非常满意','5','green'],['满意','4','blue'],['一般','3','gray'],['不满意','2','amber'],['非常不满意','1','red']]),
+ make('成员状态','system.member_status','成员能否进入系统由后端判断，字典仅展示状态。',[['启用','true','green'],['停用','false','gray']],[['系统管理','成员管理','状态','筛选']],true),
+ make('角色类型','system.role_type','角色类型由角色管理规则定义。',[['系统角色','SYSTEM','violet'],['自定义角色','CUSTOM','blue'],['模块角色','MODULE','green']],[['系统管理','角色管理','角色类型','标签']],true),
+ make('权限风险等级','system.sensitivity','风险等级由后端权限策略定义。',[['普通','NORMAL','blue'],['敏感','SENSITIVE','amber']],[['系统管理','权限目录','风险等级','标签']],true),
+ make('菜单节点类型','system.node_type','节点类型由菜单管理规则定义。',[['目录','DIRECTORY','gray'],['页面','PAGE','blue'],['按钮','BUTTON','violet']],[['系统管理','菜单管理','类型','单选']],true),
+ make('审计结果','system.audit_outcome','操作结果由审计模块记录。',[['成功','SUCCESS','green'],['已拒绝','DENIED','amber'],['失败','FAILED','red']],[['系统管理','操作审计','结果','筛选']],true)]
+ dictionaries[0].v=3
+ return {dictionaries,retired:[],logs:[
+ {name:'工单优先级',key:'ticket.priority',title:'停用字典项 · 暂缓',time:'2026-12-26 15:42',reason:'不再受理暂缓工单，保留 7 条历史记录。',diff:'状态　启用 → 停用',v:3},
+ {name:'工单优先级',key:'ticket.priority',title:'设置默认项 · 普通',time:'2026-12-23 11:16',reason:'统一新建工单的初始选项。',diff:'默认项　无 → 普通',v:2}
+ ],rev:1}
+}
+const storageKey='scaffold-app.prototype.dictionary.v1'
+let memory=false
+function read(){try{return JSON.parse(localStorage.getItem(storageKey))}catch{memory=true;return null}}
+let db=read()||seed(),selected=db.dictionaries[0].key,admin=true,tab='items',typeQ='',kind='all',itemQ='',filter='all',page=1,limit=10
+const current=()=>db.dictionaries.find(x=>x.key===selected)||db.dictionaries[0]
+const writable=()=>admin&&!current().builtin
+const clone=x=>JSON.parse(JSON.stringify(x)),find=(d,key)=>d.items.find(i=>i.value===key)
+const matches=(text,q)=>text.toLowerCase().includes(q.trim().toLowerCase())
+function chain(d,i){let a=[];while(i&&a.length<=3){a.unshift(i);i=find(d,i.parent)}return a}
+const enabled=(d,i)=>d.on&&chain(d,i).every(x=>x.on)
+const children=(d,i)=>d.items.filter(x=>x.parent===i.value)
+const choices=d=>ordered(d).filter(i=>enabled(d,i)&&!children(d,i).length)
+const path=(d,i)=>chain(d,i).map(x=>x.label).join(' / ')
+function ordered(d,p=''){return d.items.filter(x=>x.parent===p).sort((a,b)=>a.sort-b.sort||a.value.localeCompare(b.value)).flatMap(i=>[i,...ordered(d,i.value)])}
+const label=i=>'<span class="badge tagName '+i.color+'" title="'+html(i.label)+'">'+html(i.label)+'</span>'
+const sum=d=>d.items.reduce((n,i)=>n+i.count,0)
+const dlg=$('#dialog'),popup=$('#popup')
+let msgTimer,returnFocus,baseRev,confirmAction,menuAnchor
+function say(s){$('#message').textContent=s;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('#message').textContent='',3300)}
+function resetList(){tab='items';itemQ='';filter='all';page=1}
+function selectKey(key,next='items'){
+ selected=key;resetList();tab=next;closeDialog();$('#nav').classList.remove('show');render()
+ const target=innerWidth<1080?$('#mobileType'):$('#types [aria-current=true]')
+ target?.focus({preventScroll:true})
+}
+const field=(name,control,hint='')=>'<label class="field">'+name+control+(hint?'<small>'+hint+'</small>':'')+'</label>'
+const inp=(name,val='',attrs='')=>'<input name="'+name+'" value="'+html(val)+'" '+attrs+'>'
+const search=(id,q,txt)=>'<label class="search">'+icon('search')+'<input type="search" aria-label="'+txt+'" id="'+id+'" value="'+html(q)+'" placeholder="'+txt+'"></label>'
+function header(){
+ $('#top').innerHTML=ib('nav','切换导航','bars','','id="hamburger"')+'<svg class="mark" viewBox="0 0 32 32"><defs><linearGradient id="a"><stop stop-color="#4055df"/><stop offset="1" stop-color="#7141d9"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#a)"/><path d="M22 9h-8a3.5 3.5 0 0 0 0 7h4a3.5 3.5 0 0 1 0 7h-8" stroke="white" fill="none" stroke-width="3.4"/></svg><strong class="brand">系统管理</strong><span class="demo">交互原型</span><div class="grow"></div>'+btn('reset','重置示例','reset','desktop')+'<i class="sep desktop"></i>'+btn('account','<span class="avatar">'+(admin?'管':'阅')+'</span>'+(admin?'管理员':'只读用户')+icon('down'),'','','','id="account" aria-haspopup="true"')
+ const nav=[['member','成员管理','system.member_status'],['role','角色管理','system.role_type'],['permission','权限目录','system.sensitivity'],['menu','菜单管理','system.node_type'],['book','数据字典',''],['audit','操作审计','system.audit_outcome']]
+ $('#nav').innerHTML='<h3>系统管理</h3>'+nav.map(([sym,text,key])=>btn(key?'related':'home',text,sym,key?'':'activeNav',key,key?'title="查看关联字典示例"':'aria-current="page"')).join('')+'<div class="foot small">scaffold-app　/　原型环境</div>'
+ $('#crumb').innerHTML='系统管理'+icon('right')+'数据字典'
+ $('#pageActions').innerHTML=btn('help','<span class="textLabel">使用说明</span>','help','bare','','aria-label="使用说明"')+ib('history','全部变更记录','clock')+(admin?btn('newType','新建字典','plus'):'')
+}
+function library(mobile=false){
+ const container=mobile?$('#picker'):$('#library')
+ container.innerHTML='<div class="libhead stack" style="gap:12px"><div class="split"><h2>字典列表 <span class="qty">'+db.dictionaries.length+'</span></h2></div>'+search('typeSearch'+(mobile?'M':''),typeQ,'搜索名称或编码')+'<div class="segment" style="margin:0">'+[['all','全部'],['biz','业务'],['sys','内置']].map(([k,t])=>btn('kind',t,'','',k,'aria-pressed="'+(kind===k)+'"')).join('')+'</div></div><div id="'+(mobile?'typesM':'types')+'"></div>'
+ typeRows(mobile)
+}
+function typeRows(mobile=false){
+ let rows=''
+ for(const builtin of [false,true]){
+  const list=db.dictionaries.filter(d=>d.builtin===builtin&&(kind==='all'||kind===(builtin?'sys':'biz'))&&matches(d.name+' '+d.key,typeQ))
+  if(list.length)rows+='<div class="typegroup split">'+(builtin?'系统内置':'业务字典')+(builtin?icon('lock'):'')+'</div>'+list.map(d=>btn('pick','<span class="grow"><span class="cut">'+html(d.name)+'</span><code class="cut">'+html(d.key)+'</code></span><span class="count">'+(d.on?d.items.length:'停用')+'</span>',d.tree?'tree':'list','dtype',d.key,'aria-current="'+(selected===d.key)+'" title="'+html(d.name+' · '+d.key)+'"')).join('')
+ }
+ $(mobile?'#typesM':'#types').innerHTML=rows||empty('未找到字典',btn('clearTypes','清除筛选','','link'))
+}
+function render(){
+ const scroll=$('#types')?.scrollTop||0
+ header();library();$('#types').scrollTop=scroll
+ const d=current();selected=d.key
+ $('#mobileType').innerHTML='<span class="row grow">'+icon('book')+'<span class="cut">字典列表　/　'+html(d.name)+'</span></span>'+icon('down')
+ const logCount=db.logs.filter(l=>l.key===d.key).length
+ $('#detail').innerHTML='<div class="detailHead"><div class="split"><div class="title row grow"><span class="emblem">'+icon(d.tree?'tree':d.key==='ticket.priority'?'flag':'book')+'</span><div class="grow"><div class="wrap"><h2>'+html(d.name)+'</h2>'+stat(d.on)+(d.builtin?badge('内置','gray'):d.tree?badge('树形','violet'):'')+'</div><div class="row"><code class="cut">'+html(d.key)+'</code>'+ib('copy','复制字典编码','copy',d.key)+'</div></div></div><div class="actions">'+(writable()?ib('editType','编辑字典','edit'):'')+ib('typeMenu','更多字典操作','more')+'</div></div><p class="subtitle break">'+html(d.desc||'暂无说明')+'</p></div>'+
+ '<div class="tabs">'+[['items','字典项',d.items.length],['refs','引用关系',d.refs.length],['preview','使用预览'],['logs','变更记录',logCount]].map(([k,n,c])=>btn('tab',n+(c!=null?'<span class="qty">'+c+'</span>':''),'','',k,'aria-pressed="'+(tab===k)+'"')).join('')+'</div>'+
+ ((!admin||d.builtin||!d.on)?note(!admin?'当前为只读视角。点击右上角头像可切换角色。':d.builtin?'系统内置值由程序定义，只读展示。可从更多操作复制为业务字典。':'字典已停用，所有选项仅供历史回显。','notice'):'')+
+ '<div id="view"></div>'
+ if(tab==='items')items()
+ if(tab==='refs')references()
+ if(tab==='preview')preview()
+ if(tab==='logs')$('#view').innerHTML=logs(db.logs.filter(l=>l.key===d.key))
+}
+function items(){
+ $('#view').innerHTML='<div class="tools">'+search('itemSearch',itemQ,'搜索标签或值')+'<select id="filter" aria-label="按状态筛选">'+options([['all','全部状态'],['on','启用'],['off','停用']],filter)+'</select><div class="spacer"></div><div class="actions">'+(writable()?btn('import','批量导入','upload','export')+btn('newItem','新增字典项','plus','primary'):btn('export','导出 JSON','download'))+'</div></div><div id="table"></div>'
+ table()
+}
+function table(){
+ const d=current(),all=ordered(d).filter(i=>matches(i.label+' '+i.value,itemQ)&&(filter==='all'||(filter==='on')===enabled(d,i)))
+ const max=Math.max(1,Math.ceil(all.length/limit));page=Math.min(max,page)
+ const rows=all.slice((page-1)*limit,page*limit).map(i=>{
+  const depth=chain(d,i).length-1
+  const display='<div class="row" style="padding-left:'+depth*12+'px">'+(depth?'<span class="muted">↳</span>':'')+btn('show',label(i),'','labelBtn',i.value,'aria-label="查看'+html(i.label)+'详情"')+(i.def?'<span class="default">默认</span>':'')+'</div>'
+  return '<tr><td class="optional sort">'+i.sort+'</td><td>'+display+'<code class="mobile codeval cut">'+html(i.value)+'</code></td><td class="desktop"><code class="cut codeval" title="'+html(i.value)+'">'+html(i.value)+'</code></td><td class="optional">'+(d.builtin?'—':btn('count',String(i.count),'','link',i.value,'aria-label="查看'+html(i.label)+'引用"'))+'</td><td>'+stat(enabled(d,i))+'</td><td><div class="actions">'+(writable()?btn('editItem','编辑','','link',i.value)+ib('itemMenu',i.label+'更多操作','more',i.value):btn('show','详情','','link',i.value))+'</div></td></tr>'
+ }).join('')
+ $('#table').innerHTML=(rows?'<div class="tableScroll"><table><thead><tr><th class="optional">排序</th><th>标签</th><th class="desktop">字典值</th><th class="optional">引用数</th><th>状态</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table></div>':empty(d.items.length?'没有匹配的字典项':'还没有字典项',d.items.length?btn('clearItems','清除筛选','','link'):''))+
+ '<div class="pager split"><span>共 '+all.length+' 项</span><div class="actions"><select id="limit" aria-label="每页条数">'+options([5,10,20,50].map(k=>[k,k+' 条 / 页']),limit)+'</select>'+ib('prev','上一页','left','',page===1?'disabled':'')+'<span class="page">'+page+'</span>'+ib('next','下一页','right','',page===max?'disabled':'')+'</div></div>'
+}
+function references(){
+ const d=current()
+ $('#view').innerHTML='<div class="pad stack">'+note('此处展示模拟的字段绑定。'+(d.builtin?'内置字典不统计业务数据量。':'已有 '+sum(d)+' 条业务记录使用本字典，每条记录只计一次。'))+(d.refs.length?d.refs.map(([area,scene,field,mode])=>'<div class="split"><div><strong>'+scene+'</strong><p class="small">'+area+'　/　'+field+'</p></div>'+badge(mode,'blue')+'</div>').join(''):empty('暂无字段绑定'))+(!d.builtin?'<h3>字典项引用</h3>'+d.items.map(i=>'<div class="split">'+label(i)+btn('count',i.count+' 条记录','right','link',i.value)+'</div>').join(''):'')+'</div>'
+}
+function preview(){
+ const d=current(),available=choices(d),def=available.find(i=>i.def),old=d.items.find(i=>!enabled(d,i))||d.items[0]
+ $('#view').innerHTML='<div class="pad stack"><div class="previewGrid"><section class="sample"><h3>新建表单</h3>'+field(html(d.name),'<select id="sample" '+(!available.length?'disabled':'')+'>'+options([['',available.length?'请选择':'暂无可选项'],...available.map(i=>[i.value,path(d,i)])],def?.value||'')+'</select>')+'<div id="chosen"></div><small>仅列出启用的'+(d.tree?'末级':'')+'选项，默认项自动选中。</small></section><section class="sample"><h3>历史记录</h3>'+field('已保存的字典值',inp('saved',old?.value,'id="saved" maxlength="64"'))+'<div id="looked"></div><small>停用后保留标签，未知值按原文回显。</small></section></div>'+note('表单保存稳定的字典值。修改标签或颜色时，已保存的值保持不变。')+'</div>'
+ if(d.tree&&available.length){
+  const field=$('#sample').parentElement
+  $('#sample').hidden=true
+  const group=document.createElement('div');group.id='cascade';group.className='stack'
+  field.insertAdjacentElement('afterend',group)
+  cascade(d)
+ }
+ resolveSamples()
+}
+function cascade(d){
+ const active=choices(d),root=$('#cascade'),target=$('#sample')
+ const selected=find(d,target.value)
+ const route=selected?chain(d,selected):[]
+ const eligible=new Set(active.flatMap(x=>chain(d,x)))
+ function level(parent,depth){
+  const group=ordered(d).filter(x=>x.parent===parent&&eligible.has(x))
+  if(!group.length)return
+  const pick=document.createElement('select')
+  pick.setAttribute('aria-label','第'+depth+'级分类')
+  pick.innerHTML=options([['','请选择第'+depth+'级'],...group.map(x=>[x.value,x.label])],route[depth-1]?.value||'')
+  pick.onchange=()=>{
+   while(pick.nextElementSibling)pick.nextElementSibling.remove()
+   route.length=depth-1
+   const item=find(d,pick.value)
+   target.value=item&&active.includes(item)?item.value:''
+   if(item&&!target.value)level(item.value,depth+1)
+   resolveSamples()
+  }
+  root.append(pick)
+  if(pick.value)level(pick.value,depth+1)
+ }
+ level('',1)
+}
+function resolveSamples(){
+ const d=current(),cur=find(d,$('#sample').value),val=$('#saved').value,i=find(d,val)
+ $('#chosen').innerHTML=cur?'<div class="wrap">'+label(cur)+'<code>'+html(cur.value)+'</code></div>':'<p>尚未选择</p>'
+ $('#looked').innerHTML=i?'<div class="wrap">'+label(i)+(enabled(d,i)?'':badge('已停用'))+'</div>':val?'<div class="wrap"><code>'+html(val)+'</code>'+badge('未匹配','amber')+'</div>':'<p>尚无记录</p>'
+}
+function logs(entries){
+ return entries.length?entries.map(l=>'<article class="log"><div class="split"><strong class="break">'+html(l.title)+'</strong>'+badge('v'+l.v,'violet')+'</div><p>'+html(l.name)+' · 管理员 · '+html(l.time)+'</p><p>'+html(l.diff)+'</p><p>原因　'+html(l.reason)+'</p></article>').join(''):empty('暂无变更记录')
+}
+function hideMenu(){popup.hidden=true}
+function menu(anchor,entries){
+ menuAnchor=anchor
+ popup.innerHTML=entries.map(e=>e?btn(e[0],e[1],e[2],e[4]||'',e[3]||''):'<hr>').join('')
+ popup.hidden=false
+ const r=anchor.getBoundingClientRect(),h=popup.offsetHeight,w=popup.offsetWidth
+ popup.dataset.anchorTop=r.top
+ popup.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px'
+ popup.style.top=Math.max(8,r.bottom+h+8>innerHeight?r.top-h-6:r.bottom+6)+'px'
+ popup.querySelector('button')?.focus({preventScroll:true})
+}
+function closeDialog(){
+ if(!dlg.open)return
+ dlg.close();document.body.style.overflow=''
+ if(returnFocus) returnFocus.focus({preventScroll:true})
+ dlg.replaceChildren()
+}
+function openDialog(title,body,footer=btn('close','关闭'),drawer=true){
+ $('#message').textContent=''
+ if(!dlg.open){
+  returnFocus=document.activeElement===document.body?menuAnchor:document.activeElement
+  baseRev=db.rev
+ }
+ dlg.className=drawer?'drawer':''
+ dlg.innerHTML='<div class="dhead split"><h2 id="dialogTitle">'+html(title)+'</h2>'+ib('close','关闭弹窗','close')+'</div><div class="dbody"><div id="err" role="alert" tabindex="-1" hidden></div>'+body+'</div><div class="dfoot row">'+footer+'</div>'
+ if(!dlg.open)dlg.showModal()
+ document.body.style.overflow='hidden'
+ ;(dlg.querySelector('[autofocus]')||dlg.querySelector('.dfoot button')||dlg.querySelector('button')).focus({preventScroll:true})
+}
+function error(s,target){
+ const el=$('#err');el.textContent=s;el.hidden=false
+ ;(target||el).focus();el.scrollIntoView({block:'nearest'})
+}
+function info(rows){return '<dl class="info">'+rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>'}
+function showItem(i,refs=false){
+ const d=current()
+ openDialog(refs?'引用详情':'字典项详情','<div class="stack">'+info([['所属字典',html(d.name)],['标签',label(i)],['字典值','<code>'+html(i.value)+'</code>'],['状态',stat(enabled(d,i))],['默认项',i.def?'是':'否'],['排序',i.sort],...(d.tree?[['路径',html(path(d,i))]]:[]),['备注',html(i.remark||'—')],['业务引用',d.builtin?'不统计':i.count+' 条']])+(i.count?note('存在引用，无法删除。停用后新表单不可选，历史记录继续显示原标签。','warn'):'')+(refs?btn('refs','查看全部引用关系','link'):'')+'</div>',btn('close','关闭')+(writable()?btn('editItem','编辑字典项','edit','primary',i.value):''))
+}
+const fields={name:'字典名称',key:'字典编码',tree:'树形结构',desc:'字典说明',on:'启用',label:'标签',value:'字典值',parent:'上级值',sort:'排序',color:'颜色',remark:'备注',def:'默认项'}
+function diff(old,next){
+ const out=[]
+ function compare(a,b,prefix=''){
+  for(const k of Object.keys(fields)){
+   if(a?.[k]===b?.[k])continue
+   const fmt=v=>v==null||v===''?'无':typeof v==='boolean'?(v?'是':'否'):k==='color'?colors[v]:v
+   out.push(prefix+fields[k]+'　'+(a?fmt(a[k])+' → ':'')+fmt(b?.[k]))
+  }
+ }
+ if(!next)return '删除字典　'+old.name+'（'+old.key+'）'
+ compare(old,next)
+ for(const i of next.items){
+  const before=old&&find(old,i.value)
+  if(!before){out.push('新增　'+i.label+'（'+i.value+'） · 排序 '+i.sort+' · '+colors[i.color]+(i.def?' · 默认':'')+(i.parent?' · 上级 '+i.parent:'')+(i.on?'':' · 停用')+(i.remark?' · '+i.remark:''));continue}
+  compare(before,i,i.value+' · ')
+ }
+ for(const i of old?.items||[])if(!find(next,i.value))out.push('删除　'+i.label+'（'+i.value+'）')
+ return out.join('\n')
+}
+function guard(d){
+ if(!d)return
+ if(d.items.length>500)throw Error('原型每个字典最多 500 项。')
+ const seen=new Set(),labels=new Set()
+ for(const i of d.items){
+  if(!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(i.value))throw Error('字典值为 1 至 64 位字母、数字、点、横线或下划线，以字母或数字开头。')
+  if(seen.has(i.value)||d.retired.includes(i.value))throw Error('字典值 '+i.value+' 已存在或已退役，不能重复使用。')
+  seen.add(i.value)
+  if(!i.label.trim()||i.label.length>32)throw Error('标签不能为空，最多 32 个字符。')
+  const unique=i.parent+'|'+i.label.trim()
+  if(labels.has(unique))throw Error('同一层级已存在标签「'+i.label+'」。')
+  labels.add(unique)
+  if(!Number.isInteger(i.sort)||i.sort<0||i.sort>9999)throw Error('排序须为 0 至 9999 的整数。')
+  if(i.parent&&(!d.tree||!find(d,i.parent)))throw Error('上级字典项不存在。')
+  if(chain(d,i).length>3)throw Error('分类不能循环，最多支持三级。')
+  if(i.def&&(!chain(d,i).every(x=>x.on)||children(d,i).length))throw Error('只有启用的末级选项可以设为默认。请先调整默认项。')
+  if(i.count&&children(d,i).length)throw Error('已被引用的末级选项不能变为父级分类。')
+ }
+ if(d.items.filter(i=>i.def).length>1)throw Error('每个字典最多有一个默认项。')
+}
+function publish(nextDb,message,key){
+ const latest=memory?null:read()
+ if((latest&&latest.rev!==baseRev)||baseRev!==db.rev){
+  error('其他窗口已更新数据。本次未写入，请关闭并重新加载后核对差异。')
+  return
+ }
+ nextDb.rev=db.rev+1
+ try{localStorage.setItem(storageKey,JSON.stringify(nextDb))}catch{memory=true}
+ db=nextDb;selected=key||db.dictionaries[0].key;typeQ='';kind='all';resetList();closeDialog();render()
+ const active=$('#types [aria-current=true]')
+ active?.scrollIntoView({block:'nearest'})
+ ;(innerWidth<1080?$('#mobileType'):active)?.focus({preventScroll:true})
+ say(message+(memory?'（仅本次打开有效）':''))
+}
+function propose(title,old,next,warning='',danger=false,back=false){
+ if(!admin||old?.builtin)return
+ try{guard(next)}catch(e){return error(e.message)}
+ const text=diff(old,next)
+ if(!text)return error('没有需要保存的更改。')
+ const editor=back?Array.from(dlg.childNodes):null,oldClass=dlg.className
+ const version=(old?.v||0)+1,subject=next||old
+ confirmAction=()=>{
+  const reason=$('#reason').value.trim()
+  if(!reason)return error('请填写变更原因。',$('#reason'))
+  const updated=clone(db)
+  if(!next){updated.dictionaries=updated.dictionaries.filter(x=>x.key!==old.key);updated.retired.push(old.key)}
+  else{
+   next.v=version
+   if(old)updated.dictionaries[updated.dictionaries.findIndex(x=>x.key===old.key)]=next
+   else updated.dictionaries.unshift(next)
+  }
+  updated.logs.unshift({title,key:subject.key,name:subject.name,reason,time:new Date().toLocaleString('zh-CN',{hour12:false}),diff:text,v:version})
+  publish(updated,'已保存 · '+title,next?.key)
+ }
+ openDialog('确认'+title,'<div class="stack"><strong>'+html(subject.name)+' · v'+version+'</strong><div style="white-space:pre-wrap">'+html(text)+'</div>'+(warning?note(html(warning),'warn'):'')+field('变更原因（必填）','<textarea id="reason" maxlength="200" placeholder="说明本次调整的原因"></textarea>','变更立即生效，并记录到变更历史。')+'</div>',btn(back?'back':'close',back?'返回修改':'取消')+btn('confirm',danger?'确认'+title.split(' · ')[0]:'确认保存','',danger?'destructive':'primary'),false)
+ if(back)dlg.querySelector('[data-act=back]').onclick=ev=>{
+  ev.stopPropagation();dlg.className=oldClass;dlg.replaceChildren(...editor);dlg.querySelector('.dfoot button:last-child').focus()
+ }
+}
+function blocked(title,msg){
+ openDialog(title,note(html(msg),'warn'),btn('close','知道了')+btn('refs','查看引用关系','','primary'),false)
+}
+function changeType(action){
+ const d=current(),next=clone(d)
+ if(action==='deleteType'){
+  if(d.refs.length||d.items.length)return blocked('无法删除字典','仍有 '+d.items.length+' 个字典项、'+d.refs.length+' 处字段绑定。请先解除引用并清空字典项，或停用字典。')
+  return propose('删除字典',d,null,'删除后无法恢复，该编码将被保留，不能再次使用。',true)
+ }
+ next.on=!d.on
+ propose(next.on?'启用字典':'停用字典',d,next,next.on?'恢复之前启用的选项，单独停用的项仍保持停用。':'将影响 '+d.refs.length+' 处字段绑定。所有选项从新表单隐藏，历史记录仍能回显。',!next.on)
+}
+function changeItem(act,i){
+ const d=current(),next=clone(d),target=find(next,i.value)
+ if(act==='deleteItem'){
+  if(i.count||children(d,i).length||i.def)return blocked('无法删除字典项','「'+i.label+'」'+(i.count?'已被 '+i.count+' 条记录引用，请改用停用。':i.def?'是默认项，请先取消默认。':'仍有子项，请先调整分类。'))
+  next.items=next.items.filter(x=>x.value!==i.value);next.retired.push(i.value)
+  return propose('删除字典项 · '+i.label,d,next,'删除后不能再次使用该值。',true)
+ }
+ if(act==='default'){
+  if(!enabled(d,i)||children(d,i).length)return blocked('不能设为默认','只能将已启用的末级选项设为默认。')
+  next.items.forEach(x=>x.def=x.value===i.value&&!i.def)
+  return propose((i.def?'取消默认':'设置默认项')+' · '+i.label,d,next)
+ }
+ if(!i.on&&chain(d,i).slice(0,-1).some(x=>!x.on))return blocked('无法启用','请先启用上级分类。')
+ target.on=!i.on
+ const affected=next.items.filter(x=>chain(next,x).some(y=>y.value===i.value))
+ if(!target.on)affected.forEach(x=>x.def=false)
+ propose((target.on?'启用':'停用')+'字典项 · '+i.label,d,next,target.on?'恢复可选状态，单独停用的下级仍保持停用。':'涉及 '+affected.length+' 个节点、'+affected.reduce((n,x)=>n+x.count,0)+' 条历史记录。新表单不可选，历史记录仍能回显。',!target.on)
+}
+const editorFoot=btn('close','取消')+btn('review','下一步','','primary')
+function typeEditor(mode){
+ const d=current(),edit=mode==='editType',copy=mode==='clone',title=edit?'编辑字典':copy?'复制为业务字典':'新建字典'
+ openDialog(title,'<form id="typeForm" class="stack">'+field('字典名称（必填）',inp('name',edit?d.name:copy?d.name+'副本':'','required maxlength="32" placeholder="例如，客户等级" autofocus'))+
+ field('字典编码（必填）',inp('key',edit?d.key:'','required maxlength="64" class="mono" placeholder="customer.level" '+(edit?'readonly':'')),'以小写字母开头，可用数字、点和下划线。创建后不可修改。')+
+ field('结构','<select name="tree" '+(edit||copy?'disabled':'')+'>'+options([['flat','平级列表'],['tree','树形分类']],(copy||edit)&&d.tree?'tree':'flat')+'</select>','结构创建后固定。树形分类支持三级，仅末级可选。')+
+ field('说明','<textarea name="desc" maxlength="160" placeholder="说明字典用于哪些表单或字段">'+html(edit||copy?d.desc:'')+'</textarea>')+
+ note(copy?'将复制选项、层级和显示配置，不复制引用或变更记录。':'业务字典由管理员维护。名称和编码在系统内唯一。')+'</form>',editorFoot)
+ $('#typeForm').onsubmit=e=>{
+  e.preventDefault();const f=e.target.elements,name=f.namedItem('name').value.trim(),key=f.key.value.trim()
+  if(!name||name.length>32||db.dictionaries.some(x=>x.name===name&&(!edit||x!==d)))return error('请填写不重复的字典名称。',f.namedItem('name'))
+  if(!edit&&(!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(key)||/^system(\.|$)/.test(key)))return error('编码格式不正确，system 为保留前缀。',f.key)
+  if(!edit&&(db.retired.includes(key)||db.dictionaries.some(x=>x.key===key)))return error('编码已存在或已退役。',f.key)
+  const next=edit?clone(d):{refs:[],retired:[],on:true,builtin:false,tree:f.tree.value==='tree',items:copy?d.items.map(i=>({...i,count:0})):[]}
+  Object.assign(next,{name,key,desc:f.desc.value.trim()})
+  propose(title,edit?d:null,next,'',false,true)
+ }
+}
+function itemEditor(i,parent=''){
+ const d=current(),title=i?'编辑字典项':'新增字典项'
+ const parents=ordered(d).filter(x=>(chain(d,x).length<3&&!chain(d,x).includes(i)&&!x.count&&!x.def&&chain(d,x).every(y=>y.on))||x.value===i?.parent)
+ openDialog(title,'<form id="itemForm" class="stack">'+info([['所属字典',html(d.name)]])+
+ field('显示标签（必填）',inp('label',i?.label,'required maxlength="32" placeholder="例如，紧急" autofocus'))+
+ field('字典值（必填）',inp('value',i?.value,'required maxlength="64" class="mono" placeholder="例如，URGENT" '+(i?'readonly':'')),'按字符串保存，区分大小写。创建后不可修改。')+
+ (d.tree?field('上级分类','<select name="parent">'+options([['','顶层'],...parents.map(x=>[x.value,path(d,x)])],i?.parent||parent)+'</select>','最多三级。已引用或默认的选项不能转为上级。'):'')+
+ '<div class="two">'+field('排序',inp('sort',i?.sort??Math.min(9999,Math.max(0,...d.items.map(x=>x.sort))+10),'type="number" required min="0" max="9999"'),'数值越小越靠前')+field('标签颜色','<select name="color">'+options(Object.entries(colors),i?.color||'blue')+'</select>')+'</div><div class="row">显示效果　<span id="liveLabel"></span></div>'+
+ '<label class="check"><input type="checkbox" name="def" '+(i?.def?'checked ':'')+(i&&(!i.on||children(d,i).length)?'disabled':'')+'>设为默认项</label><small>同一字典最多一个默认项，选中后自动替换原默认项。</small>'+
+ field('备注','<textarea name="remark" maxlength="160" placeholder="可填写使用范围或补充说明">'+html(i?.remark)+'</textarea>')+'</form>',editorFoot)
+ const form=$('#itemForm'),f=form.elements
+ form.oninput=()=>$('#liveLabel').innerHTML=label({label:f.label.value||'标签预览',color:f.color.value})
+ form.oninput()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const next=clone(d),item={...i,label:f.label.value.trim(),value:f.namedItem('value').value.trim(),color:f.color.value,sort:Number(f.sort.value),def:f.def.checked,remark:f.remark.value.trim(),parent:f.parent?.value||'',count:i?.count||0,on:i?.on??true}
+  if(item.def)next.items.forEach(x=>x.def=false)
+  if(i)Object.assign(find(next,i.value),item);else next.items.push(item)
+  propose(title,d,next,i?.count?'标签或颜色调整将同步影响 '+i.count+' 条记录的展示，已存值不变。':'',false,true)
+ }
+}
+function importItems(){
+ const d=current()
+ const sample=JSON.stringify([{label:'待确认',value:'PENDING',color:'violet',sort:60}],null,2)
+ openDialog('批量导入','<form id="bulk" class="stack">'+note('仅追加，不覆盖已有项。先检查整批数据，确认后一次保存。每批最多 100 项。')+
+ field('选择 JSON 文件','<input type="file" id="file" accept=".json,application/json">','可使用本原型导出的字典项，在另一个字典中导入。')+
+ field('或粘贴 JSON 数组','<textarea id="payload" class="mono" rows="9" required maxlength="100000" placeholder="'+html(sample)+'"></textarea>')+btn('example','填入示例','','link')+
+ '<small>label 为标签，value 必须是字符串，sort 为 0–9999 的整数。可选颜色为 red、amber、blue、green、violet、gray。'+(d.tree?'parent 填上级字典值。':'')+'导入不包含引用和默认设置。</small></form>',editorFoot)
+ $('#file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return
+  if(file.size>100000)return error('文件不能超过 100 KB。')
+  try{$('#payload').value=await file.text()}catch{error('文件读取失败，请重新选择。')}
+ }
+ $('[data-act=example]').onclick=()=>$('#payload').value=sample
+ $('#bulk').onsubmit=e=>{
+  e.preventDefault();const next=clone(d)
+  try{
+   const data=JSON.parse($('#payload').value)
+   if(!Array.isArray(data)||!data.length||data.length>100)throw Error('请提供 1 至 100 项的 JSON 数组。')
+   data.forEach((x,index)=>{
+    if(!x||typeof x.label!=='string'||typeof x.value!=='string'||!Object.hasOwn(colors,x.color??'blue')||typeof (x.parent??'')!=='string'||typeof (x.on??true)!=='boolean'||typeof (x.remark??'')!=='string'||(x.remark||'').length>160||typeof (x.color??'blue')!=='string')throw Error('第 '+(index+1)+' 项的标签、字典值、颜色或其他字段格式不正确。')
+    next.items.push({label:x.label.trim(),value:x.value.trim(),color:x.color??'blue',sort:x.sort??(index+1)*10,def:false,count:0,on:x.on??true,remark:x.remark??'',parent:x.parent??''})
+   })
+   propose('导入 '+data.length+' 个字典项',d,next,'',false,true)
+  }catch(ex){error(ex instanceof SyntaxError?'JSON 语法错误，请检查引号、逗号和方括号。':ex.message)}
+ }
+}
+function exportItems(){
+ const d=current(),data=ordered(d).map(({count,def,...x})=>x)
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=d.key+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ say('已导出 '+data.length+' 项，不含默认设置和引用数据。')
+}
+function help(){
+ openDialog('使用说明','<div class="stack">'+note('这是独立原型。工单、回访、引用数和变更记录均为示例数据，未连接正式系统。请勿录入真实信息。')+
+ '<h3>1　维护业务选项</h3><p>在「工单优先级」编辑标签或新建选项，确认变更并写明原因。每次保存生成新版本。选择「服务分类」可体验三级树形字典。</p>'+
+ '<h3>2　查看实际使用效果</h3><p>「引用关系」显示字段绑定和历史记录数量。「使用预览」可试选、查看保存的值，也可输入旧值检查回显。</p>'+
+ '<h3>3　保护历史数据</h3><p>停用会隐藏新表单中的对应选项，历史记录保留。已引用、设为默认或存在下级的项不能删除。字典编码与字典值创建后锁定，删除后不可复用。</p>'+
+ '<h3>4　分清配置与规则</h3><p>业务字典可维护。内置字典对应已有程序规则，只能查看或复制为独立业务字典。左侧其他菜单仅展示关联字段示例。</p>'+
+ '<h3>5　试用不同权限</h3><p>右上角可切换只读视角。原型按浏览器本地保存，存储受限时仅在当前页面有效。重置示例将清除本地试用修改。</p></div>')
+}
+const editing=['newType','editType','clone','deleteType','toggleType','newItem','editItem','deleteItem','toggleItem','default','child','import','itemMenu']
+document.addEventListener('click',async e=>{
+ const el=e.target.closest('[data-act]'),inMenu=popup.contains(el)
+ if(!el){hideMenu();return}
+ const act=el.dataset.act,key=el.dataset.key,d=current(),i=find(d,key)
+ if(inMenu)menuAnchor?.focus({preventScroll:true})
+ hideMenu()
+ if(editing.includes(act)&&(!admin||(d.builtin&&!['newType','clone'].includes(act))))return
+ switch(act){
+  case 'nav':$('#nav').classList.toggle('show');break
+  case 'home':$('#nav').classList.remove('show');resetList();render();break
+  case 'related':typeQ='';kind='all';$('#nav').classList.remove('show');selectKey(key,'preview');say('原型仅演示此页面的关联字典。');break
+  case 'account':menu(el,[['switch',admin?'切换为只读用户':'切换为管理员',admin?'eye':'role'],['reset','重置示例','reset']]);break
+  case 'switch':admin=!admin;render();say(admin?'已切换为管理员':'已切换为只读用户');break
+  case 'reset':confirmAction=()=>{const fresh=seed();publish(fresh,'已恢复示例数据')};openDialog('重置示例数据',note('将清除这个浏览器中保存的原型数据和试用记录，不影响正式系统。','warn'),btn('close','取消')+btn('confirm','确认重置','','destructive'),false);break
+  case 'help':help();break
+  case 'history':openDialog('全部变更记录',logs(db.logs));break
+  case 'choose':openDialog('选择字典','<div id="picker"></div>');library(true);break
+  case 'kind':kind=key;library(dlg.open);$(dlg.open?'#picker [aria-pressed=true]':'#library [aria-pressed=true]').focus({preventScroll:true});break
+  case 'clearTypes':typeQ='';kind='all';library(dlg.open);break
+  case 'clearItems':resetList();items();break
+  case 'pick':selectKey(key);break
+  case 'tab':tab=key;render();$('#detail [data-act=tab][aria-pressed=true]').focus({preventScroll:true});break
+  case 'prev':page--;table();break
+  case 'next':page++;table();break
+  case 'copy':
+   try{await navigator.clipboard.writeText(key);say('已复制 '+key)}catch{openDialog('复制字典编码',inp('code',key,'readonly autofocus'));dlg.querySelector('input').select()}break
+  case 'show':case 'count':showItem(i,act==='count');break
+  case 'refs':selectKey(d.key,'refs');break
+  case 'typeMenu':{
+   const list=[['export','导出字典项','download']]
+   if(admin)list.unshift(['clone','复制为业务字典','copy'])
+   if(writable())list.push(null,['toggleType',d.on?'停用字典':'启用字典','power'],['deleteType','删除字典','trash','','danger'])
+   menu(el,list);break
+  }
+  case 'itemMenu':{
+   const list=[['show','查看详情','eye',key],['editItem','编辑字典项','edit',key]]
+   if(d.tree&&chain(d,i).length<3&&enabled(d,i)&&!i.count&&!i.def)list.push(['child','新增子项','plus',key])
+   if(enabled(d,i)&&!children(d,i).length)list.push(['default',i.def?'取消默认':'设为默认','star',key])
+   list.push(['toggleItem',i.on?'停用':'启用','power',key],null,['deleteItem','删除','trash',key,'danger'])
+   menu(el,list);break
+  }
+  case 'newType':case 'editType':case 'clone':typeEditor(act);break
+  case 'newItem':case 'editItem':case 'child':itemEditor(act==='editItem'?i:null,act==='child'?key:'');break
+  case 'deleteItem':case 'toggleItem':case 'default':changeItem(act,i);break
+  case 'toggleType':case 'deleteType':changeType(act);break
+  case 'import':importItems();break
+  case 'export':exportItems();break
+  case 'review':dlg.querySelector('form').requestSubmit();break
+  case 'confirm':confirmAction();break
+  case 'close':closeDialog();break
+ }
+})
+document.addEventListener('input',e=>{
+ const t=e.target
+ if(t.id.startsWith('typeSearch')){typeQ=t.value;typeRows(dlg.open)}
+ if(t.id==='itemSearch'){itemQ=t.value;page=1;table()}
+ if(t.id==='saved')resolveSamples()
+})
+document.addEventListener('change',e=>{
+ const t=e.target
+ if(t.id==='filter'){filter=t.value;page=1;table()}
+ if(t.id==='limit'){limit=Number(t.value);page=1;table()}
+ if(t.id==='sample')resolveSamples()
+})
+function refreshOther(){
+ const latest=memory?null:read()
+ if(latest&&latest.rev!==db.rev&&!dlg.open){db=latest;hideMenu();resetList();render();say('已加载其他窗口保存的版本。')}
+}
+window.addEventListener('storage',refreshOther)
+dlg.addEventListener('close',refreshOther)
+dlg.addEventListener('cancel',e=>{e.preventDefault();closeDialog()})
+window.addEventListener('resize',hideMenu)
+document.addEventListener('scroll',e=>{
+ if(popup.hidden||e.target===popup||!menuAnchor)return
+ const rect=menuAnchor.getBoundingClientRect()
+ if(Math.abs(rect.top-Number(popup.dataset.anchorTop))>2)hideMenu()
+},true)
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!dlg.open){
+  if(!popup.hidden)menuAnchor?.focus({preventScroll:true})
+  if($('#nav').classList.contains('show'))$('#hamburger').focus()
+  hideMenu();$('#nav').classList.remove('show')
+ }
+ if(!popup.hidden&&['ArrowUp','ArrowDown'].includes(e.key)){
+  e.preventDefault();const buttons=Array.from(popup.querySelectorAll('button'))
+  buttons[(buttons.indexOf(document.activeElement)+(e.key==='ArrowUp'?-1:1)+buttons.length)%buttons.length].focus()
+ }
+ if(e.key==='Tab'&&!popup.hidden){hideMenu();menuAnchor?.focus({preventScroll:true})}
+})
+render()
+</script>
+</body>
+</html>

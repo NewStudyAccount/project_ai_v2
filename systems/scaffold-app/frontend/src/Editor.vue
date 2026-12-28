@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed,nextTick,ref } from 'vue'
-import { api, ApiError, canWrite, context, flatten, hasPermission, hasRole, type Key, type Node } from './workspace'
+import { api, ApiError, canWrite, context, flatten, hasPermission, hasRole, type StandardKey as Key, type Node } from './workspace'
 import { collect,difference,format,labels,resources,type List,type Registered,type Role,type Row,type Rule } from './model'
+import { fields,attributes,lookup } from './dictionary/client'
+import DictTag from './dictionary/DictTag.vue'
 import GrantTree from './GrantTree.vue'
 import MenuForm from './MenuForm.vue'
 
@@ -120,7 +122,7 @@ function prepare() {
   } else if(kind==='menu') {
     if(!menu.value||menu.value.missing) {error.value='暂无可用页面';return}
     Object.assign(payload,menu.value.data())
-    note=Object.entries(payload).filter(([k])=>k!=='reason').map(([k,v])=>(labels[k]||k)+'　'+format(k,v)).join('\n')
+    note=Object.entries(payload).filter(([k])=>k!=='reason').map(([k,v])=>(labels[k]||k)+'　'+(k===attributes[kind]?lookup(fields[kind],v)?.label??String(v):format(k,v))).join('\n')
     if (payload.permissionCode) {
       const page=flatten(props.nodes).find(p=>p.id===payload.pageId)
       note+='\n所属页面　'+page?.name
@@ -190,7 +192,7 @@ function reset() {
         </div>
         <template v-if="mode==='detail'">
           <dl><template v-for="(v,k) in current" :key="k">
-            <template v-if="labels[k]"><dt>{{labels[k]}}</dt><dd>{{format(k,v)}}</dd></template>
+            <template v-if="labels[k]"><dt>{{labels[k]}}</dt><dd><DictTag v-if="k===attributes[kind]" :option="lookup(fields[kind],v)" :value="String(v)" show-state/><template v-else>{{format(k,v)}}</template></dd></template>
           </template></dl>
           <p v-if="kind==='member'&&!context?.directory">未开通目录</p>
           <div v-if="kind==='member'">

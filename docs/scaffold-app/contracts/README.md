@@ -8,7 +8,20 @@
 
 ## 业务扩展检查
 
-1. 在业务模块实现 `modules.rbac.facade.Extension`，返回稳定模块名、启停开关、页面、权限、允许范围与可选固定角色。先通过新增受控 SQL 同步 CODE 定义和固定规则。对已存在的 MENU 码只接入同页同用途，检查已有范围与角色。新增权限默认零分配。
+1. 在业务模块实现 `com.projectai.scaffoldapp.module.system.api.Extension`，返回稳定模块名、启停开关、页面、权限、允许范围与可选固定角色。先通过新增受控 SQL 同步 CODE 定义和固定规则。对已存在的 MENU 码只接入同页同用途，检查已有范围与角色。新增权限默认零分配。
 2. 在 `/api/scaffold-app/v1/<module>` 对每个方法声明 `@Guard`，使用 PUBLIC、AUTHENTICATED 或 PERMISSION。公开端点仅允许逐项登记的固定路径。多项权限明确 ALL 或 ANY。未显式降级或任一权限为敏感时实时内省。无效登记拒绝启动。
 3. 从 actor 取得成员，关键写入、后台执行和下载前通过 Access.current 重取当前授权。按操作调用 Identity.scopes 获取范围，业务模块在自己的 SQL 中先过滤再计数、分页和导出。对象检查用 ResourceAccess.permits，变更归属核对原目标与新目标，另验业务前态。自定义范围声明模块前缀，Resolver.lock 与目标删除使用同一行锁，删除事务内调用 Access.ensureUnreferenced。
 4. 先关闭扩展并验证基础管理页，再清理其菜单、绑定、授权和模块声明，保留历史审计。接口、菜单及权限码不得复用于其他含义。前端在 pages 路由清单中显式登记并接入控件，禁止从权限码推断接口。
+
+## 数据字典
+
+在上述前缀的 `/dictionaries` 下提供 [OpenAPI 操作](openapi.yaml)。操作均须实时内省，管理写仅限本地 ADMIN 且同时拥有查询及维护权。引用检查失败时不允许用缓存计数放行。
+
+| 操作 | 权限与约定 |
+| --- | --- |
+| 查询、详情、引用、导出 | `sys.dictionary.read`。列表按 ID 升序，每页 1–100 条。详情返回整套未退役项，按稳定值关联父项，响应 ETag 为字典整体版本 |
+| 创建、复制、编辑、启停、退役、项维护、导入 | 另须 `sys.dictionary.write`。除新建外均传原始 If-Match，复制核对来源。原因 1–200 字。成功返回字典 ID 和版本，重新取详情 |
+| 变更记录 | 另须 `sys.audit.read`。按目标字典限定，按 ID 降序游标分页 |
+| POST options | 只读。按 `模块.资源.字段` 逐项校验对应页面查询权，不要求管理权限。混入未登记或越权字段整批 403。示例 `{"fields":["sys.member.enabled","sys.role.roleType"]}` |
+
+项保存传 `option`、`makeDefault`、`reason`。编辑时值不可改。标签和颜色等约束见[数据字典设计](../backend/dictionary-design.md)。导出为选项数组，根项 parent 为空，子项填父值。导入示例 `{"items":[{"label":"等级一","value":"01","sort":10,"color":"blue","enabled":true}],"reason":"新增等级"}`。仅追加，单批最多 100，整套未退役不超过 500。无 ID、默认、引用及历史。缺版本 428、旧版 412，409 示例 `{"code":"STATE_CONFLICT","message":"存在引用、重复值或状态冲突，请检查后重试","traceId":"example"}`。失败后人工核对，不重放写入。

@@ -30,12 +30,12 @@ spring:
 app:
   issuer: https://localhost:8443
   jwks: https://localhost:8443/oauth2/jwks
-  trust-store: C:/Users/QJJ/.gemini/antigravity/brain/d12babf7-58ae-427f-9cd8-725ea6f90762/scratch/local-run/localhost.p12
-  trust-store-password: local-tls-only
+  trust-store: "" # 使用 JVM 默认信任库，私有证书请在本地填写信任库路径
+  trust-store-password: "" # 仅在本地填写信任库口令
   trust-store-type: PKCS12
   audience: scaffold-app-api
   spa: scaffold-app-web
   introspection-client: scaffold-app-introspection
-  introspection-secret: "UU5nvrM_X5iE1pq26nD9kiUWMrg2b-_5tJgXcmLAfH0" # 待登记后通过私有配置补填
+  introspection-secret: "" # 在私有配置填写认证中心分配的内省密钥，留空时需内省的请求返回 503
   directory: false
   bootstrap-subject: "" # 待指定本发行方的首位管理员，引导后移除

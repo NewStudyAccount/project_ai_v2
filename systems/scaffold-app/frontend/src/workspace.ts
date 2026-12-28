@@ -6,10 +6,13 @@ export const pages = [
   { key:'role', path:'/system/roles', title:'角色管理', help:'按角色分配页面、操作和数据范围。' },
   { key:'permission', path:'/system/permissions', title:'权限目录', help:'查询权限来源、分配限制和关联接口。' },
   { key:'menu', path:'/system/menus', title:'菜单管理', help:'维护导航结构、注册页面和操作按钮。' },
+  { key:'dictionary', path:'/system/dictionaries', title:'数据字典', help:'维护可复用选项，核对业务引用和变更记录。' },
   { key:'audit', path:'/system/audit', title:'操作审计', help:'按时间、对象和请求标识追溯管理操作。' },
 ] as const
 export type Page = typeof pages[number]
 export type Key = Page['key']
+export type StandardPage = Exclude<Page,{key:'dictionary'}>
+export type StandardKey = StandardPage['key']
 export interface Node {
   id: string; name:string; nodeType:'DIRECTORY'|'PAGE'|'BUTTON'; children:Node[]
   sortNo:number; routeKey?:string; icon?:string; visible:boolean; permissionCode?:string
@@ -45,14 +48,14 @@ export class ApiError extends Error {
   }
 }
 
-const localIdFields = new Set(['id','memberId','roleId','parentId','pageId','menuId','actorId','sourceId'])
-function validateIdentifiers(value:unknown):void {
+const localIdFields = new Set(['id','memberId','roleId','parentId','pageId','menuId','actorId','sourceId','defaultItemId','dictId','itemId'])
+function validateIdentifiers(value:unknown,strict:boolean):void {
   if (!value || typeof value !== 'object') return
   for (const [field,item] of Object.entries(value)) {
     if (localIdFields.has(field) && item !== null && item !== undefined) {
-      if (typeof item !== 'string') throw new ApiError(503,'记录标识无效，请刷新后重试')
+      if (typeof item !== 'string' || (strict && !/^[1-9][0-9]{17}$/.test(item))) throw new ApiError(503,'记录标识无效，请刷新后重试')
     }
-    validateIdentifiers(item)
+    validateIdentifiers(item,strict)
   }
 }
 
@@ -80,7 +83,7 @@ export async function api<T>(path:string,method='GET',data?:unknown,version?:str
     throw new ApiError(res.status,text+(body?.traceId?' · '+body.traceId:''),body?.conflicts)
   }
   if (!body) throw new ApiError(503,'响应不完整，请核实结果')
-  validateIdentifiers(body)
+  validateIdentifiers(body,path.startsWith('/dictionaries'))
   return body
 }
 

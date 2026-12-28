@@ -1,16 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { api, canWrite, context, flatten, hasPermission, hasRole, refresh, type Key, type Page, type Node } from './workspace'
+import { api, canWrite, context, flatten, hasPermission, hasRole, refresh, type StandardKey as Key, type StandardPage as Page, type Node } from './workspace'
 import { labels, format, resources, type List, type Row, type Registered } from './model'
 import Editor from './Editor.vue'
+import DictChoice from './dictionary/DictChoice.vue'
+import DictTag from './dictionary/DictTag.vue'
+import { fields,attributes,useDictionary,lookup } from './dictionary/client'
 
 const props=defineProps<{page:Page}>()
 const key=props.page.key
 const router=useRouter()
+const dict=useDictionary(fields[key])
 const cols:Record<Key,string[]>={
   member:['displayName','id','roles','enabled'],role:['name','code','roleType','memberCount','enabled'],
-  permission:['name','code','origin','adminOnly','lifecycle'],menu:['name','nodeType','permissionCode','sortNo','visible'],
+  permission:['name','code','sensitivity','origin','adminOnly','lifecycle'],menu:['name','nodeType','permissionCode','sortNo','visible'],
   audit:['actionCode','targetId','actorId','outcome','createdAt'],
 }
 const filters:Record<Key,string[]>={
@@ -18,7 +22,7 @@ const filters:Record<Key,string[]>={
   audit:['moduleCode','targetId','actorId','outcome','requestId','from','to'],
 }
 const options:Record<string,string[]>={
-  enabled:['true','false'],adminOnly:['true','false'],outcome:['SUCCESS','FAILED','DENIED'],
+  adminOnly:['true','false'],
 }
 const query=reactive<Record<string,string>>({})
 const rows=ref<Row[]>([]), nodes=ref<Node[]>([]), registered=ref<Registered[]>([])
@@ -87,11 +91,14 @@ onUnmounted(()=>{sequence++})
       <button v-if="createAllowed" class="primary" :disabled="loading||!!error||key==='member'&&!context?.directory" @click="editor?.open(undefined,'create')">＋ {{createLabel}}</button>
     </div>
     <div class="panel">
+      <p v-if="dict.error.value" role="alert">{{dict.error.value}} <button @click="dict.refresh">重试字典</button></p>
       <form v-if="filters[key].length" class="filters" @submit.prevent="load(true)">
         <label v-for="field in filters[key]" :key="field">{{ field==='id'?'成员 ID':labels[field] }}
-          <select v-if="options[field]" :value="query[field]||''" @change="query[field]=($event.target as HTMLSelectElement).value">
+          <DictChoice v-if="field===attributes[key]" :view="dict.view.value" :model-value="query[field]" history placeholder="全部"
+            @update:model-value="query[field]=String($event||'')"/>
+          <select v-else-if="options[field]" :value="query[field]||''" @change="query[field]=($event.target as HTMLSelectElement).value">
             <option value="">全部</option>
-            <option v-for="v in options[field]" :value="v" :key="v">{{format(field,field==='outcome'?v:v==='true')}}</option>
+            <option v-for="v in options[field]" :value="v" :key="v">{{format(field,v==='true')}}</option>
           </select>
           <input v-else :type="['from','to'].includes(field)?'datetime-local':'text'" v-model="query[field]">
         </label>
@@ -118,7 +125,8 @@ onUnmounted(()=>{sequence++})
               <span v-if="col==='name'&&key==='menu'" :style="{paddingLeft:Math.min(80,Number(row.level)*16)+'px'}">
                 <button v-if="(row.children as Node[]).length" class="text" :aria-expanded="!folded.includes(String(row.id))" :aria-label="'切换'+row.name" @click="toggle(String(row.id))">{{folded.includes(String(row.id))?'＋':'−'}}</button>
               </span>
-              <span :class="{badge:['enabled','lifecycle','outcome'].includes(col),positive:row[col]===true||['SUCCESS','ACTIVE'].includes(String(row[col]))}">{{show(col,row)}}</span>
+              <DictTag v-if="col===attributes[key]" :option="lookup(fields[key],row[col])" :value="String(row[col])" :show-state="!!dict.view.value"/>
+              <span v-else :class="{badge:['enabled','lifecycle','outcome'].includes(col),positive:row[col]===true||['SUCCESS','ACTIVE'].includes(String(row[col]))}">{{show(col,row)}}</span>
             </td>
             <td>
               <button class="text" @click="editor?.open(row,'detail')">详情</button>

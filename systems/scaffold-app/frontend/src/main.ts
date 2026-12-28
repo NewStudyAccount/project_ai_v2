@@ -9,7 +9,7 @@ import { pages, permission, routeAccess } from './workspace'
 const router=createRouter({
   history:createWebHistory(),
   routes:[
-    ...pages.map(page => ({path:page.path,name:page.key,component:Management,props:{page}})),
+    ...pages.map(page => ({path:page.path,name:page.key,component:page.key==='dictionary'?()=>import('./dictionary/DictionaryPage.vue'):Management,props:page.key==='dictionary'?false:{page}})),
     {path:'/:pathMatch(.*)*',component:{render:()=>null}},
   ],
 })

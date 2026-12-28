@@ -51,6 +51,7 @@ const icons:Record<string,string>={
   role:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6',
   permission:'M10 12a5 5 0 1 1 3 3l-6 6H3v-4z M17 7v1',
   menu:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+  dictionary:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
   audit:'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3',
 }
 </script>

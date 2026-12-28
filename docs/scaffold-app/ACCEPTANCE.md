@@ -2,6 +2,28 @@
 
 [实例说明](README.md) · [实施任务](../../openspec/changes/add-scaffold/tasks.md) · [独立验收表](../scaffold/RBAC.md#独立验收)
 
+## 数据字典验收（`add-scaffold-app-data-dictionary`）
+
+[任务清单](../../openspec/changes/add-scaffold-app-data-dictionary/tasks.md) · [增量安装与回退](DATABASE.md#字典增量与回退) · [接口说明](contracts/README.md#数据字典)
+
+| 范围 | 本次结果 |
+| --- | --- |
+| 契约与安装 | OpenAPI 3.1.1 解析及规范校验通过，原 21 个操作与既有模型保持兼容，新增 14 个字典操作。逐项对照 Spring 路由、请求方法、权限组合与管理员标志。仅对虚拟机 MySQL 8.0.42 的一次性隔离库执行脚本，未升级在用业务库 |
+| 数据库 | 验证基础安装与模拟存量升级、十二表单列主键、零外键、根节点唯一、大小写区分、内置项及绑定、授权与菜单版本。重跑保留人工菜单变更，部分安装和同码冲突中止，触发器制造写入失败后业务数据回滚、号码不回收。撤回新增菜单及授权后核对原 11 条固定规则。已删除本次临时库并复查不存在 |
+| 后端 | 工程 Wrapper 使用 Maven 3.9.16，Oracle JDK 21.0.10 与 Temurin 固定基线有差异。`.\mvnw.cmd verify dependency:tree` 通过，15 个项目成功，54 项测试全部通过，无跳过。包括字典 12 项、原管理接口 20 项、架构 3 项与网关 2 项。验证整体版本、审计失败回滚、校验漂移、500 项容量、两份缓存、共享锁与排他锁竞争。使用隔离测试消费方、测试身份和内省替身 |
+| 前端 | Node 22.24.0、npm 10.9.9，依赖、类型检查、35 项 Vitest 测试和生产构建通过。产物检查未发现原型入口或示例数据。Chrome 在隔离组件环境以测试数据验证实际 Vue 字典页，在 1440、1024、768、390、320 CSS 像素和相当于 1440 宽度 200% 缩放的 720 CSS 像素双倍像素密度下无页面横向溢出。验证减少动效、触屏打开选择器、默认选择、未匹配回显、引用阻止删除、键盘输入、首错焦点、Esc 及焦点还原 |
+| 待验证 7.3 | 用户选择暂不验证真实四端联调。本次没有验证真实认证中心登录、网关到服务的实际转发、Nacos 注册发现、实时内省、真实身份的五页消费及读写、双窗口竞争、撤权与审计追溯。以下以往记录不作为本次联调证据 |
+
+## 多模块重构验收（`restructure-scaffold-app-project`）
+
+| 检查项 | 本次结果 |
+| --- | --- |
+| 构建与依赖 | 使用工程 Wrapper 3.3.4、Maven 3.9.16、Oracle JDK 21.0.10。JDK 发行版和补丁号与[基线](../standards/tech-stack.md)不同。`help:effective-pom`、`verify dependency:tree` 通过，15 个 Maven 项目全部成功。核对两个 API 仅依赖 `common-core`，网关 JAR 无业务模块或数据库驱动，主服务自身仅编译启动类，依赖树无 Flyway |
+| 后端测试 | 42 项通过，零失败、零错误、零跳过。通用模块 10 项、系统管理 5 项、审计 2 项、网关 2 项、架构 3 项、管理接口集成 20 项。虚拟机 MySQL 8.0.42 一次性隔离库实测 496 个并发分配的 ID 互异，完成两个表约束扩展的装配、错误码和追踪头、权限与版本冲突、发号失败拒写及回滚验证。测试结束已删除本次库并复查不存在 |
+| 运行验证 | 实际启动打包后的网关与主服务，使用本机临时端口、静态服务发现、隔离 MySQL 和虚拟机 Redis 独立限流前缀。未携带令牌访问本人上下文返回 401，停止主服务后返回 503，同一窗口第 3 次请求触发测试限额，返回 429 和 `Retry-After: 60`。三次响应均保留请求追踪号与 `no-store`。测试进程已停止 |
+| 前端 | Node 22.24.0、npm 10.9.9。核对清单、锁文件、已安装直接依赖及 `save-exact=true`。类型检查、21 项 Vitest 测试和 Vite 构建通过。按确认保留原样式，`--ui-success`、`--ui-success-bg`、`--ui-danger-bg` 现值分别为 `#196443`、`#E7F7EF`、`#FFEDEF`，[规范](../standards/frontend-ui.md)对应值为 `#217143`、`#EAF7EF`、`#FFF0F0` |
+| 联调边界 | 本次未运行认证中心，未重验 Nacos 注册发现与配置订阅，也未执行真实浏览器登录后的四端联调。管理接口集成测试使用测试身份和认证中心替身。下方早期验收记录仅代表各自执行时的结果 |
+
 ## 工程验证
 
 | 检查项 | 结果与边界 |
@@ -17,7 +39,7 @@
 
 ## 复验方式
 
-后端在 `systems/scaffold-app/backend/` 执行 `.\mvnw.cmd verify`。默认跳过需要 MySQL 的 ManagementIntegrationTest。启用前必须取得隔离库授权，在本地虚拟机新建名称匹配 `scaffold_app_test_[a-f0-9]{16}` 的一次性专用库，执行 [schema.sql](backend/schema.sql) 和 [init.sql](backend/init.sql)。仅在运行验证的进程设置 `SCAFFOLD_TEST_DB` 为该库名，再执行聚合验证。此测试会重置该库的八张表并临时安装审计失败触发器，禁止选择已有业务库。测试结束核对本次创建的库名再清理。前端按[管理端回归步骤](frontend/README.md#回归清单)执行。
+后端在 `systems/scaffold-app/backend/` 执行 `.\mvnw.cmd verify`。默认跳过需要 MySQL 的 `MySqlDateTimeIdGeneratorTest`、`ManagementIntegrationTest` 与 `DictionaryIntegrationTest`。启用前必须取得隔离库授权，在本地虚拟机新建名称匹配 `scaffold_app_test_[a-f0-9]{16}` 的一次性专用库，按[安装顺序](DATABASE.md)准备基础库和字典增量。仅在运行验证的进程设置 `SCAFFOLD_TEST_DB` 为该库名，再执行聚合验证。发号测试会删除并重建该库的十二张表，管理接口测试会重置十一张业务表、临时修改约束并安装审计失败触发器，禁止选择已有业务库。测试结束核对本次创建的库名再清理。前端按[管理端回归步骤](frontend/README.md#回归清单)执行。
 
 ## 环境差异
 

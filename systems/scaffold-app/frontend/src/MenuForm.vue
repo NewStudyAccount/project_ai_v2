@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { flatten, type Node } from './workspace'
-import { type Registered, words } from './model'
+import { type Registered } from './model'
+import { fields,lookup } from './dictionary/client'
 const props=defineProps<{nodes:Node[];pages:Registered[];existing?:Node}>()
 const original=props.existing
 const kind=ref(original?.nodeType || 'DIRECTORY')
@@ -27,7 +28,7 @@ defineExpose({data,missing})
 </script>
 
 <template>
-  <label v-if="!existing">菜单类型<select v-model="kind"><option v-for="k in ['DIRECTORY','PAGE','BUTTON']" :key="k" :value="k">{{ words[k] }}</option></select></label>
+  <label v-if="!existing">菜单类型<select v-model="kind"><option v-for="k in ['DIRECTORY','PAGE','BUTTON']" :key="k" :value="k">{{ lookup(fields.menu,k)?.label ?? k }}</option></select></label>
   <p v-if="missing" role="alert">{{kind==='PAGE'?'全部注册页面均已绑定':'请先挂载所属页面'}}</p>
   <label v-if="kind==='PAGE'&&!existing">注册页面<select v-model="form.routeKey" required @change="fill">
     <option value="">选择页面</option><option v-for="p in pages" :key="p.key" :value="p.key">{{ p.name }}</option>

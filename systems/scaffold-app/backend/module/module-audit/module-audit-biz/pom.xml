@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.projectai</groupId>
+        <artifactId>scaffold-app-module-audit</artifactId>
+        <version>0.1.0</version>
+    </parent>
+    <artifactId>scaffold-app-module-audit-biz</artifactId>
+    <dependencies>
+        <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>scaffold-app-module-system-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>scaffold-app-module-audit-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>scaffold-app-common-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>scaffold-app-common-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>scaffold-app-common-mybatis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

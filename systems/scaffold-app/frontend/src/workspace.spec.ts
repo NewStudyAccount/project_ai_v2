@@ -109,7 +109,8 @@ describe('配置权限',()=>{
     expect(w.vm.data().name).toBe('业务')
   })
   it('目录关闭时不允许添加',async()=>{
-    fetcher.mockResolvedValueOnce(response({items:[]}))
+    fetcher.mockImplementation(async(url:string)=>url.endsWith('/dictionaries/options')
+      ?response([{field:'sys.member.enabled',code:'system.member_status',version:'1',items:[]}]):response({items:[]}))
     const w=mount(Management,{props:{page:pages[0]}})
     await flushPromises()
     expect(w.text()).toContain('未开通目录')
@@ -140,14 +141,17 @@ it('其他标签页只发送新版本通知',async()=>{
   expect(fetcher).toHaveBeenCalledTimes(1)
   expect(context.value?.roles).toEqual([])
 })
-it.each([2,4])('只读列表 %i 查询与筛选',async(index)=>{
-  fetcher.mockResolvedValue(response({items:[]}))
-  const w=mount(Management,{props:{page:pages[index]}})
+it.each(['permission','audit'] as const)('只读列表 %s 查询与筛选',async(key)=>{
+  fetcher.mockImplementation(async(url:string,init:RequestInit)=>url.endsWith('/dictionaries/options')
+    ?response([{field:JSON.parse(String(init.body)).fields[0],code:'system.test',version:'1',items:[]}])
+    :response({items:[]}))
+  const page=pages.filter(p=>p.key!=='dictionary').find(p=>p.key===key)!
+  const w=mount(Management,{props:{page}})
   await flushPromises()
   await w.get('.filters input').setValue('report')
   await w.get('.filters').trigger('submit')
   await flushPromises()
-  expect(fetcher.mock.calls[1][0]).toContain('=report')
+  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('=report')
   expect(w.find('.heading button').exists()).toBe(false)
   expect(w.text()).toContain('没有符合条件')
 })

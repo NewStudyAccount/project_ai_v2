@@ -1,4 +1,4 @@
-import { api, type Node, type Key } from './workspace'
+import { api, type Node, type StandardKey as Key } from './workspace'
 export interface Rule {permissionCode:string; scopeType:string; scopeTarget:string}
 export interface Role {
   id:string; code:string; name:string; roleType:string; enabled:boolean; version:string
@@ -22,9 +22,7 @@ export const labels:Record<string,string>={
   from:'起始时间',to:'结束时间',userId:'中心用户',before:'变更前',after:'变更后',
 }
 export const words:Record<string,string>={
-  SYSTEM:'系统角色',CUSTOM:'自定义角色',MODULE:'模块角色',ACTIVE:'启用',DISABLED:'停用',
-  SUCCESS:'成功',DENIED:'已拒绝',FAILED:'失败',SENSITIVE:'敏感',NORMAL:'普通',
-  PAGE:'页面',DIRECTORY:'目录',BUTTON:'按钮',CODE:'代码登记',MENU:'菜单创建',
+  ACTIVE:'启用',DISABLED:'停用',CODE:'代码登记',MENU:'菜单创建',
   MEMBER:'成员',BOOTSTRAP:'引导',OPERATOR:'运维',ALL:'全部',SELF:'本人',
 }
 export function format(key:string,value:unknown):string {
@@ -37,7 +35,7 @@ export function format(key:string,value:unknown):string {
   }
   if (key==='createdAt') return new Date(String(value)).toLocaleString()
   if (typeof value==='object') return JSON.stringify(value,null,2)
-  return words[String(value)]||String(value)
+  return ['origin','lifecycle','actorSource','scopeType'].includes(key) ? words[String(value)]||String(value) : String(value)
 }
 export async function collect<T>(path:string) {
   const result:T[]=[]

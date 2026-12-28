@@ -995,6 +995,674 @@ paths:
           $ref: '#/components/responses/E429'
         '503':
           $ref: '#/components/responses/E503'
+  /dictionaries:
+    get:
+      operationId: dictionaries
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.read
+      x-admin-only: false
+      parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 64
+      - name: origin
+        in: query
+        schema:
+          type: string
+          enum:
+          - SYSTEM
+          - BUSINESS
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    post:
+      operationId: createDictionary
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryCreate'
+  /dictionaries/options:
+    post:
+      operationId: dictionaryOptions
+      x-access: AUTHENTICATED
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: null
+      x-admin-only: false
+      parameters: []
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryBatch'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryFields'
+  /dictionaries/{id}:
+    get:
+      operationId: dictionary
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.read
+      x-admin-only: false
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryDetail'
+          headers:
+            ETag:
+              required: true
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+    put:
+      operationId: editDictionary
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryEdit'
+    delete:
+      operationId: retireDictionary
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryReason'
+  /dictionaries/{id}/references:
+    get:
+      operationId: dictionaryReferences
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.read
+      x-admin-only: false
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryReferences'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /dictionaries/{id}/history:
+    get:
+      operationId: dictionaryHistory
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.read
+      x-admin-only: false
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: cursor
+        in: query
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+      x-additional-permission: sys.audit.read
+  /dictionaries/{id}/export:
+    get:
+      operationId: exportDictionary
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.read
+      x-admin-only: false
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DictionaryExport'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+  /dictionaries/{id}/copy:
+    post:
+      operationId: copyDictionary
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryCopy'
+  /dictionaries/{id}/import:
+    post:
+      operationId: importDictionary
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryImport'
+  /dictionaries/{id}/items:
+    post:
+      operationId: addDictionaryItem
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionarySaveItem'
+  /dictionaries/{id}/items/{itemId}:
+    put:
+      operationId: editDictionaryItem
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionarySaveItem'
+    delete:
+      operationId: retireDictionaryItem
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: sys.dictionary.write
+      x-admin-only: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      - name: If-Match
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^"[1-9][0-9]*"$
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Result'
+        '400':
+          $ref: '#/components/responses/E400'
+        '401':
+          $ref: '#/components/responses/E401'
+        '403':
+          $ref: '#/components/responses/E403'
+        '404':
+          $ref: '#/components/responses/E404'
+        '409':
+          $ref: '#/components/responses/E409'
+        '429':
+          $ref: '#/components/responses/E429'
+        '503':
+          $ref: '#/components/responses/E503'
+        '412':
+          $ref: '#/components/responses/E412'
+        '428':
+          $ref: '#/components/responses/E428'
+      x-additional-permission: sys.dictionary.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DictionaryReason'
 components:
   securitySchemes:
     bearer:
@@ -1678,6 +2346,350 @@ components:
           type: string
       required:
       - items
+      additionalProperties: false
+    DictionaryHead:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)*$
+          maxLength: 64
+        name:
+          type: string
+          maxLength: 32
+          minLength: 1
+        description:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+        origin:
+          type: string
+          enum:
+          - SYSTEM
+          - BUSINESS
+        structure:
+          type: string
+          enum:
+          - FLAT
+          - TREE
+        enabled:
+          type: boolean
+        defaultItemId:
+          anyOf:
+          - type: string
+            pattern: ^[1-9][0-9]{17}$
+          - type: 'null'
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+      required:
+      - id
+      - code
+      - name
+      - description
+      - origin
+      - structure
+      - enabled
+      - defaultItemId
+      - version
+      additionalProperties: false
+    DictionaryOption:
+      type: object
+      properties:
+        value:
+          type: string
+          pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$
+        label:
+          type: string
+          maxLength: 32
+          minLength: 1
+        parent:
+          anyOf:
+          - type: string
+            pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$
+          - type: 'null'
+        color:
+          type: string
+          enum:
+          - red
+          - amber
+          - green
+          - blue
+          - violet
+          - gray
+        sort:
+          type: integer
+          minimum: 0
+          maximum: 9999
+        enabled:
+          type: boolean
+        remark:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+      required:
+      - value
+      - label
+      additionalProperties: false
+    DictionaryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+        option:
+          $ref: '#/components/schemas/DictionaryOption'
+      required:
+      - id
+      - option
+      additionalProperties: false
+    DictionaryDetail:
+      type: object
+      properties:
+        head:
+          $ref: '#/components/schemas/DictionaryHead'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DictionaryEntry'
+      required:
+      - head
+      - items
+      additionalProperties: false
+    DictionaryList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DictionaryHead'
+        nextCursor:
+          type: string
+          pattern: ^[1-9][0-9]{17}$
+      required:
+      - items
+      additionalProperties: false
+    DictionaryCreate:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 32
+          minLength: 1
+        description:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)*$
+          maxLength: 64
+        structure:
+          type: string
+          enum:
+          - FLAT
+          - TREE
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - name
+      - code
+      - structure
+      - reason
+      additionalProperties: false
+    DictionaryCopy:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 32
+          minLength: 1
+        description:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)*$
+          maxLength: 64
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - name
+      - code
+      - reason
+      additionalProperties: false
+    DictionaryEdit:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 32
+          minLength: 1
+        description:
+          anyOf:
+          - type: string
+            maxLength: 160
+          - type: 'null'
+        enabled:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - name
+      - enabled
+      - reason
+      additionalProperties: false
+    DictionaryReason:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - reason
+      additionalProperties: false
+    DictionarySaveItem:
+      type: object
+      properties:
+        option:
+          $ref: '#/components/schemas/DictionaryOption'
+        makeDefault:
+          type: boolean
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - option
+      - makeDefault
+      - reason
+      additionalProperties: false
+    DictionaryImport:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DictionaryOption'
+          minItems: 1
+          maxItems: 100
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - items
+      - reason
+      additionalProperties: false
+    DictionaryExport:
+      type: array
+      items:
+        $ref: '#/components/schemas/DictionaryOption'
+    DictionaryFields:
+      type: object
+      properties:
+        fields:
+          type: array
+          items:
+            type: string
+            maxLength: 194
+            minLength: 1
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+      required:
+      - fields
+      additionalProperties: false
+    DictionaryView:
+      type: object
+      properties:
+        field:
+          type: string
+          maxLength: 194
+          minLength: 1
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)*$
+          maxLength: 64
+        structure:
+          type: string
+          enum:
+          - FLAT
+          - TREE
+        version:
+          type: string
+          pattern: ^[1-9][0-9]*$
+        defaultValue:
+          anyOf:
+          - type: string
+            pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$
+          - type: 'null'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DictionaryOption'
+      required:
+      - field
+      - code
+      - structure
+      - version
+      - defaultValue
+      - items
+      additionalProperties: false
+    DictionaryBatch:
+      type: array
+      items:
+        $ref: '#/components/schemas/DictionaryView'
+    DictionaryReferences:
+      type: object
+      properties:
+        available:
+          type: boolean
+        bindings:
+          type: integer
+        positions:
+          type: array
+          items:
+            type: string
+        total:
+          anyOf:
+          - type: integer
+          - type: 'null'
+        counts:
+          type: array
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+                pattern: ^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$
+              count:
+                type: integer
+            required:
+            - value
+            - count
+            additionalProperties: false
+      required:
+      - available
+      - bindings
+      - positions
+      - total
+      - counts
       additionalProperties: false
   responses:
     E400:

@@ -32,7 +32,7 @@
 
 ### 3.1 DateTimeIdGenerator 在主服务内的实现
 
-在 `systems/scaffold-app/backend/server/src/main/java/com/projectai/scaffoldapp/platform/persistence/id/` 实现统一发号器。`gateway` 不引入发号器。RBAC 和审计模块通过构造器注入主服务同一个 `DateTimeIdGenerator`，后续业务模块也走该入口。每个主服务实例都连接 `scaffold_app` 的同一写主库，禁止调用认证中心取号。
+在 `systems/scaffold-app/backend/common/common-mybatis/src/main/java/com/projectai/scaffoldapp/common/mybatis/id/` 实现统一发号器。`gateway` 不引入发号器。RBAC 和审计模块通过构造器注入主服务同一个 `DateTimeIdGenerator`，后续业务模块也走该入口。每个主服务实例都连接 `scaffold_app` 的同一写主库，禁止调用认证中心取号。
 
 | 新增类型 | 实施要求 |
 | --- | --- |
@@ -63,7 +63,7 @@
 
 ### 3.3 逐条接入写入路径
 
-当前 [主服务](../../systems/scaffold-app/backend/server/) 的写入以 `JdbcTemplate` 为主。各条 INSERT 显式传入主键。将 `MemberMapper.Member` 的 `@TableId` 标为 `IdType.INPUT`，防止今后通过 `BaseMapper` 新增时绕回默认算法。不要依赖 MyBatis-Plus 自动填充 JDBC 参数。
+当前 [业务模块](../../systems/scaffold-app/backend/module/) 的写入以 `JdbcTemplate` 为主。各条 INSERT 显式传入主键。将 `MemberMapper.Member` 的 `@TableId` 标为 `IdType.INPUT`，防止今后通过 `BaseMapper` 新增时绕回默认算法。不要依赖 MyBatis-Plus 自动填充 JDBC 参数。
 
 | 写入路径 | 取号时机与处理 |
 | --- | --- |

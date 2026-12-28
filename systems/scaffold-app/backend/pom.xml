@@ -12,6 +12,8 @@
     <version>0.1.0</version>
     <packaging>pom</packaging>
     <modules>
+        <module>common</module>
+        <module>module</module>
         <module>gateway</module>
         <module>server</module>
     </modules>
@@ -34,6 +36,90 @@
                 <version>2025.0.0.0</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-common-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-common-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-common-security</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-common-mybatis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-module-system</artifactId>
+                <version>${project.version}</version>
+                <type>pom</type>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-module-audit</artifactId>
+                <version>${project.version}</version>
+                <type>pom</type>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-module-system-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-module-system-biz</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-module-audit-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-module-audit-biz</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-common</artifactId>
+                <version>${project.version}</version>
+                <type>pom</type>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-module</artifactId>
+                <version>${project.version}</version>
+                <type>pom</type>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-server</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.projectai</groupId>
+                <artifactId>scaffold-app-gateway</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>${mybatis-plus.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
