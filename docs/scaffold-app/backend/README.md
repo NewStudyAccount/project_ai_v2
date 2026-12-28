@@ -68,7 +68,7 @@ java -jar gateway/target/scaffold-app-gateway-0.1.0.jar
 
 ## 字典模块接入
 
-按[全新安装说明](../DATABASE.md)使用 `init-v3.sql` 一体化安装。系统模块独占三张字典表，其他模块只依赖 `module-system-api` 中的 `api.dictionary`。为每个逻辑字段注册一个 `DictionaryField` Bean，键由模块码、资源码、属性名组成，例 `sys.member.enabled`。声明真实查询权限、页面使用位置，`references()` 在当前事务内从自己 DAL 汇总全部已引用值到记录 ID 集合。为查询设置超时，不分页截断、不吞异常，不反调字典写服务。相同资源的多个字段共用同一资源码才能正确去重。
+按[全新安装说明](../DATABASE.md)依次执行 `schema-v3.sql` 与 `init-v3.sql` 安装。系统模块独占三张字典表，其他模块只依赖 `module-system-api` 中的 `api.dictionary`。为每个逻辑字段注册一个 `DictionaryField` Bean，键由模块码、资源码、属性名组成，例 `sys.member.enabled`。声明真实查询权限、页面使用位置，`references()` 在当前事务内从自己 DAL 汇总全部已引用值到记录 ID 集合。为查询设置超时，不分页截断、不吞异常，不反调字典写服务。相同资源的多个字段共用同一资源码才能正确去重。
 
 接入时先在本模块声明字段，使用已授权管理员上下文、字典 ID、原始 ETag 和原因调用 `Dictionaries.bind`。退场先停止消费写入、清理或迁移引用，再调用 `unbind`，最后撤掉声明。暂时停用保留绑定。通过 `options` 以本地身份批量读取已授权字段，用 `View.label` 按值回显。新增或改选在本模块 READ COMMITTED 事务内先调用 `validate`，传入全部变更字段，回调在字典锁后按 ID 顺序锁定业务行并返回库中旧值。禁止用请求体充当旧值。校验通过后同事务写入，不得提前释放锁。
 

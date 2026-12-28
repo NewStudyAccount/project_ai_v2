@@ -9,7 +9,7 @@
 | 代码布局、六大模块、SAS 扩展、页面路由、账号生命周期与会话撤销 | [architecture.md](architecture.md) |
 | 15 张表数据字典、ER 图、发号器与事务锁序、Redis 约定 | [data-model.md](data-model.md) |
 | 后台 5 步接入配置、OIDC 协议、JWT/内省/目录契约、错误码与排查 | [contracts.md](contracts.md) · [openapi.yaml](contracts/openapi.yaml) |
-| 全新安装 | [init-v3.sql](backend/init-v3.sql)（含全部结构与种子） |
+| 全新安装 | [schema-v3.sql](backend/schema-v3.sql)（建表）· [init-v3.sql](backend/init-v3.sql)（初始化种子） |
 | 已确认交互原型 | [prototype/index.html](prototype/index.html) · [prototype/system-roles.html](prototype/system-roles.html) |
 
 ## 本地构建与启动
@@ -34,13 +34,13 @@ Pop-Location
 
 ### 空库初始化与启动校验
 
-1. MySQL 8.4 选择认证中心专属空库，停写，用同一连接完整执行一次 [init-v3.sql](backend/init-v3.sql)，遇错即停。禁止忽略错误、在半成品库续跑或混用旧脚本。默认回调为 `http://localhost:8443/oauth/callback`，非本地部署须先设置 `@init_admin_password_hash` 和实际回调。仅初始化中心管理员与中心 SPA 等 6 条种子，不创建业务系统。
+1. MySQL 8.4 选择认证中心专属空库，停写，依次执行 [schema-v3.sql](backend/schema-v3.sql)（建表）与 [init-v3.sql](backend/init-v3.sql)（同一连接写入种子），遇错即停。禁止忽略错误、在半成品库续跑或混用旧脚本。默认回调为 `http://localhost:8443/oauth/callback`，非本地部署须在执行 `init-v3.sql` 前先设置 `@init_admin_password_hash` 和实际回调。仅初始化中心管理员与中心 SPA 等 6 条种子，不创建业务系统。
 2. **连接配置**：本地联调按 [local-env.md](../standards/local-env.md) 在 `application.yaml` 直填虚拟机 MySQL 与 Redis 连接；非本地环境通过外部化配置注入下表参数，运行账号无需 DDL 权限。
 3. **启动只读校验**：禁用 Flyway 与自动建表。应用启动只读校验 15 张表、零物理外键、`id_sequence` 单例、至少 1 位 `ACTIVE` 中心管理员及已启用的 `CENTER_SPA`，不满足即拒绝启动。
 
 ## 本机 HTTP
 
-使用 `http://localhost:8443`。应用将文件路径开头的 `~/` 展开为 Java 用户目录。启动前在 `~/.project-ai/auth-center/` 准备含活动 RSA 私钥（kid 为 `local-k1`）的 `jwks.json` 与非空 `blocklist.txt`。也可在 application.yaml 直填实际路径。私钥不得入库。
+使用 `http://localhost:8443`。本地开发无需手动准备外部 `jwks.json` 或 `blocklist.txt`：未配置 `AUTH_JWKS_FILE` 时自动在内存生成当前 `AUTH_SIGNING_KID` 对应的 2048 位 RSA 签名密钥（重启后重新登录即可），未配置 `AUTH_PASSWORD_BLOCKLIST` 时使用内置默认弱口令清单；非本地/生产部署仍可通过对应配置挂载外部只读文件（支持 `~/` 展开）。私钥不得入库。
 
 本版从空库开始，不读取或迁移旧账号、准入、会话或客户端。业务系统须重新登记，首次启用时选定一位有效账号为该系统管理员。详见[接入步骤](contracts.md)。
 
@@ -50,11 +50,11 @@ Pop-Location
 | --- | --- |
 | `AUTH_ENVIRONMENT` | 1–32 位小写字母/数字/短横线，隔离不同环境 Redis 前缀 |
 | `auth-center.issuer` | 固定 HTTP 发行方地址（不含用户信息、查询或片段） |
-| `AUTH_JWKS_FILE`、`AUTH_SIGNING_KID` | 只读挂载的 RSA JWK Set 文件及当前签名 `kid`（禁放静态资源目录） |
+| `AUTH_JWKS_FILE`、`AUTH_SIGNING_KID` | 可选，只读挂载的外部 RSA JWK Set 文件及当前签名 `kid`（禁放静态资源目录）；未指定 `AUTH_JWKS_FILE` 时按 `AUTH_SIGNING_KID` 在内存自动生成 2048 位 RSA 密钥 |
 | `AUTH_MYSQL_HOST` / `PORT` / `DATABASE` / `USER` / `PASSWORD` | MySQL 专用库连接，连接与会话时区统一 UTC |
 | `AUTH_REDIS_HOST` / `PORT` / `USER` / `PASSWORD` | Redis 连接（连接与命令超时各 2 秒），故障必须报 503 |
 | `AUTH_HMAC_KEY` | 至少 32 字节标准 Base64 随机密钥，用于限流键与指纹标识 |
-| `AUTH_PASSWORD_BLOCKLIST` | 本地 UTF-8 禁用密码清单（每行原密码 SHA-256 十六进制），缺失或为空时禁止设密 |
+| `AUTH_PASSWORD_BLOCKLIST` | 可选，外部 UTF-8 禁用密码清单（每行原密码 SHA-256 十六进制），未指定时使用内置默认弱口令清单 |
 | `AUTH_TRUSTED_PROXIES` | 可信反向代理 IP/CIDR（逗号分隔），默认仅直连来源 |
 | `AUTH_AVATAR_ORIGINS` | 可选，受信任 HTTP 头像来源（逗号分隔），默认拒绝外部头像 |
 

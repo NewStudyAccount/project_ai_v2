@@ -24,6 +24,7 @@ public final class IsolatedDatabase {
         if (name == null || !name.matches("ac_it_[a-z0-9_]+") ||
                 db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",
                         Integer.class) != 0) throw new IllegalStateException("需要独立 ac_it_ 空库");
+        script(source, "schema-v3.sql");
         runInit(source);
         return source;
     }

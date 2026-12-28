@@ -6,6 +6,7 @@ import java.util.*;
 import com.nimbusds.jose.*;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.*;
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.SignedJWT;
 import com.projectai.authcenter.config.CenterProperties;
 import com.projectai.authcenter.config.Problem;
@@ -25,17 +26,27 @@ public class SigningKeys {
     public SigningKeys(CenterProperties props,@Value("${AUTH_JWKS_FILE:}") String file,
                        @Value("${AUTH_SIGNING_KID:}") String active) throws Exception {
         this.issuer=props.issuer().toString();
-        this.active=active;
-        keys=file.isBlank()? new JWKSet():JWKSet.load(CenterProperties.runtimeFile(file).toFile());
+        if (file.isBlank()) {
+            // 每次内存生成新密钥必须使用唯一 kid，避免下游 JWKS 按旧 kid 命中过期公钥缓存。
+            this.active = active.isBlank() ? "" : active + "-" + UUID.randomUUID().toString().substring(0, 8);
+            keys = this.active.isBlank() ? new JWKSet() : new JWKSet(new RSAKeyGenerator(2048)
+                    .keyID(this.active)
+                    .keyUse(KeyUse.SIGNATURE)
+                    .algorithm(JWSAlgorithm.RS256)
+                    .generate());
+        } else {
+            this.active = active;
+            keys = JWKSet.load(CenterProperties.runtimeFile(file).toFile());
+        }
         Set<String> kids=new HashSet<>();
         for (var key:keys.getKeys()) {
             if (!(key instanceof RSAKey rsa) || rsa.size()<2048 || key.getKeyID()==null ||
                     !key.getKeyID().matches("[A-Za-z0-9_-]{1,128}") || !kids.add(key.getKeyID())
-                    || key.isPrivate()!=active.equals(key.getKeyID())) {
+                    || key.isPrivate()!=this.active.equals(key.getKeyID())) {
                 throw new IllegalArgumentException("签名密钥配置无效");
             }
         }
-        if (!file.isBlank() && !kids.contains(active)) throw new IllegalArgumentException("缺少活动签名密钥");
+        if (!file.isBlank() && !kids.contains(this.active)) throw new IllegalArgumentException("缺少活动签名密钥");
         encoder=new NimbusJwtEncoder((selector,ctx)->selector.select(keys));
     }
 

@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -36,13 +37,19 @@ public final class Passwords {
                 Map.of(VERSION, new Argon2PasswordEncoder(16, 32, 1, 65536, 3)));
     }
 
+    private static final Set<String> DEFAULT_BLOCKED = List.of(
+            "12345678", "123456789", "1234567890", "password", "qwerty123", "admin123", "admin1234", "abc12345")
+            .stream()
+            .map(raw -> HexFormat.of().formatHex(Fingerprints.digest(raw)))
+            .collect(Collectors.toUnmodifiableSet());
+
     private final PasswordEncoder encoder = encoder();
     private final String dummy = encoder.encode(Fingerprints.secret());
     private final Set<String> blocked;
 
     public Passwords(@Value("${AUTH_PASSWORD_BLOCKLIST:}") String path) throws IOException {
         if (path.isBlank()) {
-            blocked = Set.of();
+            blocked = DEFAULT_BLOCKED;
             return;
         }
         try (var lines = Files.lines(CenterProperties.runtimeFile(path))) {

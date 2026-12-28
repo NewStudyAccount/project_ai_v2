@@ -66,7 +66,7 @@ class BrowserBoundary extends OncePerRequestFilter {
             response.resetBuffer();
             if (protocol(path)) errors.protocol(response, 503, "temporarily_unavailable");
             else errors.business(request, response, 503, "DEPENDENCY_UNAVAILABLE", "服务暂不可用，请稍后重试。");
-            logger.warn("认证存储暂不可用，追踪号 " + errors.traceId(request));
+            logger.warn("认证存储暂不可用，追踪号 " + errors.traceId(request), ex);
         }
     }
 

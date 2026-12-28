@@ -66,12 +66,12 @@
 
 ## Migration Plan
 
-**仅全新安装，无数据迁移。** 下列 SQL 是本提案的评审附件，供配套版本使用。两份均要求 MySQL 8.4 独立空库，执行前选库，停止写入并启用遇错即停。不串联旧 schema、init、dictionary 或 HTTP 迁移脚本。
+**仅全新安装，无数据迁移。** 下列 SQL 是本提案的评审附件，供配套版本使用。两套系统均要求 MySQL 8.4 独立空库，执行前选库，停止写入并启用遇错即停，先执行 `schema-v3.sql` 建表再执行 `init-v3.sql` 写种子。不串联旧 schema、init、dictionary 或 HTTP 迁移脚本。
 
 | 附件 | 预期结果 |
 | --- | --- |
-| [认证中心 init-v3.sql](../../../docs/auth-center/backend/init-v3.sql) | 15 张表，本库发号器外预留 6 个种子 ID，建立首位中心管理员、中心 SPA 和初始化审计。沿用本地测试哈希，非本地须事先替换为受控哈希与实际 HTTP 回调 |
-| [脚手架 init-v3.sql](../../../docs/scaffold-app/backend/init-v3.sql) | 12 张表，本库发号器外预留 59 个种子 ID。策略 1、系统角色 2、权限 15、DEFAULT 规则 2、菜单节点 16、字典定义及明细与绑定 23。无成员或本地管理员绑定 |
+| 认证中心 [schema-v3.sql](../../../docs/auth-center/backend/schema-v3.sql) · [init-v3.sql](../../../docs/auth-center/backend/init-v3.sql) | 15 张表，本库发号器外预留 6 个种子 ID，建立首位中心管理员、中心 SPA 和初始化审计。沿用本地测试哈希，非本地须事先替换为受控哈希与实际 HTTP 回调 |
+| 脚手架 [schema-v3.sql](../../../docs/scaffold-app/backend/schema-v3.sql) · [init-v3.sql](../../../docs/scaffold-app/backend/init-v3.sql) | 12 张表，本库发号器外预留 59 个种子 ID。策略 1、系统角色 2、权限 15、DEFAULT 规则 2、菜单节点 16、字典定义及明细与绑定 23。无成员或本地管理员绑定 |
 
 1. 同步准备两端新契约和配套应用。先安装中心、启动中心并登记停用的目标系统和客户端，配置实际凭据。安装脚手架并检查结构、权限目录及版本。切换到独立的会话及缓存命名空间，避免旧状态复用。
 2. 完成客户端配置并在中心指定首位管理员启用系统。验收首登、角色变化、停用、撤销、并发交接及故障拒绝后再开放。禁止新旧应用混跑。

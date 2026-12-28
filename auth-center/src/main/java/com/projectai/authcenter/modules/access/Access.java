@@ -179,13 +179,18 @@ public class Access {
     public List<RoleState> states(String system,List<String> ids) {
         if (ids.isEmpty()) return List.of();
         return new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db).query("""
-                SELECT u.user_id,CASE WHEN u.status='ACTIVE' THEN
-                  COALESCE(a.role_code,IF(u.is_admin=1,'DEFAULT',NULL)) END AS effective_role,
+                SELECT u.user_id,u.status,u.is_admin,a.role_code,
                   a.row_version,a.local_blocked,COALESCE(a.member_version,0) member_version
                 FROM ac_user u LEFT JOIN ac_user_system_access a ON a.user_id=u.user_id AND a.system_id=:system
                 WHERE u.user_id IN (:ids) ORDER BY u.user_id
-                """,Map.of("system",system,"ids",ids),(r,i)->new RoleState(r.getString(1),r.getString(2),
-                        r.getLong(3),r.getBoolean(4),r.getString(5)));
+                """,Map.of("system",system,"ids",ids),(r,i)->{
+                    String explicit = r.getString("role_code");
+                    String role = "ACTIVE".equals(r.getString("status"))
+                            ? (explicit != null ? explicit : (r.getBoolean("is_admin") ? "DEFAULT" : null))
+                            : null;
+                    return new RoleState(r.getString("user_id"),role,
+                            r.getLong("row_version"),r.getBoolean("local_blocked"),r.getString("member_version"));
+                });
     }
 
     // LiveGrants 已锁住本站。保护标记与准入版本独立，隐式准入的版本从 0 起。

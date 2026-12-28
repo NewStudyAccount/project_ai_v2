@@ -2,7 +2,7 @@
 
 [交互原型](../prototype/dictionary.html) · [全新 12 张表](../DATABASE.md) · [管理 API](../contracts/README.md) · [模块边界](../../standards/backend-architecture.md)
 
-**安装状态**　原型已确认。字典 3 张表已并入 [init-v3.sql](init-v3.sql) 与其余 9 张表一并在 `scaffold_app` 空库全新安装，只服务本系统。
+**安装状态**　原型已确认。字典 3 张表结构已并入 [schema-v3.sql](schema-v3.sql)、内置种子已并入 [init-v3.sql](init-v3.sql)，与其余 9 张表一并在 `scaffold_app` 空库全新安装，只服务本系统。
 
 ## 1. 先接入哪些地方
 
@@ -46,7 +46,7 @@ erDiagram
 
 ## 3. MySQL 表结构草案
 
-以下 DDL 用于说明。完整安装使用 [init-v3.sql](init-v3.sql)。
+以下 DDL 用于说明。完整安装依次使用 [schema-v3.sql](schema-v3.sql) 与 [init-v3.sql](init-v3.sql)。
 
 ### 3.1 字典定义
 

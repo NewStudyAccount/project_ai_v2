@@ -48,12 +48,14 @@ class MySqlDateTimeIdGeneratorTest {
         var tx = new TransactionTemplate(new JdbcTransactionManager(source));
         var guard = new DatabaseGuard(db, java.util.List.of());
 
-        // 按 init-v3.sql 重建全部十二张表
+        // 按 schema-v3.sql 与 init-v3.sql 重建全部十二张表并写入种子
         for (String table : java.util.List.of("sys_dict_binding", "sys_dict_item", "sys_dict_type", "sys_member_role", "sys_role_rule", "sys_audit",
                 "sys_menu", "sys_role", "sys_permission", "sys_policy", "sys_member", "id_sequence")) {
             db.execute("DROP TABLE IF EXISTS " + table);
         }
-        var pop = new ResourceDatabasePopulator(withClientStatement("init-v3.sql"));
+        var pop = new ResourceDatabasePopulator(
+                new FileSystemResource("../../../../../docs/scaffold-app/backend/schema-v3.sql"),
+                withClientStatement("init-v3.sql"));
         pop.setSqlScriptEncoding("UTF-8");
         pop.execute(source);
 

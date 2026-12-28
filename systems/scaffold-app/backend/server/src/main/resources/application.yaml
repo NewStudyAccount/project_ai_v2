@@ -35,5 +35,5 @@ app:
   audience: scaffold-app-api
   spa: scaffold-app-web
   introspection-client: scaffold-app-introspection
-  introspection-secret: "A-mPdRv11Na5bMYVm28Sfx7YGrSZ74KIy5kxq4vWS5g" # 在私有配置填写认证中心分配的内省密钥，留空时需内省的请求返回 503
+  introspection-secret: "xXcu4axH3IMYwZUT53G1LKX6Q9QGF6XgJF58jcOq4tw" # 在私有配置填写认证中心分配的内省密钥，留空时需内省的请求返回 503
   directory: false
