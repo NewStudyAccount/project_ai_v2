@@ -41,6 +41,7 @@ public final class Problem extends RuntimeException {
             case "INVALID_TOKEN" -> "身份失效，请重新登录。";
             case "ACCESS_DENIED" -> "没有操作权限。";
             case "NOT_FOUND" -> "记录不存在。";
+            case "LAST_SYSTEM_ADMIN" -> "请先保留另一名可用的系统管理员。";
             case "VERSION_CONFLICT", "STATE_CONFLICT" -> "状态已变化，请刷新后重试。";
             case "DUPLICATE_KEY" -> "标识已存在。";
             case "DEPENDENCY_UNAVAILABLE" -> "服务暂不可用，请稍后重试。";

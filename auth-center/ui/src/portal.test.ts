@@ -240,7 +240,7 @@ it('新版员工账号管理：两态模型、抽屉新建与生成初始密码�
   expect(wrapper.text()).not.toContain('发激活码')
 
   // 1. 抽屉新建账号（一键生成模式）展示一次性初始密码
-  mocks.api.mockResolvedValueOnce({ items: [{ id: '202612270609170008', systemKey: 'team', name: '团队', entryUrl: 'https://team.test', status: 'ENABLED', version: 1 }] })
+  mocks.api.mockResolvedValueOnce({ items: [{ id: '202612270609170008', systemKey: 'team', name: '团队', entryUrl: 'http://team.test', status: 'ENABLED', version: 1 }] })
   await wrapper.get('button.primary').trigger('click')
   await flushPromises()
   const createInputs = wrapper.findAll<HTMLInputElement>('#create-user-form input')
@@ -298,7 +298,7 @@ it('新版员工账号管理：两态模型、抽屉新建与生成初始密码�
 it('系统、客户端抽屉配置、相邻 18 位系统 ID 与审计详情抽屉', async () => {
   const first = '202612270905030042'
   const second = '202612270905030043'
-  const sites = [first, second].map((id, i) => ({ id, systemKey: 'team' + i, name: '团队' + i, entryUrl: 'https://team.test', status: 'ENABLED', version: 1 }))
+  const sites = [first, second].map((id, i) => ({ id, systemKey: 'team' + i, name: '团队' + i, entryUrl: 'http://team.test', status: 'ENABLED', version: 1 }))
 
   // 系统标识拒绝保留字 auth-center
   mocks.api.mockResolvedValueOnce({ items: [] })
@@ -308,7 +308,7 @@ it('系统、客户端抽屉配置、相邻 18 位系统 ID 与审计详情抽�
   const inputs = systems.findAll<HTMLInputElement>('#integration-form input')
   await inputs[0]!.setValue('auth-center')
   await inputs[1]!.setValue('非法系统')
-  await inputs[2]!.setValue('https://bad.test/')
+  await inputs[2]!.setValue('http://bad.test/')
   await systems.get('#integration-form').trigger('submit')
   expect(systems.get('#integration-form [role=alert]').text()).toContain('auth-center')
 
@@ -324,10 +324,13 @@ it('系统、客户端抽屉配置、相邻 18 位系统 ID 与审计详情抽�
   await selector.setValue(first)
   await selector.setValue(second)
   await clients.get('#integration-form textarea').setValue('https://team.test/callback')
+  await clients.get('#integration-form').trigger('submit')
+  expect(clients.get('#integration-form [role=alert]').text()).toContain('HTTP 回调')
+  await clients.get('#integration-form textarea').setValue('http://team.test/callback')
   mocks.api.mockResolvedValueOnce({}).mockResolvedValueOnce({
     items: [{
       id: '202612270905030044', clientId: 'team-web', purpose: 'SYSTEM_SPA',
-      systemId: second, redirectUris: ['https://team.test/callback'], scopes: ['openid', 'profile', 'team1.api'],
+      systemId: second, redirectUris: ['http://team.test/callback'], scopes: ['openid', 'profile', 'team1.api'],
       directoryEnabled: false, status: 'DISABLED', version: 1,
     }],
   })
@@ -370,16 +373,143 @@ it('准入页独立路由保持兼容且 409 冲突自动重读', async () => {
   const user = { id: userId, username: 'emp43', displayName: '员工43', status: 'ACTIVE', isAdmin: false, version: 2, avatarUrl: null, phone: null, email: null }
   mocks.api
     .mockResolvedValueOnce(user)
-    .mockResolvedValueOnce([{ system: { systemKey: 'team', name: '团队', entryUrl: 'https://team.test', status: 'ENABLED' }, granted: false, version: 0 }])
+    .mockResolvedValueOnce([{ system: { systemKey: 'team', name: '团队', entryUrl: 'http://team.test', status: 'ENABLED' }, granted: false, role: null, implicit: false, version: 0 }])
   const access = mount(AccessPage, { global: { plugins: [router] } })
   await flushPromises()
-  expect(access.text()).toContain('不授予任何业务角色')
+  expect(access.text()).toContain('未授权')
+  await access.get('input[type=checkbox]').setValue(true)
   mocks.api
     .mockRejectedValueOnce(new ApiError('版本冲突', 409))
     .mockResolvedValueOnce(user)
-    .mockResolvedValueOnce([{ system: { systemKey: 'team', name: '团队', entryUrl: 'https://team.test', status: 'ENABLED' }, granted: true, version: 1 }])
-  await access.get('tbody button').trigger('click')
+    .mockResolvedValueOnce([{ system: { systemKey: 'team', name: '团队', entryUrl: 'http://team.test', status: 'ENABLED' }, granted: true, role: 'DEFAULT', implicit: false, version: 1 }])
+  await access.get('.grant-row button').trigger('click')
   await flushPromises()
   expect(access.get('[role=alert]').text()).toContain('版本冲突')
-  expect(access.text()).toContain('已授予')
+  expect(access.text()).toContain('显式授权')
+  expect(mocks.api).toHaveBeenCalledWith('/admin/users/' + userId + '/access/team', 'PUT', { version: 0, role: 'DEFAULT' })
+})
+
+it('建号取消提权确认保留手动密码，系统授权抽屉展示来源/锁定与保护提示，首次启用选首位管理员与审计角色摘要', async () => {
+  const adminId = '202612270606470000'
+  const empId = '202612270905030042'
+  const disabledId = '202612270905030043'
+  const siteId = '202612270905030010'
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/home', component: Workspace },
+      { path: '/me', component: Workspace },
+      { path: '/me/sessions', component: Workspace },
+      { path: '/sign-out', component: Workspace },
+      { path: '/admin/users', component: UsersPage },
+    ],
+  })
+
+  // 1. 工作台区分系统管理员、默认准入初始角色、显式初始角色
+  mocks.subject.mockReturnValue(adminId)
+  mocks.api.mockResolvedValueOnce({
+    user: { id: adminId, username: 'admin', displayName: '中心管理员', status: 'ACTIVE', isAdmin: true, version: 1, avatarUrl: null, phone: null, email: null },
+    systems: [
+      { systemKey: 'sys-a', name: '系统A', entryUrl: 'http://a.test/', status: 'ENABLED', role: 'ADMIN', implicit: false },
+      { systemKey: 'sys-b', name: '系统B', entryUrl: 'http://b.test/', status: 'ENABLED', role: 'DEFAULT', implicit: true },
+      { systemKey: 'sys-c', name: '系统C', entryUrl: 'http://c.test/', status: 'ENABLED', role: 'DEFAULT', implicit: false },
+    ],
+  })
+  await router.push('/home')
+  const home = mount(Workspace, { global: { plugins: [router] } })
+  await flushPromises()
+  expect(home.text()).toContain('系统管理员')
+  expect(home.text()).toContain('初始角色 · 默认准入')
+  expect(home.text()).toContain('初始角色')
+  home.unmount()
+
+  // 2. UsersPage：建号取消提权确认不发请求且不清空手动密码；中心管理员抽屉复选框锁定但可切换角色；停用账号显示保护提示
+  const usersList = [
+    { id: adminId, username: 'admin', displayName: '中心管理', status: 'ACTIVE', isAdmin: true, version: 1, avatarUrl: null, phone: null, email: null, grantedSystemCount: 1, activeSessionCount: 1 },
+    { id: empId, username: 'emp', displayName: '员工', status: 'ACTIVE', isAdmin: false, version: 1, avatarUrl: null, phone: null, email: null, grantedSystemCount: 1, activeSessionCount: 1 },
+    { id: disabledId, username: 'off', displayName: '停用员工', status: 'DISABLED', isAdmin: false, version: 2, avatarUrl: null, phone: null, email: null, grantedSystemCount: 0, activeSessionCount: 0 },
+  ]
+  mocks.api.mockResolvedValueOnce({ items: usersList, summary: defaultSummary })
+  await router.push('/admin/users')
+  const page = mount(UsersPage, { global: { plugins: [router] } })
+  await flushPromises()
+
+  mocks.api.mockResolvedValueOnce({
+    items: [{ id: siteId, systemKey: 'team', name: '团队', entryUrl: 'http://team.test/', status: 'ENABLED', version: 1, initialized: true }],
+  })
+  await page.get('button.primary').trigger('click')
+  await flushPromises()
+  const formInputs = page.findAll<HTMLInputElement>('#create-user-form input')
+  await formInputs[0]!.setValue('u1')
+  await formInputs[1]!.setValue('员工一')
+  await page.findAll('#create-user-form .mode-switch button')[1]!.trigger('click')
+  await flushPromises()
+  const pwds = page.findAll<HTMLInputElement>('#create-user-form input[type=password]')
+  await pwds[0]!.setValue('Manual#2026aa')
+  await pwds[1]!.setValue('Manual#2026aa')
+  await page.get('#create-user-form input[type=checkbox]').setValue(true)
+  await flushPromises()
+  await page.get('#create-user-form select').setValue('ADMIN')
+  const createPromise = page.get('#create-user-form').trigger('submit')
+  await flushPromises()
+  await page.get('dialog[aria-labelledby="confirm-title"] button:not(.danger)').trigger('click')
+  await createPromise
+  await flushPromises()
+  expect(mocks.api).not.toHaveBeenCalledWith('/admin/users', 'POST', expect.anything())
+  expect(pwds[0]!.element.value).toBe('Manual#2026aa')
+
+  // 打开中心管理员系统授权抽屉：复选框锁定但可选角色
+  mocks.api.mockResolvedValueOnce([
+    { system: { systemKey: 'team', name: '团队', entryUrl: 'http://team.test/', status: 'ENABLED' }, granted: true, role: 'DEFAULT', implicit: true, version: 0 },
+  ])
+  await page.findAll('tbody tr')[0]!.findAll('button').find(b => b.text().includes('系统授权'))!.trigger('click')
+  await flushPromises()
+  expect(page.get('dialog.drawer[open]').text()).toContain('默认准入')
+  expect(page.get<HTMLInputElement>('.grant-row input[type=checkbox]').element.disabled).toBe(true)
+  expect(page.get<HTMLSelectElement>('.grant-row select').element.disabled).toBe(false)
+
+  // 打开停用账号系统授权抽屉：显示保护提示
+  mocks.api.mockResolvedValueOnce([
+    { system: { systemKey: 'team', name: '团队', entryUrl: 'http://team.test/', status: 'ENABLED' }, granted: false, role: null, implicit: false, version: 1 },
+  ])
+  await page.findAll('tbody tr')[2]!.findAll('button').find(b => b.text().includes('系统授权'))!.trigger('click')
+  await flushPromises()
+  expect(page.get('dialog.drawer[open]').text()).toContain('该账号当前已停用，禁止授予系统授权')
+
+  // 3. 首次启用系统选择首位管理员，失败保留抽屉，成功提交 firstAdminId
+  mocks.api.mockResolvedValueOnce({
+    items: [{ id: siteId, systemKey: 'team', name: '团队', entryUrl: 'http://team.test/', status: 'DISABLED', version: 1, initialized: false }],
+  })
+  const sysPage = mount(IntegrationsPage, { props: { clients: false } })
+  await flushPromises()
+  mocks.api.mockResolvedValueOnce({ items: [usersList[1]] })
+  await sysPage.findAll('tbody button').find(b => b.text() === '启用')!.trigger('click')
+  await flushPromises()
+  await sysPage.get('dialog.drawer select').setValue(empId)
+  mocks.api.mockResolvedValueOnce(undefined).mockResolvedValueOnce({
+    items: [{ id: siteId, systemKey: 'team', name: '团队', entryUrl: 'http://team.test/', status: 'ENABLED', version: 2, initialized: true }],
+  })
+  const actPromise = sysPage.findAll('dialog.drawer button').find(b => b.text() === '启用并授权')!.trigger('click')
+  await flushPromises()
+  await sysPage.get('dialog[aria-labelledby="confirm-title"] button.danger').trigger('click')
+  await actPromise
+  await flushPromises()
+  expect(mocks.api).toHaveBeenCalledWith(`/admin/systems/${siteId}/status`, 'PUT',
+    { status: 'ENABLED', version: 1, firstAdminId: empId })
+
+  // 4. AuditPage 展示角色变更与成员状态协作详情
+  mocks.api.mockResolvedValueOnce({
+    items: [{
+      eventId: '202612270905030063', occurredAt: '2026-12-27T01:06:00Z', actorType: 'USER',
+      actorUserId: adminId, actorRef: null, action: 'ACCESS_CHANGE', targetType: 'ACCESS',
+      targetId: empId, result: 'SUCCESS', traceId: 'trace-63',
+      safeDetails: { systemKey: 'team', beforeRole: 'DEFAULT', afterRole: 'ADMIN', memberVersion: '3', enabled: false },
+    }],
+  })
+  const audit = mount(AuditPage)
+  await flushPromises()
+  await audit.get('tbody button').trigger('click')
+  await flushPromises()
+  expect(audit.get('dialog.drawer').text()).toContain('team · DEFAULT → ADMIN')
+  expect(audit.get('dialog.drawer').text()).toContain('team · 停用 · 版本 3')
 })

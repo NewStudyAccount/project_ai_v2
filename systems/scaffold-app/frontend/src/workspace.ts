@@ -7,11 +7,13 @@ export const pages = [
   { key:'permission', path:'/system/permissions', title:'权限目录', help:'查询权限来源、分配限制和关联接口。' },
   { key:'menu', path:'/system/menus', title:'菜单管理', help:'维护导航结构、注册页面和操作按钮。' },
   { key:'dictionary', path:'/system/dictionaries', title:'数据字典', help:'维护可复用选项，核对业务引用和变更记录。' },
+  { key:'home', path:'/home', title:'首页', help:'查看当前系统的可用功能。' },
+  { key:'profile', path:'/profile', title:'个人信息', help:'查看本人身份与授权。' },
   { key:'audit', path:'/system/audit', title:'操作审计', help:'按时间、对象和请求标识追溯管理操作。' },
 ] as const
 export type Page = typeof pages[number]
 export type Key = Page['key']
-export type StandardPage = Exclude<Page,{key:'dictionary'}>
+export type StandardPage = Exclude<Page,{key:'dictionary'|'home'|'profile'}>
 export type StandardKey = StandardPage['key']
 export interface Node {
   id: string; name:string; nodeType:'DIRECTORY'|'PAGE'|'BUTTON'; children:Node[]
@@ -98,9 +100,9 @@ export async function refresh(broadcast=false) {
     if (broadcast) notifications?.postMessage(data.policyVersion)
   } catch (error) {
     if (mine!==sequence) return
+    context.value=undefined
+    tabs.value=[]
     if (error instanceof ApiError && error.status===403) {
-      context.value=undefined
-      tabs.value=[]
       notice.value='本地访问已被停用，请联系管理员'
     } else notice.value=error instanceof Error?error.message:'暂时无法加载权限'
   }

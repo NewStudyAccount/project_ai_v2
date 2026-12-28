@@ -8,7 +8,7 @@ info:
     OAuth/OIDC 协议端点见接入契约。所有响应禁止缓存。
     本版移除账号激活与密码重置码流程，统一密码长度策略为 8 至 128 个字符，支持建号直设初始密码与管理员直接修改普通员工密码。
 servers:
-  - url: "https://auth.example.com"
+  - url: "http://localhost:8443"
 security:
   - {bearerAccessToken: []}
 paths:
@@ -173,7 +173,7 @@ paths:
       description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
     post:
       operationId: createUser
-      summary: 管理员创建立即可用（ACTIVE）的普通账号，设置初始密码并可选授予初始系统准入
+      summary: 管理员创建立即可用（ACTIVE）的普通账号，设置初始密码并可选授予初始系统角色
       requestBody:
         required: true
         content:
@@ -301,10 +301,12 @@ paths:
                 type: array
                 items:
                   type: object
-                  required: [system, granted, version]
+                  required: [system, granted, role, implicit, version]
                   properties:
                     system: {$ref: "#/components/schemas/System"}
                     granted: {type: boolean}
+                    role: {enum: [DEFAULT, ADMIN, null]}
+                    implicit: {type: boolean}
                     version: {$ref: "#/components/schemas/Version"}
         '400': {$ref: "#/components/responses/Error400"}
         '401': {$ref: "#/components/responses/Error401"}
@@ -319,7 +321,7 @@ paths:
       - {name: systemKey, in: path, required: true, schema: {type: string, minLength: 1}}
     put:
       operationId: setSystemAccess
-      summary: 为普通账号授予或撤销单一系统准入，禁止为停用账号授予准入
+      summary: 按系统设置内置角色，显式 null 撤销普通账号准入，中心管理员只能降至 DEFAULT
       requestBody:
         required: true
         content:
@@ -327,11 +329,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [granted, version]
+              required: [role, version]
               properties:
-                granted: {type: boolean}
+                role: {enum: [DEFAULT, ADMIN, null]}
                 version: {$ref: "#/components/schemas/Version"}
-            example: {granted: true, version: 0}
+            example: {role: DEFAULT, version: 0}
       responses:
         '204': {description: 已生效，刷新准入清单}
         '400': {$ref: "#/components/responses/Error400"}
@@ -387,7 +389,7 @@ paths:
                   minLength: 1
                   maxLength: 512
                   format: uri
-                  pattern: "^https://"
+                  pattern: "^http://"
       responses:
         '201':
           description: 已创建停用系统
@@ -440,7 +442,7 @@ paths:
                   minLength: 1
                   maxLength: 512
                   format: uri
-                  pattern: "^https://"
+                  pattern: "^http://"
                 version: {$ref: "#/components/schemas/Version"}
               minProperties: 2
       responses:
@@ -467,7 +469,16 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/StatusChange"}
+            schema:
+              type: object
+              required: [version, status]
+              additionalProperties: false
+              properties:
+                status: {enum: [ENABLED, DISABLED]}
+                version: {$ref: "#/components/schemas/Version"}
+                firstAdminId:
+                  description: 仅首次启用时必填的活动账号
+                  $ref: "#/components/schemas/RecordId"
       responses:
         '204': {description: 操作已完成，无响应体}
         '400': {$ref: "#/components/responses/Error400"}
@@ -567,7 +578,7 @@ paths:
                         minLength: 1
                         maxLength: 512
                         format: uri
-                        pattern: "^https://[^/?#*,@]+(?:/[^?#*,]*)?$"
+                        pattern: "^http://[^/?#*,@]+(?:/[^?#*,]*)?$"
                       uniqueItems: true
                       minItems: 1
                       maxItems: 10
@@ -770,6 +781,43 @@ paths:
         '503': {$ref: "#/components/responses/Error503"}
         default: {$ref: "#/components/responses/Error"}
       description: 要求中心 SPA 的访问令牌、center.admin 和当前管理员资格。
+  /oauth2/introspect:
+    post:
+      operationId: introspectBusinessToken
+      security:
+        - resourceClient: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: {type: string}
+                token_type_hint: {const: access_token}
+      responses:
+        '200':
+          description: 无效令牌仅返回 active=false
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - {type: object, required: [active], additionalProperties: false, properties: {active: {const: false}}}
+                  - type: object
+                    required: [active, iss, sub, aud, client_id, jti, scope, exp, system_role, access_version]
+                    properties:
+                      active: {const: true}
+                      system_role: {enum: [DEFAULT, ADMIN]}
+                      access_version: {$ref: "#/components/schemas/Version"}
+                      iss: {type: string}
+                      sub: {$ref: "#/components/schemas/RecordId"}
+                      aud: {type: array, items: {type: string}}
+                      client_id: {type: string}
+                      jti: {type: string}
+                      scope: {type: string}
+                      exp: {type: integer}
+        default: {description: OAuth 错误或服务不可用}
   /api/v1/directory/users:
     get:
       operationId: listDirectoryUsers
@@ -810,6 +858,64 @@ paths:
         default: {$ref: "#/components/responses/Error"}
       security:
         - {resourceClient: [], delegatedUser: []}
+  /api/v1/directory/users/roles:
+    post:
+      operationId: lookupSystemRoles
+      summary: 本站有效 ADMIN 与资源服务器双凭据，限已知主体，不返回人员资料
+      security:
+        - {resourceClient: [], delegatedUser: []}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userIds]
+              properties:
+                userIds: {type: array, uniqueItems: true, minItems: 1, maxItems: 100, items: {$ref: "#/components/schemas/RecordId"}}
+      responses:
+        '200':
+          description: 本系统角色与成员停用保护状态
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/RoleState"}}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
+  /api/v1/directory/users/availability:
+    post:
+      operationId: reportMemberAvailability
+      summary: 本站有效 ADMIN 与资源服务器双凭据，限已知主体，不返回人员资料
+      security:
+        - {resourceClient: [], delegatedUser: []}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [userId, enabled, memberVersion]
+              properties:
+                userId: {$ref: "#/components/schemas/RecordId"}
+                enabled: {type: boolean}
+                memberVersion: {type: string, pattern: '^[1-9][0-9]{0,18}$'}
+      responses:
+        '200':
+          description: 本系统角色与成员停用保护状态
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RoleState"}
+        '400': {$ref: "#/components/responses/Error400"}
+        '401': {$ref: "#/components/responses/Error401"}
+        '403': {$ref: "#/components/responses/Error403"}
+        '409': {$ref: "#/components/responses/Error409"}
+        '503': {$ref: "#/components/responses/Error503"}
+        default: {$ref: "#/components/responses/Error"}
   /api/v1/directory/users/batch:
     post:
       operationId: batchDirectoryUsers
@@ -849,17 +955,17 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: 仅接受中心 SPA 获取的 at+jwt 访问令牌，受众须包含 auth-center-api，范围须含 center.api。拒绝 ID Token 和刷新令牌。
-    centerSession: {type: apiKey, in: cookie, name: __Host-ac}
+    centerSession: {type: apiKey, in: cookie, name: ac-session}
     csrfHeader: {type: apiKey, in: header, name: X-CSRF-TOKEN}
     resourceClient:
       type: http
       scheme: basic
-      description: 已启用目录能力的资源服务器机密客户端，仅限服务端
+      description: 资源服务器机密客户端（仅限服务端；目录端点另须开启目录能力）
     delegatedUser:
       type: apiKey
       in: header
       name: X-User-Access-Token
-      description: 原始用户访问 JWT，必须获准 directory.read，不加 Bearer 前缀，禁止记录此请求头
+      description: 原始用户访问 JWT（不加 Bearer 前缀，禁止记录；目录端点须含 directory.read，角色与可用性协作端点须含 <systemKey>.api 且为本站有效 ADMIN）
   parameters:
     UserId: {name: userId, in: path, required: true, schema: {$ref: "#/components/schemas/RecordId"}}
     Cursor:
@@ -904,7 +1010,7 @@ components:
           minLength: 1
           maxLength: 512
           format: uri
-          pattern: "^https://"
+          pattern: "^http://"
         phone: {type: [string, "null"], minLength: 1, maxLength: 32}
         email: {type: [string, "null"], minLength: 1, maxLength: 254, format: email}
     AdminUser:
@@ -925,6 +1031,15 @@ components:
         disabled: {type: integer, minimum: 0}
         activeSessions: {type: integer, minimum: 0}
         enabledSystems: {type: integer, minimum: 0}
+    RoleState:
+      type: object
+      required: [userId, role, version, blocked, memberVersion]
+      properties:
+        userId: {$ref: "#/components/schemas/RecordId"}
+        role: {enum: [ADMIN, DEFAULT, null]}
+        version: {$ref: "#/components/schemas/Version"}
+        blocked: {type: boolean}
+        memberVersion: {type: string, pattern: '^(0|[1-9][0-9]{0,18})$'}
     CreateUserRequest:
       oneOf:
         - type: object
@@ -934,9 +1049,17 @@ components:
             username: {$ref: "#/components/schemas/Username"}
             displayName: {$ref: "#/components/schemas/DisplayName"}
             passwordMode: {const: GENERATED}
-            initialSystemKeys:
+            initialGrants:
               type: array
-              items: {type: string, minLength: 1, maxLength: 64}
+              maxItems: 100
+              description: 每个系统最多出现一次
+              items:
+                type: object
+                required: [systemKey, role]
+                additionalProperties: false
+                properties:
+                  systemKey: {type: string, minLength: 1, maxLength: 64}
+                  role: {enum: [DEFAULT, ADMIN]}
               uniqueItems: true
         - type: object
           additionalProperties: false
@@ -946,9 +1069,17 @@ components:
             displayName: {$ref: "#/components/schemas/DisplayName"}
             passwordMode: {const: MANUAL}
             password: {$ref: "#/components/schemas/PasswordInput"}
-            initialSystemKeys:
+            initialGrants:
               type: array
-              items: {type: string, minLength: 1, maxLength: 64}
+              maxItems: 100
+              description: 每个系统最多出现一次
+              items:
+                type: object
+                required: [systemKey, role]
+                additionalProperties: false
+                properties:
+                  systemKey: {type: string, minLength: 1, maxLength: 64}
+                  role: {enum: [DEFAULT, ADMIN]}
               uniqueItems: true
     UserCreated:
       type: object
@@ -993,6 +1124,8 @@ components:
       type: object
       required: [systemKey, name, entryUrl, status]
       properties:
+        role: {type: string, enum: [DEFAULT, ADMIN], description: 仅本人工作台入口返回}
+        implicit: {type: boolean, description: 仅本人工作台返回是否默认准入}
         systemKey:
           type: string
           minLength: 1
@@ -1005,7 +1138,7 @@ components:
           minLength: 1
           maxLength: 512
           format: uri
-          pattern: "^https://"
+          pattern: "^http://"
         status: {type: string, enum: [ENABLED, DISABLED]}
     Error:
       type: object
@@ -1021,6 +1154,7 @@ components:
             - NOT_FOUND
             - VERSION_CONFLICT
             - STATE_CONFLICT
+            - LAST_SYSTEM_ADMIN
             - DUPLICATE_KEY
             - PASSWORD_REJECTED
             - RATE_LIMITED
@@ -1047,7 +1181,7 @@ components:
           minLength: 1
           maxLength: 512
           format: uri
-          pattern: "^https://"
+          pattern: "^http://"
         phone: {type: [string, "null"], minLength: 1, maxLength: 32}
         email: {type: [string, "null"], minLength: 1, maxLength: 254, format: email}
         version: {$ref: "#/components/schemas/Version"}
@@ -1056,8 +1190,9 @@ components:
     SystemAdmin:
       type: object
       additionalProperties: false
-      required: [id, systemKey, name, entryUrl, status, version]
+      required: [id, systemKey, name, entryUrl, status, version, initialized]
       properties:
+        initialized: {type: boolean}
         id: {$ref: "#/components/schemas/RecordId"}
         systemKey:
           type: string
@@ -1071,7 +1206,7 @@ components:
           minLength: 1
           maxLength: 512
           format: uri
-          pattern: "^https://"
+          pattern: "^http://"
         status: {type: string, enum: [ENABLED, DISABLED]}
         version: {$ref: "#/components/schemas/Version"}
     SystemPage:
@@ -1103,7 +1238,7 @@ components:
             minLength: 1
             maxLength: 512
             format: uri
-            pattern: "^https://[^/?#*,@]+(?:/[^?#*,]*)?$"
+            pattern: "^http://[^/?#*,@]+(?:/[^?#*,]*)?$"
           uniqueItems: true
           minItems: 1
           maxItems: 10
@@ -1138,7 +1273,7 @@ components:
             minLength: 1
             maxLength: 512
             format: uri
-            pattern: "^https://"
+            pattern: "^http://"
         scopes: {type: array, items: {type: string, minLength: 1, maxLength: 100}}
         directoryEnabled: {type: boolean}
         status: {type: string, enum: [ENABLED, DISABLED]}

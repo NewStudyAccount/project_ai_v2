@@ -18,28 +18,38 @@ public class Grants implements Access {
         this.db=db; this.catalog=catalog; this.members=members;
     }
 
-    public Identity current(long memberId) {
+    public Identity current(long memberId,String systemRole) {
         var member=members.byId(memberId);
         check(member!=null && member.enabled(),403);
+        check("ADMIN".equals(systemRole) || "DEFAULT".equals(systemRole),503);
         Set<String> roles=new LinkedHashSet<>();
         List<Grant> grants=new ArrayList<>();
+        // 内置角色只取本次核验结果，成员绑定表中即使残留同名记录也没有提权作用。
         db.query("""
             SELECT r.id,r.code,r.module_code,p.code AS permission_code,g.scope_type,g.scope_target
-              FROM sys_member_role b JOIN sys_role r ON b.role_id=r.id AND r.enabled=1
-              LEFT JOIN sys_role_rule g ON r.id=g.role_id
+              FROM sys_role r
+              LEFT JOIN sys_role_rule g ON r.id=g.role_id AND r.code<>'ADMIN'
               LEFT JOIN sys_permission p ON p.code=g.permission_code AND p.lifecycle='ACTIVE'
-             WHERE b.member_id=? ORDER BY r.id,p.code
+             WHERE r.enabled=1 AND (
+                (r.role_type='SYSTEM' AND r.module_code='sys' AND r.code=?)
+                OR (r.role_type IN ('CUSTOM','MODULE') AND UPPER(r.code) NOT IN ('ADMIN','DEFAULT')
+                    AND EXISTS (SELECT 1 FROM sys_member_role b WHERE b.member_id=? AND b.role_id=r.id)))
+             ORDER BY r.id,p.code
             """,rs -> {
                 if (!catalog.enabled(rs.getString("module_code"))) return;
                 String role=rs.getString("code");
                 roles.add(role);
                 String code=rs.getString("permission_code");
-                if (code==null || !catalog.enabled(code)) return;
-                if (Catalog.ADMIN_ONLY.contains(code) && !"ADMIN".equals(role)) return;
-                if ("ADMIN".equals(role) && !(Catalog.ADMIN_ONLY.contains(code) || code.startsWith("sys.") && catalog.query(code))) return;
+                if (code==null || !catalog.enabled(code) || Catalog.ADMIN_ONLY.contains(code)) return;
                 var scope=new Scope(rs.getString("scope_type"),rs.getString("scope_target"));
                 if (catalog.valid(code,scope)) grants.add(new Grant(code,rs.getString("id"),role,scope));
-            },memberId);
+            },systemRole,memberId);
+        check(roles.contains(systemRole),503);
+        if ("ADMIN".equals(systemRole)) {
+            var roleId=db.queryForObject("SELECT id FROM sys_role WHERE code='ADMIN'",String.class);
+            for (var code:catalog.activePermissions(db))
+                grants.add(new Grant(code,roleId,"ADMIN",new Scope("ALL","")));
+        }
         return new Identity(memberId,roles,grants);
     }
 

@@ -1,6 +1,5 @@
 package com.projectai.authcenter.modules.protocol;
 
-import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
 
@@ -27,7 +26,7 @@ public class SigningKeys {
                        @Value("${AUTH_SIGNING_KID:}") String active) throws Exception {
         this.issuer=props.issuer().toString();
         this.active=active;
-        keys=file.isBlank()? new JWKSet():JWKSet.load(Path.of(file).toFile());
+        keys=file.isBlank()? new JWKSet():JWKSet.load(CenterProperties.runtimeFile(file).toFile());
         Set<String> kids=new HashSet<>();
         for (var key:keys.getKeys()) {
             if (!(key instanceof RSAKey rsa) || rsa.size()<2048 || key.getKeyID()==null ||

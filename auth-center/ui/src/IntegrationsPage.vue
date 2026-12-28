@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { api, message, type Client, type Entry, type Page, type Site } from './api'
+import { api, message, type AdminUser, type Client, type Entry, type Page, type Site } from './api'
 import { usePage } from './usePage'
 import ConfirmAction from './ConfirmAction.vue'
 import ListFooter from './ListFooter.vue'
@@ -71,8 +71,8 @@ async function edit(row: Site | Client | null) {
 function validCallback(value: string) {
   try {
     const url = new URL(value)
-    return value.startsWith('https://') && value.length <= 512 && !/[?#*,\s]/.test(value)
-      && !url.username && !url.password && url.port !== '0'
+    return /^http:\/\/[^/?#*,@\\]+(?:\/.*)?$/.test(value) && value.length <= 512 && !/[?#*,\s]/.test(value)
+      && !value.includes('\\') && !/\/\.{1,2}(\/|$)/.test(value) && !url.username && !url.password && url.port !== '0'
   } catch { return false }
 }
 
@@ -84,7 +84,7 @@ async function save() {
     const redirectUris = callbacks.value.split('\n').map(s => s.trim()).filter(Boolean)
     if (purpose.value === 'SYSTEM_SPA' && (!redirectUris.length || redirectUris.length > 10 ||
       !redirectUris.every(validCallback) || new Set(redirectUris).size !== redirectUris.length)) {
-      drawerError.value = '请填写 1 至 10 个不同的 HTTPS 回调，不能带查询参数、片段、通配符或逗号。'
+      drawerError.value = '请填写 1 至 10 个不同的 HTTP 回调，不能带查询参数、片段、通配符或逗号。'
       return
     }
     if (row && purpose.value === 'SYSTEM_SPA' && !await confirm.value?.ask('更新 ' + key.value +
@@ -108,7 +108,38 @@ async function save() {
   }, row ? '配置已更新。' : '登记成功，当前为停用状态。')
 }
 
+const activating = ref<Site>()
+const candidates = ref<AdminUser[]>([])
+const firstAdminId = ref('')
+async function activate() {
+  const row = activating.value
+  const user = candidates.value.find(item => item.id === firstAdminId.value)
+  if (!row || !user || busy.value || !await confirm.value?.ask(
+    `启用「${row.name}」并授予 ${user.displayName}（${user.username}）该系统全部功能和数据权限。`, '启用并授权')) return
+  await change(async () => {
+    await api(base + '/' + row.id + '/status', 'PUT',
+      { status: 'ENABLED', version: row.version, firstAdminId: user.id })
+    activating.value = undefined
+  })
+}
+
 async function toggle(row: Client | Site) {
+  if ('systemKey' in row && !row.initialized && row.status === 'DISABLED') {
+    busy.value = true
+    candidates.value = []
+    firstAdminId.value = ''
+    try {
+      let url = '/admin/users?status=ACTIVE&limit=100'
+      while (url) {
+        const result = await api<Page<AdminUser>>(url)
+        candidates.value.push(...result.items)
+        url = result.nextCursor ? '/admin/users?status=ACTIVE&limit=100&cursor=' + encodeURIComponent(result.nextCursor) : ''
+      }
+      activating.value = row
+    } catch (e) { error.value = message(e) }
+    finally { busy.value = false }
+    return
+  }
   const status: Entry['status'] = row.status === 'ENABLED' ? 'DISABLED' : 'ENABLED'
   const title = 'clientId' in row ? row.clientId : row.name
   const disabling = status === 'DISABLED'
@@ -207,6 +238,19 @@ function copySecret() {
     <ListFooter v-bind="{ busy, error, success, cursor, next, empty: !rows.length }" @page="page" @reload="load()" />
   </section>
 
+  <SideDrawer :open="!!activating" title="首次启用系统" @close="activating = undefined">
+    <p>{{ activating?.name }} 首次启用时必须指定一名系统管理员。</p>
+    <label>首位系统管理员
+      <select v-model="firstAdminId" required>
+        <option value="">请选择有效账号</option>
+        <option v-for="user in candidates" :key="user.id" :value="user.id">{{ user.displayName }}（{{ user.username }}）</option>
+      </select>
+    </label>
+    <template #footer>
+      <button type="button" @click="activating = undefined">取消</button>
+      <button type="button" class="primary" :disabled="busy || !firstAdminId" @click="activate">启用并授权</button>
+    </template>
+  </SideDrawer>
   <SideDrawer :open="editing !== undefined" :title="editing ? '编辑配置' : (clients ? '登记客户端' : '登记系统')" @close="editing = undefined">
     <form id="integration-form" class="sheet" style="border:0;padding:0" @submit.prevent="save">
       <label>{{ clients ? '客户端 ID' : '系统标识' }}
@@ -227,14 +271,14 @@ function copySecret() {
           </select>
         </label>
         <label v-if="purpose === 'SYSTEM_SPA'">已核验归属的回调地址（每行一个）
-          <textarea v-model="callbacks" rows="3" required placeholder="https://应用域名/oauth/callback"></textarea>
+          <textarea v-model="callbacks" rows="3" required placeholder="http://应用域名/oauth/callback"></textarea>
         </label>
         <label class="check"><input v-model="directory" type="checkbox">允许读取用户目录</label>
         <small v-if="purpose === 'SYSTEM_SPA'" class="mono">申请范围：{{ scopes.join(' ') }}</small>
       </template>
       <template v-else>
         <label>系统名称<input v-model.trim="name" maxlength="100" required></label>
-        <label>已核验归属的入口地址<input v-model.trim="entry" type="url" maxlength="512" pattern="https://.*" required></label>
+        <label>已核验归属的入口地址<input v-model.trim="entry" type="url" maxlength="512" pattern="http://.*" required></label>
       </template>
       <p v-if="drawerError" role="alert">{{ drawerError }}</p>
     </form>

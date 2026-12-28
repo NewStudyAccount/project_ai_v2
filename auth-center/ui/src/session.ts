@@ -27,10 +27,12 @@ interface Flow {
 }
 
 function options() {
-  return { signal: AbortSignal.timeout(10000) }
+  return { signal: AbortSignal.timeout(10000), [oauth.allowInsecureRequests]: true }
 }
 
 async function discover() {
+  if (!origin.startsWith('http://')) throw new Error('请通过已登记的 HTTP 入口登录。')
+  if (!globalThis.crypto?.subtle) throw new Error('当前浏览器环境不支持 Web Crypto，请使用本机 localhost 入口。')
   if (metadata) return metadata
   const issuer = new URL(origin)
   const result = await oauth.processDiscoveryResponse(issuer, await oauth.discoveryRequest(issuer, options()))
@@ -150,7 +152,7 @@ export function generation() { return epoch }
 export async function signOut() {
   const token = await getLoginToken()
   const response = await fetch('/api/v1/logout', {
-    method: 'POST', headers: { 'X-CSRF-TOKEN': token }, redirect: 'error', mode: 'same-origin', ...options(),
+    method: 'POST', headers: { 'X-CSRF-TOKEN': token }, redirect: 'error', mode: 'same-origin', signal: AbortSignal.timeout(10000),
   })
   if (response.status !== 204) throw new Error('退出未确认，请重试。')
   finish('当前浏览器已退出。', true)

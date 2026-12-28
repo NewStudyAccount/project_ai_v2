@@ -16,6 +16,24 @@ record Inputs(JsonNode body) {
         return value;
     }
 
+    String systemRole() {
+        require(body.has("role"));
+        return body.get("role").isNull()?null:com.projectai.authcenter.modules.access.Access.role(text("role"));
+    }
+
+    Map<String,String> initialGrants() {
+        if (!body.has("initialGrants")) return Map.of();
+        var entries=body.get("initialGrants");
+        require(entries.isArray() && entries.size()<=100);
+        var grants=new TreeMap<String,String>();
+        for (var node:entries) {
+            var input=only(node,"systemKey","role");
+            var role=input.systemRole();
+            require(role!=null && grants.put(input.text("systemKey"),role)==null);
+        }
+        return grants;
+    }
+
     String text(String key) {
         var value = body.path(key);
         require(value.isTextual() && !value.asText().isBlank());

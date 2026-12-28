@@ -56,6 +56,11 @@ public class Roles {
             """,(rs,n) -> new Rule(rs.getString(1),rs.getString(2),rs.getString(3)),id);
     }
 
+    public List<Rule> displayedRules(Role role) {
+        return "ADMIN".equals(role.code()) ? catalog.activePermissions(db).stream()
+                .map(code->new Rule(code,"ALL","")).toList() : rules(localId(role.id()));
+    }
+
     private Role locked(String id) {
         long roleId=localId(id);
         check(!db.queryForList("SELECT id FROM sys_role WHERE id=? FOR UPDATE",roleId).isEmpty(),404);
@@ -70,7 +75,7 @@ public class Roles {
         List<Long> extraRoles=copy ? List.of(localId(input.sourceId())) : List.of();
         return changes.write(actor,"sys.role.write","role.create","role","new",input.reason(),extraRoles,() -> {
             check(required(input.code(),64).matches("[a-zA-Z][a-zA-Z0-9_-]{0,63}") &&
-                input.code().equals(input.code().strip()) && !"ADMIN".equalsIgnoreCase(input.code()),400);
+                input.code().equals(input.code().strip()) && !Catalog.builtin(input.code()),400);
             String name=required(input.name(),80);
             check(input.description()==null || input.description().length()<=255,400);
             List<Rule> source=List.of();
@@ -128,9 +133,14 @@ public class Roles {
         }
         final long[] reserved=preallocated;
         return changes.write(actor,"sys.role.grant","role.rules","role",id,reason,List.of(roleId),() -> {
-            long version=number(locked(id).version());
+            var target=role(id);
+            boolean initial="DEFAULT".equals(target.code()) && "SYSTEM".equals(target.roleType());
+            check(initial || "CUSTOM".equals(target.roleType()),403);
+            long version=number(target.version());
             match(etag,version);
             check(wanted!=null && wanted.stream().noneMatch(Objects::isNull),400);
+            if (initial) check(wanted.stream().map(Rule::permissionCode).collect(java.util.stream.Collectors.toSet())
+                    .containsAll(Catalog.BASE),400);
             var before=rules(roleId);
             replace(roleId,wanted,reserved);
             db.update("UPDATE sys_role SET row_version=row_version+1,updated_at=UTC_TIMESTAMP(6) WHERE id=?",roleId);

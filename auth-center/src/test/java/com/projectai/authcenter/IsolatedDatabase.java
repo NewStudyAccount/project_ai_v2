@@ -24,7 +24,6 @@ public final class IsolatedDatabase {
         if (name == null || !name.matches("ac_it_[a-z0-9_]+") ||
                 db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",
                         Integer.class) != 0) throw new IllegalStateException("需要独立 ac_it_ 空库");
-        script(source, "schema.sql");
         runInit(source);
         return source;
     }
@@ -40,15 +39,15 @@ public final class IsolatedDatabase {
             try (var ps = conn.prepareStatement("""
                     SET @init_admin_login='admin', @init_admin_display_name='系统管理员',
                         @init_admin_password_hash=?, @init_center_client_id='center-web',
-                        @init_center_redirect_uri='https://auth.example.test/oauth/callback'
+                        @init_center_redirect_uri='http://auth.example.test/oauth/callback'
                     """)) {
                 ps.setString(1, TEST_ADMIN_HASH);
                 ps.execute();
             }
             ScriptUtils.executeSqlScript(conn, new EncodedResource(
-                    new FileSystemResource("../docs/auth-center/backend/init.sql"), StandardCharsets.UTF_8));
+                    new FileSystemResource("../docs/auth-center/backend/init-v3.sql"), StandardCharsets.UTF_8));
         } catch (Exception e) {
-            throw new IllegalStateException("执行 init.sql 失败", e);
+            throw new IllegalStateException("执行 init-v3.sql 失败", e);
         }
     }
 }

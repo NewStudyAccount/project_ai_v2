@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 @EnabledIfEnvironmentVariable(named = "AC_TEST_CENTER_URL", matches = "jdbc:mysql://.+")
 @SpringBootTest(properties = {
-        "auth-center.issuer=https://auth.example.test", "server.ssl.enabled=false",
+        "auth-center.issuer=http://auth.example.test", "AUTH_AVATAR_ORIGINS=http://avatar.test",
         "spring.sql.init.mode=never",
         "spring.datasource.url=${AC_TEST_CENTER_URL}", "spring.datasource.username=${AC_TEST_MYSQL_USER}",
         "spring.datasource.password=${AC_TEST_MYSQL_PASSWORD:}", "spring.data.redis.host=${AC_TEST_REDIS_HOST}",
@@ -63,7 +63,7 @@ class CenterIntegrationTest {
     private String adminJwt, readerJwt, teamJwt;
 
     private static final String FORM = "application/x-www-form-urlencoded";
-    private static final String CALLBACK = "https://team.example.test/cb";
+    private static final String CALLBACK = "http://team.example.test/cb";
     private static final String SCOPES = "openid profile team.api directory.read";
     private static final String API = "/api/v1", ADMIN = API + "/admin", ME = API + "/me", USERS = ADMIN + "/users";
     private final String verifier = Fingerprints.secret();
@@ -153,8 +153,9 @@ class CenterIntegrationTest {
 
     @Test @Order(4) void twoStateLifecycleAndAdminSetPassword() {
         String actor = run(() -> users.search(null, null, true, "", 10).getFirst()).id();
-        var site = run(() -> access.create("sample", "示例", "https://sample.example.test/"));
-        var created = changes.create(actor, "employee", "测试员工", "GENERATED", null, List.of("sample"));
+        var site = run(() -> access.create("sample", "示例", "http://sample.example.test/"));
+        run(() -> { access.status(site.id(),"ENABLED"); access.status(site.id(),"DISABLED"); return true; });
+        var created = changes.create(actor, "employee", "测试员工", "GENERATED", null, Map.of("sample","DEFAULT"));
         String id = created.user().id();
         String initialPwd = created.initialPassword();
         assertThat(initialPwd).isNotBlank();
@@ -186,7 +187,7 @@ class CenterIntegrationTest {
         changes.status(actor, id, "DISABLED", adminSet.version());
         assertThatThrownBy(() -> run(() -> users.authenticate("employee", adminSet.generatedPassword())))
                 .hasMessage("AUTHENTICATION_FAILED");
-        assertThatThrownBy(() -> changes.grant(actor, id, "sample", true, 2)).hasMessage("STATE_CONFLICT");
+        assertThatThrownBy(() -> changes.grant(actor, id, "sample", "DEFAULT", 2)).hasMessage("STATE_CONFLICT");
         assertThat(run(() -> access.lockGrant(id, site)).granted()).isFalse();
 
         changes.status(actor, id, "ACTIVE", adminSet.version() + 1);
@@ -199,22 +200,29 @@ class CenterIntegrationTest {
         op("center", "center-web");
         var admin = run(() -> users.search(null, null, true, "", 10).getFirst());
         String actor = admin.id();
-        String site = run(() -> access.create("team", "团队", "https://team.example.test")).id();
-        assertThatThrownBy(() -> registration.siteStatus(actor, site, 1, "ENABLED")).hasMessage("STATE_CONFLICT");
-        List<String> urls = List.of("https://team.example.test/cb");
+        String site = run(() -> access.create("team", "团队", "http://team.example.test")).id();
+        assertThatThrownBy(() -> registration.siteStatus(actor, site, 1, "ENABLED", actor)).hasMessage("STATE_CONFLICT");
+        List<String> urls = List.of("http://team.example.test/cb");
         List<String> scopes = List.of("openid", "profile", "team.api", "directory.read");
-        assertThatThrownBy(() -> registration.create(actor, site, "a", "SYSTEM_SPA", List.of("https://bad.test/*"), scopes, null))
+        assertThatThrownBy(() -> registration.create(actor, site, "a", "SYSTEM_SPA", List.of("http://bad.test/*"), scopes, null))
                 .hasMessage("INVALID_REQUEST");
         assertThatThrownBy(() -> registration.create(actor, site, "a", "SYSTEM_SPA", urls, List.of("openid", "profile", "bad.api"), null))
                 .hasMessage("INVALID_REQUEST");
+        assertThatThrownBy(() -> registration.create(actor, site, "a", "SYSTEM_SPA", List.of("https://team.example.test/cb"), scopes, null))
+                .hasMessage("INVALID_REQUEST");
         var spa = registration.create(actor, site, "team-web", "SYSTEM_SPA", urls, scopes, null);
         assertThat(spa.client().enabled()).isFalse();
+        assertThat(spa.client().origin("http://team.example.test")).isTrue();
+        assertThat(spa.client().origin("https://team.example.test")).isFalse();
+        assertThat(spa.client().origin("http://team.example.test:9999")).isFalse();
         assertThatThrownBy(() -> registration.create(actor, site, "team-web", "SYSTEM_SPA", urls, scopes, null)).hasMessage("DUPLICATE_KEY");
         assertThatThrownBy(() -> registration.create(actor, site, "other", "SYSTEM_SPA", urls, scopes, null)).isInstanceOf(DuplicateKeyException.class);
         assertThatThrownBy(() -> run(() -> clients.external("other"))).hasMessage("NOT_FOUND");
         var server = registration.create(actor, site, "team-service", "RESOURCE_SERVER", null, null, true);
         for (var app : List.of(spa, server)) registration.change(actor, app.client().id(), 1, "ENABLED", null, null, null, false);
-        registration.siteStatus(actor, site, 1, "ENABLED");
+        assertThatThrownBy(() -> registration.siteStatus(actor,site,1,"ENABLED",null)).hasMessage("INVALID_REQUEST");
+        registration.siteStatus(actor, site, 1, "ENABLED", actor);
+        assertThatThrownBy(() -> changes.grant(actor,actor,"team","DEFAULT",1)).hasMessage("LAST_SYSTEM_ADMIN");
         String id = server.client().id();
         assertThatThrownBy(() -> registration.change(actor, id, 2, "DISABLED", null, null, null, false)).hasMessage("STATE_CONFLICT");
         var fresh = registration.change(actor, id, 2, null, null, null, null, true);
@@ -225,19 +233,21 @@ class CenterIntegrationTest {
         assertThat(json.valueToTree(run(() -> clients.page("", 10))).toString()).doesNotContain("clientSecret", "securityVersion", "center-web");
 
         readerPassword = passwords.generate();
-        var reader = changes.create(actor, "Reader", "读者", "MANUAL", readerPassword, List.of("team")).user();
+        var reader = changes.create(actor, "Reader", "读者", "MANUAL", readerPassword, Map.of("team","DEFAULT")).user();
         readerId = reader.id();
-        changes.grant(actor, readerId, "team", true, 1);
-        assertThatThrownBy(() -> changes.grant(actor, readerId, "team", true, 0)).hasMessage("VERSION_CONFLICT");
-        changes.grant(actor, readerId, "team", false, 1);
-        changes.grant(actor, readerId, "team", true, 2);
+        changes.grant(actor, readerId, "team", "DEFAULT", 1);
+        assertThatThrownBy(() -> changes.grant(actor, readerId, "team", "DEFAULT", 0)).hasMessage("VERSION_CONFLICT");
+        changes.grant(actor, readerId, "team", null, 1);
+        changes.grant(actor, readerId, "team", "DEFAULT", 2);
         assertThat(run(() -> access.lockGrant(readerId, access.lock(site))).version()).isEqualTo(3);
     }
 
     @Test @Order(6) void keys(@Autowired com.projectai.authcenter.modules.protocol.SigningKeys keys) throws Exception {
         var now = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        assertThat(keys.issuer()).isEqualTo("http://auth.example.test");
         var audience = List.of("team-api", keys.issuer() + "/userinfo");
         String jwt = keys.sign("sample", audience, now, now.plusSeconds(600), "team-web", "team.api", null);
+        assertThat(keys.verify(jwt, now).getIssuer()).isEqualTo(keys.issuer());
         assertThat(keys.verify(jwt, now.plusSeconds(599)).getAudience()).isEqualTo(audience);
         assertThatThrownBy(() -> keys.verify(jwt, now.plusSeconds(600))).hasMessage("INVALID_TOKEN");
         assertThatThrownBy(() -> keys.verify(jwt, now.minusSeconds(1))).hasMessage("INVALID_TOKEN");
@@ -246,17 +256,17 @@ class CenterIntegrationTest {
         assertThat(json.valueToTree(keys.publicKeys()).path("keys").get(0).properties())
                 .extracting(Map.Entry::getKey).contains("kid", "n", "e").doesNotContain("d", "p", "q", "dp", "dq", "qi");
         assertThat(mvc.perform(get("/.well-known/openid-configuration")).andReturn().getResponse().getContentAsString())
-                .contains("https://auth.example.test/oauth2/jwks", "S256");
+                .contains("http://auth.example.test/oauth2/jwks", "S256");
     }
 
     MockHttpServletResponse send(MockHttpServletRequestBuilder request, int expected) throws Exception {
-        return mvc.perform(request.secure(true)).andExpect(status().is(expected)).andReturn().getResponse();
+        return mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse();
     }
 
     Cookie cookie(MockHttpServletResponse response) {
         String header = response.getHeader("Set-Cookie");
-        assertThat(header != null && header.startsWith("__Host-ac=")).isTrue();
-        return new Cookie("__Host-ac", header.substring(10, header.indexOf(';')));
+        assertThat(header != null && header.startsWith("ac-session=")).isTrue();
+        return new Cookie("ac-session", header.substring("ac-session=".length(), header.indexOf(';')));
     }
 
     Cookie login(String user, String password) throws Exception {
@@ -278,9 +288,12 @@ class CenterIntegrationTest {
                             .get("token").asText()), i < 5 ? 401 : 429);
             if (i == 5) assertThat(result.getHeader("Retry-After")).isNotEmpty();
         }
+        // 会话到期由 JVM 计算，数据库的 UTC_TIMESTAMP 可能来自另一台主机。
+        long earliest = java.time.Instant.now().getEpochSecond() + 28800;
         readerCookie = login("reader", readerPassword);
-        assertThat(sql.queryForObject("SELECT TIMESTAMPDIFF(SECOND,created_at,expires_at) FROM ac_sso_session WHERE user_id=?",
-                Long.class, readerId)).isBetween(28795L, 28800L);
+        long latest = java.time.Instant.now().getEpochSecond() + 28800;
+        assertThat(sql.queryForObject("SELECT UNIX_TIMESTAMP(expires_at) FROM ac_sso_session WHERE user_id=?",
+                Long.class, readerId)).isBetween(earliest, latest);
     }
 
     MockHttpServletRequestBuilder authorize(String state, String callback) {
@@ -332,7 +345,7 @@ class CenterIntegrationTest {
         assertThat(send(get("/oauth2/authorize").param("flowId", two).cookie(after), 302)
                 .getHeader("Location").endsWith("state=second")).isTrue();
         send(get("/oauth2/authorize").param("flowId", one).cookie(after), 400);
-        assertThat(send(authorize("bad", "https://invalid.test/"), 400).getHeader("Location")).isNull();
+        assertThat(send(authorize("bad", "http://invalid.test/"), 400).getHeader("Location")).isNull();
     }
 
     @Test @Order(9) void tokens() throws Exception {
@@ -406,7 +419,8 @@ class CenterIntegrationTest {
         assertThat(active(b.get("access_token").asText())).isFalse();
         assertThat(active(c.get("access_token").asText())).isTrue();
         var csrf = body(get("/api/v1/csrf").cookie(third), 200).get("token").asText();
-        send(post("/api/v1/logout").cookie(third).header("X-CSRF-TOKEN", csrf), 204);
+        var logout = send(post("/api/v1/logout").cookie(third).header("X-CSRF-TOKEN", csrf), 204);
+        assertThat(logout.getHeader("Set-Cookie")).startsWith("ac-session=").contains("Max-Age=0").doesNotContain("Secure");
         assertThat(active(c.get("access_token").asText())).isFalse();
         assertThat(sql.queryForObject("SELECT COUNT(*) FROM ac_session_cleanup", Integer.class)).isZero();
     }
@@ -448,7 +462,7 @@ class CenterIntegrationTest {
     }
 
     String center(Cookie session) throws Exception {
-        String callback = "https://auth.example.test/oauth/callback";
+        String callback = "http://auth.example.test/oauth/callback";
         var response = send(get("/oauth2/authorize").cookie(session).param("client_id", "center-web")
                 .param("redirect_uri", callback).param("response_type", "code").param("scope", "openid profile center.api center.admin")
                 .param("state", "state").param("nonce", Fingerprints.secret()).param("code_challenge_method", "S256")
@@ -462,7 +476,12 @@ class CenterIntegrationTest {
     com.fasterxml.jackson.databind.JsonNode api(String jwt, MockHttpServletRequestBuilder req, int status, Object... data) throws Exception {
         req.header("Authorization", "Bearer " + jwt);
         if (data.length > 0) req.contentType("application/json").content(json.writeValueAsBytes(data[0]));
-        var res = send(req, status);
+        var exchange = mvc.perform(req).andExpect(status().is(status)).andReturn();
+        var res = exchange.getResponse();
+        if (status == 204 && Set.of(ME + "/password", ME + "/sessions").contains(exchange.getRequest().getRequestURI())) {
+            assertThat(res.getHeader("Set-Cookie")).startsWith("ac-session=").contains("Max-Age=0", "HttpOnly", "SameSite=Lax", "Path=/")
+                    .doesNotContain("Secure", "Domain=");
+        }
         if (status == 204) assertThat(res.getContentAsByteArray()).isEmpty();
         var result = json.readTree(res.getContentAsByteArray());
         if (status >= 400) assertThat(result.path("traceId").asText()).isEqualTo(res.getHeader("X-Request-Id"));
@@ -490,7 +509,10 @@ class CenterIntegrationTest {
         long version = me.get("user").get("version").asLong();
         api(readerJwt, patch(ME), 400, Map.of("version", version, "isAdmin", true));
         var update = Map.of("version", version, "displayName", "新读者");
-        api(readerJwt, patch(ME), 200, update);
+        for (var invalid : List.of("https://avatar.test/a", "http://avatar.test.evil/a")) {
+            api(readerJwt, patch(ME), 400, Map.of("version", version, "avatarUrl", invalid));
+        }
+        api(readerJwt, patch(ME), 200, Map.of("version", version, "displayName", "新读者", "avatarUrl", "http://avatar.test/a"));
         api(readerJwt, patch(ME), 409, update);
         assertThat(body(get("/userinfo").header("Authorization", "Bearer " + teamJwt), 200).get("name").asText()).isEqualTo("新读者");
 
@@ -506,7 +528,7 @@ class CenterIntegrationTest {
 
         // 建号即 ACTIVE + 一次性初始密码 + 初始准入
         var profile = Map.of("username", "newperson", "displayName", "新员工",
-                "passwordMode", "GENERATED", "initialSystemKeys", List.of("team"));
+                "passwordMode", "GENERATED", "initialGrants", List.of(Map.of("systemKey","team","role","DEFAULT")));
         var created = api(adminJwt, post(USERS), 201, profile);
         String id = created.get("user").get("id").asText();
         String generatedInitial = created.get("initialPassword").asText();
@@ -568,7 +590,7 @@ class CenterIntegrationTest {
     @Test @Order(15) void directoryApi() throws Exception {
         String url = API + "/directory/users";
         var items = body(directory(get(url)), 200).get("items");
-        assertThat(items.size()).isOne();
+        assertThat(items.size()).isEqualTo(2);
         assertThat(items.get(0).size()).isEqualTo(2);
         assertThat(body(directory(get(url + "/" + readerId)), 200).get("id").asText()).isEqualTo(readerId);
         send(directory(get(url + "/202612270905030042")), 404);
@@ -588,7 +610,7 @@ class CenterIntegrationTest {
 
     @Test @Order(16) void registrationApi() throws Exception {
         String systems = ADMIN + "/systems", apps = ADMIN + "/clients";
-        var site = api(adminJwt, post(systems), 201, Map.of("systemKey", "desk", "name", "办公", "entryUrl", "https://desk.test/"));
+        var site = api(adminJwt, post(systems), 201, Map.of("systemKey", "desk", "name", "办公", "entryUrl", "http://desk.test/"));
         String id = site.get("id").asText(), base = systems + "/" + id;
         assertThat(api(adminJwt, get(systems).param("q", "desk").param("status", "DISABLED"), 200).get("items").size()).isOne();
         api(adminJwt, get(base), 200);
@@ -596,7 +618,7 @@ class CenterIntegrationTest {
         api(adminJwt, post(apps), 400, Map.of("clientId", "invalid-input", "purpose", "RESOURCE_SERVER",
                 "systemId", Long.parseLong(id)));
         var spa = api(adminJwt, post(apps), 201, Map.of("clientId", "desk-ui", "purpose", "SYSTEM_SPA", "systemId", id,
-                "redirectUris", List.of("https://desk.test/cb"), "scopes", List.of("openid", "profile", "desk.api")));
+                "redirectUris", List.of("http://desk.test/cb"), "scopes", List.of("openid", "profile", "desk.api")));
         var server = api(adminJwt, post(apps), 201, Map.of("clientId", "desk-server", "purpose", "RESOURCE_SERVER", "systemId", id));
         assertThat(server.has("clientSecret")).isTrue();
         String item = apps + "/" + server.get("client").get("id").asText();
@@ -607,7 +629,7 @@ class CenterIntegrationTest {
         assertThat(rotated.has("clientSecret")).isTrue();
         api(adminJwt, put(item + "/status"), 204, Map.of("version", 3, "status", "ENABLED"));
         api(adminJwt, put(apps + "/" + spa.get("client").get("id").asText() + "/status"), 204, Map.of("version", 1, "status", "ENABLED"));
-        api(adminJwt, put(base + "/status"), 204, Map.of("version", 2, "status", "ENABLED"));
+        api(adminJwt, put(base + "/status"), 204, Map.of("version", 2, "status", "ENABLED", "firstAdminId", api(adminJwt,get(ME),200).path("user").path("id").asText()));
         String basic = "Basic " + Base64.getEncoder().encodeToString(("desk-server:" + rotated.get("clientSecret").asText())
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         assertThat(body(post("/oauth2/introspect").contentType(FORM).param("token", teamJwt)
@@ -690,14 +712,14 @@ class CenterIntegrationTest {
             var exchange = pool.submit(() -> { start.await(5, TimeUnit.SECONDS); return mvc.perform(exchange(pending, verifier)).andReturn().getResponse(); });
             var refresh = pool.submit(() -> { start.await(5, TimeUnit.SECONDS); return mvc.perform(refresh(raw)).andReturn().getResponse(); });
             var deny = pool.submit(() -> { start.await(5, TimeUnit.SECONDS); return api(adminJwt, put(USERS + "/" + readerId + "/access/team"),
-                    204, Map.of("version", 3, "granted", false)); });
+                    204, json.createObjectNode().put("version",3).putNull("role")); });
             deny.get(10, TimeUnit.SECONDS);
             for (var reply : List.of(exchange.get(10, TimeUnit.SECONDS), refresh.get(10, TimeUnit.SECONDS))) {
                 assertThat(reply.getStatus()).isIn(400, 200);
                 if (reply.getStatus() == 200) assertThat(active(json.readTree(reply.getContentAsByteArray()).get("access_token").asText())).isFalse();
             }
         }
-        api(adminJwt, put(USERS + "/" + readerId + "/access/team"), 204, Map.of("version", 4, "granted", true));
+        api(adminJwt, put(USERS + "/" + readerId + "/access/team"), 204, Map.of("version", 4, "role", "DEFAULT"));
         send(exchange(pending, verifier), 400);
         send(refresh(raw), 400);
         assertThat(active(current.get("access_token").asText())).isFalse();
@@ -718,7 +740,7 @@ class CenterIntegrationTest {
                 assertThat(seen.add(id)).as(table).isTrue();
             }
         }
-        assertThatThrownBy(() -> changes.grant("202612270905030042", readerId, "team", true, 1))
+        assertThatThrownBy(() -> changes.grant("202612270905030042", readerId, "team", "DEFAULT", 1))
                 .isInstanceOf(Problem.class);
     }
 }

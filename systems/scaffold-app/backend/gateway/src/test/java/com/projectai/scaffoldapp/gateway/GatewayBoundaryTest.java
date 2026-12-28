@@ -15,7 +15,7 @@ class GatewayBoundaryTest {
     @Test void forwardOrReject() {
         var redis = mock(ReactiveStringRedisTemplate.class);
         when(redis.execute(any(RedisScript.class),anyList())).thenReturn(Flux.just(1L),Flux.just(2L),Flux.just(1L));
-        var filter = new GatewayBoundary(redis,"local","https://localhost:5174",1);
+        var filter = new GatewayBoundary(redis,"local","http://localhost:5174",1);
         var request = MockServerHttpRequest.get("/api/scaffold-app/v1/system/me")
             .header("X-Request-Id","trace").header("X-User-Id","forged").header("Authorization","Bearer test").build();
         filter.filter(MockServerWebExchange.from(request), e -> {

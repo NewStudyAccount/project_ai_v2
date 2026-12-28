@@ -32,17 +32,11 @@ server:
   address: 127.0.0.1
   forward-headers-strategy: none
   port: 8443
-  ssl:
-    enabled: true
-    key-store: C:/Users/QJJ/.gemini/antigravity/brain/d12babf7-58ae-427f-9cd8-725ea6f90762/scratch/local-run/localhost.p12
-    key-store-type: PKCS12
-    key-store-password: local-tls-only
-    key-alias: auth-center-local
   servlet:
     session:
       cookie:
-        name: __Host-ac
-        secure: true
+        name: ac-session
+        secure: false
         http-only: true
         same-site: lax
         path: /
@@ -52,12 +46,12 @@ server:
 
 auth-center:
   environment: local-v2
-  issuer: https://localhost:8443
+  issuer: http://localhost:8443
   session-lifetime: 8h
   flow-lifetime: 5m
 
 # 本地运行时签名密钥、指纹密钥与禁用密码清单直填（不走环境变量）
 AUTH_HMAC_KEY: VD3LejNKeH9QJAi6VHk3KmvIjG44Pbwiorsd3cvNaEs=
-AUTH_JWKS_FILE: C:/Users/QJJ/.gemini/antigravity/brain/d12babf7-58ae-427f-9cd8-725ea6f90762/scratch/local-run/jwks.json
+AUTH_JWKS_FILE: ~/.project-ai/auth-center/jwks.json
 AUTH_SIGNING_KID: local-k1
-AUTH_PASSWORD_BLOCKLIST: C:/Users/QJJ/.gemini/antigravity/brain/d12babf7-58ae-427f-9cd8-725ea6f90762/scratch/local-run/blocklist.txt
+AUTH_PASSWORD_BLOCKLIST: ~/.project-ai/auth-center/blocklist.txt

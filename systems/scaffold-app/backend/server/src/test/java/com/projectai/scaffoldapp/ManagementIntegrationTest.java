@@ -47,7 +47,7 @@ class ManagementIntegrationTest extends ManagementSupport {
         var error = json.readTree(response.getContentAsByteArray());
         assertThat(error.path("traceId").asText()).isEqualTo("security-trace");
         assertThat(error.path("code").asText()).isEqualTo("DEPENDENCY_UNAVAILABLE");
-        var roles = mvc.perform(get(base+"/roles").with(jwt().jwt(j -> j.issuer("https://test.invalid")
+        var roles = mvc.perform(get(base+"/roles").with(jwt().jwt(j -> j.issuer("http://test.invalid")
                 .subject("first").audience(List.of("scaffold-app-api")).claim("scope","scaffold-app.api"))))
                 .andReturn().getResponse();
         assertThat(roles.getStatus()).isEqualTo(200);
@@ -68,22 +68,24 @@ class ManagementIntegrationTest extends ManagementSupport {
         mvc.perform(get(base+"/me")).andExpect(r -> assertThat(r.getResponse().getStatus()).isEqualTo(401));
         mvc.perform(get(base+"/me").with(jwt())).andExpect(r -> assertThat(r.getResponse().getStatus()).isEqualTo(403));
         var me=call("first",get(base+"/me"),200);
-        assertThat(me.path("permissions").size()).isEqualTo(13);
-        assertThat(me.path("menus").get(0).path("children").size()).isEqualTo(6);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit WHERE action_code='bootstrap'",Integer.class)).isOne();
+        assertThat(me.path("permissions").size()).isEqualTo(15);
+        assertThat(me.path("menus").get(2).path("children").size()).isEqualTo(6);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit WHERE action_code='bootstrap'",Integer.class)).isZero();
         // 中心主体为 18 位数字字符串时仍独立生成本地 18 位成员 ID，不解析中心 sub 为本地主键
         String centerNumericSub="202612270905030042";
         var numericSubMe=call(centerNumericSub,get(base+"/me"),200);
         assertThat(numericSubMe.path("memberId").asText()).matches("[1-9][0-9]{17}").isNotEqualTo(centerNumericSub);
-        assertThat(numericSubMe.path("roles").isEmpty()).isTrue();
+        assertThat(numericSubMe.path("roles").toString()).contains("DEFAULT");
         call(centerNumericSub,get(base+"/members"),403);
-        write(patch(base+"/members/"+admin+"/status"),Map.of("enabled",false,"reason","停用"),2,409);
-        write(put(base+"/members/"+admin+"/roles"),Map.of("roles",List.of(),"reason","清空"),2,409);
+        doThrow(new com.projectai.scaffoldapp.common.core.exception.Problem(409))
+            .when(center).availability(any(),eq("first"),eq(false),eq("2"));
+        write(patch(base+"/members/"+admin+"/status"),Map.of("enabled",false,"reason","停用"),1,409);
+        call("first",get(base+"/me"),200);
         doThrow(new com.projectai.scaffoldapp.common.core.exception.Problem(503)).when(center).active(any());
         call("first",get(base+"/members"),503);
-        call("first",get(base+"/me"),200);
+        call("first",get(base+"/me"),503);
         write(post(base+"/roles"),Map.of("code","forbidden","name","失败","reason","测试"),0,503);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_role",Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_role",Integer.class)).isEqualTo(2);
     }
 
     @Test void rejectsNumericAndMalformedLocalIds() throws Exception {
@@ -135,7 +137,7 @@ class ManagementIntegrationTest extends ManagementSupport {
         call("reader",get(base+"/members"),200);
         call("reader",get(base+"/members/"+admin+"/effective-permissions"),403);
         assertThat(call("first",get(base+"/members/"+user+"/effective-permissions"),200)
-            .path("permissions").size()).isEqualTo(2);
+            .path("permissions").size()).isEqualTo(4);
         write(patch(base+"/roles/"+id),Map.of("enabled",false,"reason","停用"),2,200);
         call("reader",get(base+"/members"),403);
         String remove=base+"/menus/"+node.get("id").asText();
@@ -149,7 +151,7 @@ class ManagementIntegrationTest extends ManagementSupport {
 
     @Test void fixedRulesAndMenuIntegrity() throws Exception {
         write(delete(base+"/menus/"+addBtnId),Map.of("reason","移除"),2,200);
-        assertThat(call("first",get(base+"/roles/"+adminRoleId),200).path("rules").size()).isEqualTo(13);
+        assertThat(call("first",get(base+"/roles/"+adminRoleId),200).path("rules").size()).isEqualTo(15);
         var data=new HashMap<>(button("sys.member.add"));
         data.put("name","添加成员");
         write(post(base+"/menus"),data,3,200);
@@ -170,7 +172,7 @@ class ManagementIntegrationTest extends ManagementSupport {
             assertThat(first.get().path("memberId")).isEqualTo(added.get().path("id"));
         }
         var id=call("second",get(base+"/me"),200).path("memberId").asText();
-        db.update("INSERT INTO sys_member(id,issuer,subject,created_at,updated_at) VALUES(?,'https://other.invalid','second',NOW(),NOW())",
+        db.update("INSERT INTO sys_member(id,issuer,subject,created_at,updated_at) VALUES(?,'http://other.invalid','second',NOW(),NOW())",
                 generator.nextId());
         assertThat(call("second",get(base+"/me"),200).path("memberId").asText()).isEqualTo(id);
         write(patch(base+"/members/"+id+"/status"),Map.of("enabled",false,"reason","停用"),1,200);
@@ -189,7 +191,7 @@ class ManagementIntegrationTest extends ManagementSupport {
         try {
             write(post(base+"/menus"),button("report.data.export"),2,503);
             assertThat(db.queryForObject("SELECT policy_version FROM sys_policy WHERE singleton=1",Long.class)).isEqualTo(version);
-            assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_permission",Integer.class)).isEqualTo(13);
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_permission",Integer.class)).isEqualTo(15);
             assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit WHERE outcome='FAILED'",Integer.class)).isOne();
         } finally { db.execute("DROP TRIGGER test_reject_audit"); }
     }
@@ -238,59 +240,22 @@ class ManagementIntegrationTest extends ManagementSupport {
 
 
 
-    @Test void simultaneousAdminRemoval() throws Exception {
-        String second=call("second",get(base+"/me"),200).path("memberId").asText();
-        write(put(base+"/members/"+second+"/roles"),assign(adminRoleId,"1"),1,200);
-        try (var pool=Executors.newVirtualThreadPerTaskExecutor()) {
-            var payload=Map.of("reason","撤回","roles",List.of());
-            var a=pool.submit(() -> postAs("first",put(base+"/members/"+second+"/roles"),payload,2));
-            var b=pool.submit(() -> postAs("second",put(base+"/members/"+admin+"/roles"),payload,2));
-            assertThat(List.of(a.get(),b.get())).containsExactlyInAnyOrder(200,403);
-        }
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_member_role WHERE role_id=?",Integer.class,Long.parseLong(adminRoleId))).isOne();
-    }
-
-    @Autowired com.projectai.scaffoldapp.module.system.service.Members members;
     @Autowired com.projectai.scaffoldapp.module.system.service.Changes changes;
 
-    @Test void operatorRecovery() throws Exception {
-        // 过期版本不会触发恢复
-        var stale=Map.<String,Object>of("replacement","replacement","previous",admin,"expectedVersion",changes.version()+99,
-            "recoveryReason","版本不匹配");
-        stale.forEach((key,value) -> org.springframework.test.util.ReflectionTestUtils.setField(members,key,value));
-        try {
-            assertThat(call("replacement",get(base+"/me"),200).path("roles").isEmpty()).isTrue();
-        } finally {
-            org.springframework.test.util.ReflectionTestUtils.setField(members,"replacement","");
-        }
-        // 正确版本与管理员集合完成恢复
-        var fields=Map.<String,Object>of("replacement","replacement","previous",admin,"expectedVersion",changes.version(),
-            "recoveryReason","已核验原人员失效");
-        fields.forEach((key,value) -> org.springframework.test.util.ReflectionTestUtils.setField(members,key,value));
-        try {
-            var me=call("replacement",get(base+"/me"),200);
-            assertThat(me.path("roles").toString()).contains("ADMIN");
-            call("replacement",get(base+"/me"),200);
-            call("first",get(base+"/roles"),403);
-            assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit WHERE action_code='admin.recover'",Integer.class)).isOne();
-        } finally {
-            org.springframework.test.util.ReflectionTestUtils.setField(members,"replacement","");
-        }
-    }
-
-    @Test void bootstrapDisabledAndConcurrent() throws Exception {
-        db.update("UPDATE sys_policy SET bootstrapped_at=NULL WHERE singleton=1");
-        db.update("DELETE FROM sys_member_role");
-        db.update("UPDATE sys_member SET enabled=0");
-        call("first",get(base+"/me"),403);
-        assertThat(db.queryForObject("SELECT bootstrapped_at IS NULL FROM sys_policy WHERE singleton=1",Boolean.class)).isTrue();
-        db.update("UPDATE sys_member SET enabled=1");
-        try (var pool=Executors.newVirtualThreadPerTaskExecutor()) {
-            var a=pool.submit(() -> call("first",get(base+"/me"),200));
-            var b=pool.submit(() -> call("first",get(base+"/me"),200));
-            assertThat(a.get().path("memberId")).isEqualTo(b.get().path("memberId"));
-        }
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_member_role",Integer.class)).isOne();
+    @Test void lostStatusReplyRequiresSameVersionConfirmation() throws Exception {
+        String id=call("second",get(base+"/me"),200).path("memberId").asText();
+        String path=base+"/members/"+id+"/status";
+        var request=Map.of("enabled",false,"reason","停用");
+        doThrow(new com.projectai.scaffoldapp.common.core.exception.Problem(503))
+            .when(center).availability(any(),eq("second"),eq(false),eq("2"));
+        write(patch(path),request,1,503);
+        call("second",get(base+"/me"),200);
+        write(patch(path),request,1,412);
+        doReturn(Map.of("second",new com.projectai.scaffoldapp.common.security.Center.RoleState("second","DEFAULT",1,true,"2")))
+            .when(center).roles(any(),eq(List.of("second")));
+        write(patch(path),request,2,200);
+        verify(center,times(1)).availability(any(),eq("second"),eq(false),eq("2"));
+        call("second",get(base+"/me"),403);
     }
 
     @Test void preserveHiddenRulesAndBindings() throws Exception {
@@ -314,31 +279,17 @@ class ManagementIntegrationTest extends ManagementSupport {
         call("viewer",get(base+"/roles"),403);
         write(patch(base+"/members/"+user+"/status"),Map.of("enabled",false,"reason","停用"),2,200);
         call("viewer",get(base+"/me"),403);
-        write(patch(base+"/members/"+user+"/status"),Map.of("enabled",true,"reason","启用"),3,200);
+        write(patch(base+"/members/"+user+"/status"),Map.of("enabled",true,"reason","启用"),4,200);
         call("viewer",get(base+"/audit"),200);
-        assertThat(call("viewer",get(base+"/me"),200).path("menus").isEmpty()).isTrue();
+        assertThat(call("viewer",get(base+"/me"),200).path("menus").size()).isEqualTo(2);
     }
 
-    @Test void selfGrantAndPreserveAdmin() throws Exception {
-        long originalBindingId=db.queryForObject("SELECT id FROM sys_member_role WHERE member_id=? AND role_id=?",
-                Long.class,Long.parseLong(admin),Long.parseLong(adminRoleId));
-        var id=role("self");
-        write(post(base+"/menus"),button("reports.item.print"),2,200);
-        var path=base+"/roles/"+id+"/rules";
-        write(put(path),rules("sys.member.read","reports.item.print"),1,200);
+    @Test void systemRoleCannotBeBoundAndAdminIncludesNewButtons() throws Exception {
         var binding=base+"/members/"+admin+"/roles";
-        var adminRole=Map.of("id",adminRoleId,"version","1");
-        var payload=Map.of("reason","自授","roles",List.of(adminRole,Map.of("id",id,"version","2")));
-        write(put(binding),payload,2,200);
+        write(put(binding),assign(adminRoleId,"1"),1,403);
+        write(post(base+"/menus"),button("reports.item.print"),2,200);
         assertThat(call("first",get(base+"/me"),200).toString()).contains("reports.item.print");
-        // 未变更的 ADMIN 绑定行主键不变
-        assertThat(db.queryForObject("SELECT id FROM sys_member_role WHERE member_id=? AND role_id=?",
-                Long.class,Long.parseLong(admin),Long.parseLong(adminRoleId))).isEqualTo(originalBindingId);
-        write(put(binding),assign(adminRoleId,"1"),3,200);
-        assertThat(call("first",get(base+"/me"),200).toString()).doesNotContain("reports.item.print");
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit WHERE actor_id=target_id AND action_code='member.grant'",
-            Integer.class)).isEqualTo(2);
-        assertThat(db.queryForObject("SELECT granted_by IS NULL FROM sys_member_role WHERE role_id=?",Boolean.class,Long.parseLong(adminRoleId))).isTrue();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_member_role",Integer.class)).isZero();
     }
 
     @Test void menuStructureAndReadOnlyViews() throws Exception {
@@ -389,7 +340,7 @@ class ManagementIntegrationTest extends ManagementSupport {
                 VALUES(?,'orders.item.count','orders','计数','item','count')
                 """,generator.nextId());
         var service=new com.projectai.scaffoldapp.module.system.service.Roles(db,changes,moduleCatalog,generator);
-        var actor=new com.projectai.scaffoldapp.module.system.api.Actor(null,access.current(Long.parseLong(admin)),"test");
+        var actor=new com.projectai.scaffoldapp.module.system.api.Actor(null,access.current(Long.parseLong(admin),"ADMIN"),"test");
         var wanted=List.of(
             new com.projectai.scaffoldapp.module.system.service.Roles.Rule("sys.member.read","ALL",""),
             new com.projectai.scaffoldapp.module.system.service.Roles.Rule(custom,"ALL",""),
@@ -428,10 +379,10 @@ class ManagementIntegrationTest extends ManagementSupport {
     @Test void registeredSensitiveAndUnknownEndpoint() throws Exception {
         clearInvocations(center);
         call("first",get(base+"/me"),200);
-        verify(center,never()).active(any());
+        verify(center).active(any());
         call("first",get(base+"/members"),200);
         call("first",get(base+"/members"),200);
-        verify(center,times(2)).active(any());
+        verify(center,times(3)).active(any());
         call("first",get(base+"/unregistered"),403);
     }
 }

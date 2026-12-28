@@ -36,6 +36,9 @@ public class Menus {
     }
     public enum View { NAVIGATION, MANAGEMENT, GRANT }
     public List<Map<String,Object>> tree(View view,Access.Identity who,boolean editable,boolean adminRole) {
+        return tree(view,who,editable,adminRole,false);
+    }
+    public List<Map<String,Object>> tree(View view,Access.Identity who,boolean editable,boolean adminRole,boolean initial) {
         var all=new ArrayList<>(nodes());
         Set<String> active=new HashSet<>(db.queryForList("SELECT code FROM sys_permission WHERE lifecycle='ACTIVE'",String.class));
         if (view==View.GRANT) {
@@ -44,9 +47,10 @@ public class Menus {
                     all.add(new Node("detached",null,"未挂载菜单的页面","DIRECTORY",null,null,null,null,0,false));
                 all.add(new Node("page-"+page.key(),"detached",page.name(),"PAGE",page.key(),null,null,page.icon(),0,false));
             }
-            if (adminRole) for (String code:Catalog.ADMIN_ONLY) {
-                if (all.stream().noneMatch(n -> code.equals(n.permissionCode()))) {
-                    var op=catalog.operation(code);
+            if (adminRole) for (String code:catalog.activePermissions(db)) {
+                if (catalog.query(code)) continue;
+                var op=catalog.operation(code);
+                if (op!=null && op.page()!=null && all.stream().noneMatch(n -> code.equals(n.permissionCode()))) {
                     all.add(new Node("fixed-"+code,null,permissionName(code),"BUTTON",null,op.page(),code,null,0,false));
                 }
             }
@@ -76,7 +80,7 @@ public class Menus {
                 boolean locked=Catalog.ADMIN_ONLY.contains(code);
                 item.put("adminOnly",locked);
                 if (view==View.GRANT) {
-                    String why=locked?"管理员专用":!active.contains(code)||!catalog.enabled(code)?"已停用":!editable?"只读":"";
+                    String why=initial && Catalog.BASE.contains(code)?"基础功能":locked?"管理员专用":!active.contains(code)||!catalog.enabled(code)?"已停用":!editable?"只读":"";
                     item.put("selectable",why.isEmpty());
                     item.put("lockedReason",why);
                     item.put("scopes",catalog.ranges(code));
@@ -123,6 +127,21 @@ public class Menus {
                 "roleType",rs.getString(4),"enabled",rs.getBoolean(5)),code);
     }
 
+    private List<Map<String,Object>> permissionRoles(String code,String lifecycle) {
+        var list = new ArrayList<>(references(code));
+        if ("ACTIVE".equals(lifecycle) && catalog.enabled(code)) {
+            var admins = db.query("""
+                SELECT id,code,name,role_type,enabled FROM sys_role
+                WHERE code='ADMIN' AND role_type='SYSTEM' AND enabled=1 AND module_code='sys'
+                """, (rs,n) -> Map.<String,Object>of("id",rs.getString(1),"code",rs.getString(2),"name",rs.getString(3),
+                    "roleType",rs.getString(4),"enabled",rs.getBoolean(5)));
+            for (var admin : admins) {
+                if (list.stream().noneMatch(r -> admin.get("id").equals(r.get("id")))) list.add(0, admin);
+            }
+        }
+        return list;
+    }
+
     public Object permissions(String name,String code,String routeKey,Boolean adminOnly,String cursor,int limit) {
         var nodes=nodes();
         var rows=db.query("SELECT code,name,origin,lifecycle,sensitivity FROM sys_permission WHERE code>? ORDER BY code",
@@ -134,9 +153,12 @@ public class Menus {
                 p.put("adminOnly",Catalog.ADMIN_ONLY.contains(c));
                 var op=catalog.operation(c);
                 if (op!=null && op.page()!=null) p.put("routeKey",op.page());
-                for (Node node:nodes) if (c.equals(node.permissionCode()) || node.routeKey()!=null && c.equals(catalog.page(node.routeKey()).query())) {
-                    p.put("menuId",node.id());
-                    p.put("routeKey",node.owner()==null?node.routeKey():node.owner());
+                for (Node node:nodes) {
+                    var page=node.routeKey()==null?null:catalog.page(node.routeKey());
+                    if (c.equals(node.permissionCode()) || page!=null && c.equals(page.query())) {
+                        p.put("menuId",node.id());
+                        p.put("routeKey",node.owner()==null?node.routeKey():node.owner());
+                    }
                 }
                 return p;
             },cursor==null?"":cursor).stream().filter(p -> (name==null||p.get("name").toString().contains(name))
@@ -145,7 +167,7 @@ public class Menus {
         var page=Pages.page(rows,limit,p -> p.get("code").toString());
         for (var p:page.items()) {
             String c=p.get("code").toString();
-            p.put("roles",references(c)); p.put("interfaces",catalog.endpoints(c)); p.put("scopes",catalog.ranges(c));
+            p.put("roles",permissionRoles(c,p.get("lifecycle").toString())); p.put("interfaces",catalog.endpoints(c)); p.put("scopes",catalog.ranges(c));
         }
         return page;
     }

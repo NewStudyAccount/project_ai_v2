@@ -67,8 +67,8 @@ watch(() => route.path, load, { immediate: true })
       <template v-else-if="route.path === '/home'">
         <h1>我的工作台</h1>
         <div v-if="me.systems.length" class="entries">
-          <a v-for="site in me.systems" :key="site.systemKey" :href="site.entryUrl" rel="noreferrer">
-            {{ site.name }}<span aria-hidden="true">↗</span>
+          <a v-for="site in me.systems" :key="site.systemKey" :href="site.entryUrl.startsWith('http://') ? site.entryUrl : undefined" rel="noreferrer">
+            <div>{{ site.name }}<small>{{site.role==='ADMIN'?'系统管理员':site.implicit?'初始角色 · 默认准入':'初始角色'}}</small></div><span aria-hidden="true">↗</span>
           </a>
         </div>
         <section v-else class="sheet">

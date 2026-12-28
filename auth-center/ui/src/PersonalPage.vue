@@ -72,7 +72,7 @@ async function save(password: boolean) {
     <label>展示名<input v-model.trim="draft.displayName" required maxlength="100" pattern=".*\S.*"></label>
     <label>邮箱<input v-model.trim="draft.email" type="email" maxlength="254"></label>
     <label>电话<input v-model.trim="draft.phone" type="tel" maxlength="32"></label>
-    <label>头像地址<input v-model.trim="draft.avatarUrl" type="url" pattern="https://.*" maxlength="512"></label>
+    <label>头像地址<input v-model.trim="draft.avatarUrl" type="url" pattern="http://.*" maxlength="512"></label>
     <div class="actions">
       <button class="primary" :disabled="busy || conflict">{{ busy ? '保存中…' : '保存资料' }}</button>
       <button v-if="conflict" type="button" @click="emit('updated')">读取最新资料</button>

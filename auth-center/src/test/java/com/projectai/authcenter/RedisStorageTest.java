@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @EnabledIfEnvironmentVariable(named = "AC_TEST_REDIS_PORT", matches = "[0-9]+")
 @SpringBootTest(properties = {
-        "auth-center.issuer=https://auth.example.test", "server.ssl.enabled=false",
+        "auth-center.issuer=http://auth.example.test",
         "spring.sql.init.mode=never",
         "spring.datasource.url=jdbc:mysql://mysql.example.test:3306/auth_test",
         "spring.datasource.username=test", "spring.datasource.password=",
@@ -50,17 +50,17 @@ class RedisStorageTest {
     private static final String PREFIX = ENV + ":auth-center:";
 
     @Test
-    void csrfRequiresSecureSessionAndMissingTokenFails(@Autowired MockMvc mvc) throws Exception {
-        var result = mvc.perform(get("/api/v1/csrf").secure(true))
+    void csrfRequiresHttpSessionAndMissingTokenFails(@Autowired MockMvc mvc) throws Exception {
+        var result = mvc.perform(get("/api/v1/csrf"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andReturn();
         String cookie = result.getResponse().getHeader("Set-Cookie");
-        assertThat(cookie).startsWith("__Host-ac=").contains("Path=/", "Secure", "HttpOnly", "SameSite=Lax")
-                .doesNotContain("Domain=", "Max-Age=");
+        assertThat(cookie).startsWith("ac-session=").contains("Path=/", "HttpOnly", "SameSite=Lax")
+                .doesNotContain("Secure", "Domain=", "Max-Age=");
         for (String path : new String[] {"/login", "/api/v1/logout"}) {
-            mvc.perform(post(path).secure(true))
+            mvc.perform(post(path))
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         }
@@ -116,7 +116,13 @@ class RedisStorageTest {
         String key = PREFIX + "session:sessions:" + session.getId();
         try {
             sessions.save(session);
-            assertThat(redis.getExpire(key)).isBetween(28790L, 28800L);
+            // Spring Session 用绝对时间过期。以 Redis 的时间读取剩余 TTL，避免跨主机时差。
+            assertThat(session.getMaxInactiveInterval()).isEqualTo(Duration.ofHours(8));
+            try (var connection = redis.getConnectionFactory().getConnection()) {
+                long serverNow = connection.serverCommands().time(TimeUnit.SECONDS);
+                long expires = session.getLastAccessedTime().plus(Duration.ofHours(8)).getEpochSecond();
+                assertThat(serverNow + redis.getExpire(key)).isBetween(expires - 2, expires + 1);
+            }
             assertThat(sessions.findById(session.getId())).isNotNull();
         } finally {
             sessions.deleteById(session.getId());
@@ -130,7 +136,7 @@ class RedisStorageTest {
         byte[] browser = new byte[32];
         byte[] other = new byte[32];
         other[0] = 1;
-        var request = new AuthorizationFlowStore.Request("test", "https://app.example.test/cb",
+        var request = new AuthorizationFlowStore.Request("test", "http://app.example.test/cb",
                 "openid profile", "sample-state", "sample-nonce", "x".repeat(43));
         UUID first = flows.save(browser, request);
         UUID second = flows.save(browser, request);

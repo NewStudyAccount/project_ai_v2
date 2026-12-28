@@ -11,7 +11,15 @@ import static com.projectai.scaffoldapp.common.core.exception.Problem.*;
 public class Catalog implements ResourceAccess {
     public static final Set<String> ADMIN_ONLY=Set.of("sys.member.add","sys.member.status","sys.member.grant",
         "sys.role.write","sys.role.grant","sys.menu.write","sys.dictionary.write");
-    public static final Set<String> ESSENTIAL=Set.of("member","role","menu");
+    public static final Set<String> BASE=Set.of("sys.home.read","sys.profile.read");
+    public static final Set<String> ESSENTIAL=Set.of("member","role","menu","home","profile");
+    public static boolean builtin(String code) {
+        return "ADMIN".equalsIgnoreCase(code) || "DEFAULT".equalsIgnoreCase(code);
+    }
+    public List<String> activePermissions(org.springframework.jdbc.core.JdbcTemplate db) {
+        return db.queryForList("SELECT code FROM sys_permission WHERE lifecycle='ACTIVE' ORDER BY code",String.class)
+            .stream().filter(this::enabled).toList();
+    }
     public static final String FORMAT="[a-z][a-z0-9_]{0,63}(\\.[a-z][a-z0-9_]{0,63}){2}";
     private final Map<String,Extension> modules=new HashMap<>();
     private final Map<String,Page> pages=new LinkedHashMap<>();
@@ -20,6 +28,8 @@ public class Catalog implements ResourceAccess {
     private final Map<String,List<String>> interfaces=new HashMap<>();
 
     public Catalog(List<Extension> extensions) {
+        system("home","首页");
+        system("profile","个人信息");
         system("member","成员管理");
         system("role","角色管理");
         system("permission","权限目录");
@@ -38,7 +48,7 @@ public class Catalog implements ResourceAccess {
                 for (String type:o.ranges()) check(Set.of("SELF","ALL").contains(type) || resolvers.containsKey(type),409);
             }
             for (var p:ext.pages()) check(operations.containsKey(p.query()) && p.key().equals(operations.get(p.query()).page()),409);
-            for (var r:ext.roles()) check(!r.code().equals("ADMIN") && Collections.disjoint(ADMIN_ONLY,r.permissions())
+            for (var r:ext.roles()) check(!builtin(r.code()) && Collections.disjoint(ADMIN_ONLY,r.permissions())
                 && operations.keySet().containsAll(r.permissions()),409);
         }
     }
@@ -78,6 +88,7 @@ public class Catalog implements ResourceAccess {
     }
     public boolean covers(Identity who,String code,long owner,Object resource) {
         if (resource==null || operation(code)==null || !enabled(code)) return false;
+        if (who.admin() && who.has(code)) return true;
         for (var s:who.scopes(code)) {
             if (!valid(code,s)) continue;
             if (switch(s.scopeType()) {

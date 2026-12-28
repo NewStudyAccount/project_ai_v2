@@ -18,11 +18,11 @@ const dialog=ref<HTMLDialogElement>(),confirmation=ref<HTMLDialogElement>(),menu
 const current=ref<Row>({}),reason=ref(''),name=ref(''),code=ref(''),description=ref(''),person=ref('')
 const roles=ref<Role[]>([]),chosen=ref<string[]>([]),rules=ref<Rule[]>([])
 const previous=computed(()=>current.value.roles as Role[]||[])
-const locked=computed(()=>mode.value==='rules'&&(!canWrite('role.grant')||current.value.roleType!=='CUSTOM'))
+const locked=computed(()=>mode.value==='rules'&&(!canWrite('role.grant')||current.value.roleType!=='CUSTOM'&&current.value.code!=='DEFAULT'))
 const writing=computed(()=>!['detail','effective'].includes(mode.value)&&!locked.value)
 const busy=ref(false),saving=ref(false),error=ref(''),summary=ref(''),conflicts=ref<ApiError['conflicts']>([])
 const effective=ref<{computedAt:string;visibility:string;permissions:{permissionCode:string;scopes:Rule[];sources:{roleCode:string;scope:Rule}[]}[]}>()
-const directory=ref<List<{id:string;displayName:string}>>({items:[]})
+const directory=ref<List<{id:string;displayName:string;enrolled:boolean}>>({items:[]})
 const id=computed(()=>String(current.value.id||''))
 const editingRole=computed(()=>kind==='role'&&['edit','copy','create'].includes(mode.value))
 const selected=computed(()=>current.value as unknown as Node)
@@ -44,7 +44,8 @@ async function people(cursor?:string) {
 }
 async function open(row:Row={},action:Mode='detail') {
   const mine=++ticket
-  current.value=row
+  const remote=!!(row.id && ['role','member','audit'].includes(kind))
+  current.value=remote?{id:row.id,name:row.name,displayName:row.displayName}:row
   menuVersion.value=props.version
   stale.value=''
   loaded.value=false
@@ -64,7 +65,7 @@ async function open(row:Row={},action:Mode='detail') {
     }
     if(kind==='member'&&action==='create') await people()
     if(kind==='member'&&action==='binding') {
-      roles.value=await collect<Role>('/roles')
+      roles.value=(await collect<Role>('/roles')).filter(r=>r.roleType!=='SYSTEM')
       chosen.value=previous.value.map(r=>r.id)
     }
     if(action==='effective') effective.value=await api(path+'/'+id.value+'/effective-permissions')
@@ -97,9 +98,9 @@ function prepare() {
   payload={reason:reason.value.trim()}
   let note=''
   if(mode.value==='status') {
-    payload.enabled=!current.value.enabled
+    payload.enabled=current.value.pendingEnabled??!current.value.enabled
     if(kind==='member') url+='/status'
-    note=payload.enabled?'启用后按当前绑定生效':kind==='member'?'停用后保留角色绑定':'停用影响 '+current.value.memberCount+' 名成员'
+    note=current.value.pendingEnabled!=null?'核对中心确认结果，继续完成'+(payload.enabled?'启用':'停用'):payload.enabled?'启用后按当前绑定生效':kind==='member'?'停用后保留角色绑定':'停用影响 '+current.value.memberCount+' 名成员'
   } else if(mode.value==='delete') {
     note=kind==='role'?'仅可删除已停用、无绑定且无规则的角色':current.value.adminOnly?'移除按钮后管理员固定权限仍保留':'删除前将检查引用'
   } else if(kind==='member'&&create) {
@@ -113,7 +114,7 @@ function prepare() {
   } else if(mode.value==='rules') {
     method='PUT';url+='/rules'
     payload.rules=rules.value
-    note=difference(ruleNames(current.value.rules as Rule[]),ruleNames(rules.value))
+    note=(current.value.code==='DEFAULT'?'影响所有初始角色成员。':'')+difference(ruleNames(current.value.rules as Rule[]),ruleNames(rules.value))
   } else if(editingRole.value) {
     Object.assign(payload,{name:name.value,description:description.value})
     if(create) payload.code=code.value
@@ -126,7 +127,7 @@ function prepare() {
     if (payload.permissionCode) {
       const page=flatten(props.nodes).find(p=>p.id===payload.pageId)
       note+='\n所属页面　'+page?.name
-      if(['sys.member.add','sys.member.status','sys.member.grant','sys.role.write','sys.role.grant','sys.menu.write'].includes(String(payload.permissionCode)))
+      if(['sys.member.add','sys.member.status','sys.member.grant','sys.role.write','sys.role.grant','sys.menu.write','sys.dictionary.write'].includes(String(payload.permissionCode)))
         note+='\n恢复内置节点，管理员专用限制不变'
     }
   }
@@ -144,7 +145,11 @@ async function submit() {
   } catch(e) {
     confirmation.value?.close()
     fail(e)
-    if(e instanceof ApiError && e.status===412) {
+    if(mode.value==='status'&&kind==='member') {
+      loaded.value=false
+      emit('reload')
+      error.value+='。请关闭并重新查看成员状态，若仍待确认，请核对后继续。'
+    } else if(e instanceof ApiError && e.status===412) {
       try {
         if(kind==='menu') {
           const latest=await api<{version:string;items:Node[]}>('/menus')
@@ -158,7 +163,7 @@ async function submit() {
           emit('reload')
         } else {
           const latest=await api<Row>(path+'/'+id.value)
-          if(mode.value==='binding') roles.value=await collect<Role>('/roles')
+          if(mode.value==='binding') roles.value=(await collect<Role>('/roles')).filter(r=>r.roleType!=='SYSTEM')
           current.value=latest
           stale.value='最新版本　'+latest.version+' · '+(latest.name||latest.id)+' · '+format('enabled',latest.enabled)
           error.value+='。已重读，下一步将按最新记录重新对比。'
@@ -184,19 +189,25 @@ function reset() {
       <div class="actions"><h2 id="editor-title">{{titles[mode]}} {{current.name||current.displayName}}</h2>
         <button type="button" class="text" aria-label="关闭" :disabled="saving" @click="close">关闭</button></div>
       <p v-if="busy">加载中…</p>
-      <template v-else>
+      <template v-else-if="loaded">
         <div class="actions" v-if="kind==='member'&&id">
           <button type="button" @click="open(current)">基本信息</button>
-          <button type="button" v-if="canWrite('member.grant')" @click="open(current,'binding')">已分配角色</button>
+          <button type="button" v-if="current.pendingEnabled==null&&canWrite('member.grant')" @click="open(current,'binding')">附加角色</button>
           <button type="button" v-if="hasRole('ADMIN')" @click="open(current,'effective')">有效权限</button>
         </div>
+        <p v-if="kind==='member'&&id&&current.pendingEnabled!=null" role="status">等待确认{{current.pendingEnabled?'启用':'停用'}}，暂不能调整附加角色。</p>
+        <p v-if="mode==='binding'">系统角色　{{current.systemRole?format('systemRole',current.systemRole):'未获授权'}}（认证中心维护，只读）</p>
+        <p v-if="mode==='rules'&&current.code==='DEFAULT'">首页、个人信息始终保留。调整规则会影响所有使用初始角色的成员。</p>
+        <p v-if="mode==='rules'&&current.code==='ADMIN'">自动拥有当前系统全部已启用权限及全部数据范围。</p>
         <template v-if="mode==='detail'">
           <dl><template v-for="(v,k) in current" :key="k">
             <template v-if="labels[k]"><dt>{{labels[k]}}</dt><dd><DictTag v-if="k===attributes[kind]" :option="lookup(fields[kind],v)" :value="String(v)" show-state/><template v-else>{{format(k,v)}}</template></dd></template>
-          </template></dl>
+          </template>
+            <template v-if="kind==='member'&&hasRole('ADMIN')&&current.systemRole==null"><dt>系统角色</dt><dd>未获授权</dd></template>
+          </dl>
           <p v-if="kind==='member'&&!context?.directory">未开通目录</p>
           <div v-if="kind==='member'">
-            <h3>已分配角色</h3><p v-for="r in previous" :key="r.id">{{r.name}} · {{format('enabled',r.enabled)}}</p>
+            <h3>附加角色</h3><p v-for="r in previous" :key="r.id">{{r.name}} · {{format('enabled',r.enabled)}}</p>
           </div>
           <div class="actions">
             <template v-if="kind==='role'&&current.roleType==='CUSTOM'&&canWrite('role.write')">
@@ -204,7 +215,7 @@ function reset() {
               <button type="button" @click="open(current,'copy')">复制</button>
               <button type="button" class="remove" @click="open(current,'delete')">删除</button>
             </template>
-            <button type="button" v-if="kind==='member'&&canWrite('member.status')||kind==='role'&&current.roleType==='CUSTOM'&&canWrite('role.write')" @click="open(current,'status')">{{current.enabled?'停用':'启用'}}</button>
+            <button type="button" v-if="kind==='member'&&canWrite('member.status')||kind==='role'&&current.roleType==='CUSTOM'&&canWrite('role.write')" @click="open(current,'status')">{{current.pendingEnabled!=null?'核对并继续'+(current.pendingEnabled?'启用':'停用'):current.enabled?'停用':'启用'}}</button>
           </div>
         </template>
         <template v-if="mode==='effective'&&effective">
@@ -217,7 +228,7 @@ function reset() {
         </template>
         <template v-if="mode==='create'&&kind==='member'">
           <label>中心用户<select v-model="person" required><option value="">选择用户</option>
-            <option v-for="p in directory.items" :key="p.id" :value="p.id">{{p.displayName}} · {{p.id}}</option>
+            <option v-for="p in directory.items" :key="p.id" :value="p.id" :disabled="p.enrolled">{{p.enrolled?'已建档':'待首登'}} · {{p.displayName}} · {{p.id}}</option>
           </select></label>
           <button v-if="directory.nextCursor" type="button" @click="people(directory.nextCursor)">加载更多</button>
         </template>

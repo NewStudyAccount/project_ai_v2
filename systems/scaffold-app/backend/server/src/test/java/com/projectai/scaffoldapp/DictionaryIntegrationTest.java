@@ -76,7 +76,7 @@ class DictionaryIntegrationTest extends ManagementSupport {
         }
     }
 
-    Actor actor() { return new Actor(null,access.current(Long.parseLong(admin)),"dict-test"); }
+    Actor actor() { return new Actor(null,access.current(Long.parseLong(admin),"ADMIN"),"dict-test"); }
     String create(String code) throws Exception {
         return write(post(root),Map.of("code",code,"name",code,"structure","TREE","reason","创建"),0,200).get("id").asText();
     }
@@ -385,7 +385,7 @@ class DictionaryIntegrationTest extends ManagementSupport {
         });
         assertThat(declared).isEmpty();
         var id=create("tagged.sample");
-        var response=mvc.perform(get(root+"/"+id).with(jwt().jwt(j -> j.subject("first").issuer("https://test.invalid")
+        var response=mvc.perform(get(root+"/"+id).with(jwt().jwt(j -> j.subject("first").issuer("http://test.invalid")
                 .audience(List.of("scaffold-app-api")).claim("scope","scaffold-app.api")))).andReturn().getResponse();
         assertThat(response.getHeader("ETag")).isEqualTo("\"1\"");
         assertThat(response.getHeader("X-Policy-Version")).isEqualTo(String.valueOf(changes.version()));

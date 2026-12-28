@@ -21,10 +21,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "AC_TEST_AUDIT_URL", matches = "jdbc:mysql://.+")
 @SpringBootTest(properties = {
-        "AUTH_ENVIRONMENT=test", "AUTH_ISSUER=https://auth.example.test",
+        "auth-center.environment=test", "auth-center.issuer=http://auth.example.test",
+        "AUTH_JWKS_FILE=", "AUTH_SIGNING_KID=", "AUTH_PASSWORD_BLOCKLIST=",
         "spring.datasource.url=${AC_TEST_AUDIT_URL}", "spring.datasource.username=${AC_TEST_MYSQL_USER}",
-        "spring.datasource.password=${AC_TEST_MYSQL_PASSWORD:}", "AUTH_REDIS_HOST=redis.example.test",
-        "AUTH_REDIS_PORT=6379", "spring.sql.init.mode=never"
+        "spring.datasource.password=${AC_TEST_MYSQL_PASSWORD:}", "spring.data.redis.host=redis.example.test",
+        "spring.data.redis.port=6379", "spring.sql.init.mode=never"
 })
 class AuditTransactionTest {
     @Autowired com.projectai.authcenter.config.id.DateTimeIdGenerator generator;

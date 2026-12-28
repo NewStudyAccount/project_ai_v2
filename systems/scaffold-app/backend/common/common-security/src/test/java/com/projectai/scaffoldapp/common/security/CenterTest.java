@@ -46,4 +46,43 @@ class CenterTest {
             assertThatThrownBy(() -> center.names(jwt,List.of("1"))).isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(401));
         } finally { server.stop(0); }
     }
+
+    @Test void availabilityDistinguishesLastSystemAdminAndForwardsTrace() throws Exception {
+        var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        var mode=new AtomicReference<>("LAST_SYSTEM_ADMIN");
+        var seenTrace=new AtomicReference<String>();
+        server.createContext("/api/v1/directory/users/availability",exchange -> {
+            seenTrace.set(exchange.getRequestHeaders().getFirst("X-Request-Id"));
+            String body="{\"code\":\""+mode.get()+"\",\"message\":\"conflict\",\"traceId\":\"t\"}";
+            exchange.getResponseHeaders().set("Content-Type","application/json");
+            exchange.sendResponseHeaders(409,body.length());
+            exchange.getResponseBody().write(body.getBytes());
+            exchange.close();
+        });
+        server.start();
+        try {
+            var req=new org.springframework.mock.web.MockHttpServletRequest();
+            req.setAttribute("traceId","trace-link-01");
+            org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                    new org.springframework.web.context.request.ServletRequestAttributes(req));
+            var center=new Center("http://127.0.0.1:"+server.getAddress().getPort(),"test","test",false);
+            var jwt=TokenClaimsAdapter.from(Jwt.withTokenValue("access").header("typ","at+jwt")
+                    .audience(List.of("api")).claim("scope","scaffold-app.api").build());
+            assertThatThrownBy(() -> center.availability(jwt,"202612270905030042",false,"2"))
+                    .isInstanceOfSatisfying(Problem.class,p -> {
+                        assertThat(p.status).isEqualTo(409);
+                        assertThat(p.code).isEqualTo("LAST_SYSTEM_ADMIN");
+                    });
+            assertThat(seenTrace.get()).isEqualTo("trace-link-01");
+            mode.set("STATE_CONFLICT");
+            assertThatThrownBy(() -> center.availability(jwt,"202612270905030042",false,"2"))
+                    .isInstanceOfSatisfying(Problem.class,p -> {
+                        assertThat(p.status).isEqualTo(409);
+                        assertThat(p.code).isEqualTo("STATE_CONFLICT");
+                    });
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+            server.stop(0);
+        }
+    }
 }

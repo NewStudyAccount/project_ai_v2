@@ -4,7 +4,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { accessDenied, complete, ended, login, logout, profile } from './session'
 import { context, tabs, allowed, emptyMessage, navigation, notice, pages, pathFor, refresh, flatten, type Node, type Key } from './workspace'
 
-const secure=location.protocol==='https:'
 const route=useRoute(), router=useRouter()
 const loading=ref(true), drawer=ref(false), signingOut=ref(false)
 const active=computed(()=>pages.find(p=>p.path===route.path))
@@ -47,6 +46,8 @@ onMounted(()=>{window.addEventListener('focus',focus);void enter()})
 onUnmounted(()=>window.removeEventListener('focus',focus))
 const inGroup=(group:Node,id:string)=>flatten(group.children).some(n=>n.id===id)
 const icons:Record<string,string>={
+  home:'M3 11 12 3 21 11 M5 10V21H19V10 M10 21V14H14V21',
+  profile:'M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7 M4 21C4 11 20 11 20 21',
   member:'M4 21v-2a6 6 0 0 1 12 0v2 M10 3a4 4 0 1 1 0 8a4 4 0 0 1 0-8 M17 4q5 4 0 7 M18 14q4 1 3 7',
   role:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6',
   permission:'M10 12a5 5 0 1 1 3 3l-6 6H3v-4z M17 7v1',
@@ -62,9 +63,9 @@ const icons:Record<string,string>={
       <img src="/mark.svg" class="brand-icon" alt=""><h1>系统管理</h1>
       <p :role="loading?'status':'alert'">{{ loading?'正在连接认证中心…':ended || notice || '请登录后继续' }}</p>
       <template v-if="!loading">
-        <button v-if="accessDenied" class="primary" :disabled="!secure || signingOut" @click="leave(true)">退出并重新登录</button>
-        <button v-else class="primary" :disabled="!secure" @click="profile && !ended ? refresh() : enter()">{{ profile && !ended?'重新核验':'统一登录' }}</button>
-        <button v-if="accessDenied" :disabled="!secure" @click="enter()">重试统一登录</button>
+        <button v-if="accessDenied" class="primary" :disabled="signingOut" @click="leave(true)">退出并重新登录</button>
+        <button v-else class="primary" @click="profile && !ended ? refresh() : enter()">{{ profile && !ended?'重新核验':'统一登录' }}</button>
+        <button v-if="accessDenied" @click="enter()">重试统一登录</button>
         <button v-else-if="profile || ended" :disabled="signingOut" @click="leave(true)">退出并切换账号</button>
       </template>
     </section>

@@ -8,6 +8,7 @@ const folded=ref<string[]>([])
 const entries=computed(()=>flatten(props.nodes))
 const selectable=(nodes:Node[])=>flatten(nodes).filter(n=>n.permissionCode&&n.selectable)
 const chosen=(n:Node)=>selected.value.some(r=>r.permissionCode===n.permissionCode)
+const baseLocked=computed(()=>entries.value.filter(n=>n.permissionCode&&!n.selectable&&chosen(n)).length)
 const count=(nodes:Node[])=>selectable(nodes).filter(chosen).length
 const group=(n:Node)=>n.nodeType==='DIRECTORY'
 const total=(n:Node)=>selectable(n.children).length
@@ -19,7 +20,7 @@ function toggle(n:Node,on:boolean) {
   if (on) {
     if (n.pageId) {
       const page=entries.value.find(p=>p.id===n.pageId)
-      if (!page?.selectable) return
+      if (!page || !page.selectable&&!chosen(page)) return
       toggle(page,true)
     }
     if (!chosen(n)) selected.value.push({...scoped(n.permissionCode),scopeType:n.scopes?.[0]||'ALL'})
@@ -38,7 +39,7 @@ function fold(id:string) {
 
 <template>
   <div class="actions">
-    <span>{{ readonly?'已授权 '+selected.length:'已选 '+count(nodes)+' / 可分配 '+selectable(nodes).length }}</span>
+    <span>{{ readonly?'已授权 '+selected.length:'已选 '+count(nodes)+' / 可分配 '+selectable(nodes).length+(baseLocked?'（另含 '+baseLocked+' 项基础锁定）':'') }}</span>
     <button type="button" @click="folded=[]">全部展开</button>
     <button type="button" @click="folded=entries.map(n=>n.id)">收起</button>
   </div>
@@ -54,13 +55,13 @@ function fold(id:string) {
     </div>
     <template v-if="n.scopes?.length && chosen(n)">
       <div v-for="rule in selected.filter(r=>r.permissionCode===n.permissionCode)" :key="selected.indexOf(rule)" class="actions">
-        <select v-model="rule.scopeType" :disabled="readonly" :aria-label="n.name+'范围'" @change="rule.scopeTarget=''">
+        <select v-model="rule.scopeType" :disabled="readonly||!n.selectable" :aria-label="n.name+'范围'" @change="rule.scopeTarget=''">
           <option v-for="scope in n.scopes" :key="scope" :value="scope">{{words[scope]||scope}}</option>
         </select>
-        <input v-if="!['ALL','SELF'].includes(rule.scopeType)" v-model="rule.scopeTarget" :disabled="readonly" aria-label="范围目标" required>
-        <button v-if="!readonly" type="button" @click="selected.filter(r=>r.permissionCode===n.permissionCode).length===1 ? toggle(n,false) : selected.splice(selected.indexOf(rule),1)">移除范围</button>
+        <input v-if="!['ALL','SELF'].includes(rule.scopeType)" v-model="rule.scopeTarget" :disabled="readonly||!n.selectable" aria-label="范围目标" required>
+        <button v-if="!readonly&&n.selectable" type="button" @click="selected.filter(r=>r.permissionCode===n.permissionCode).length===1 ? toggle(n,false) : selected.splice(selected.indexOf(rule),1)">移除范围</button>
       </div>
-      <button v-if="!readonly" type="button" @click="selected.push({...scoped(n.permissionCode!),scopeType:n.scopes[0]})">增加范围</button>
+      <button v-if="!readonly&&n.selectable" type="button" @click="selected.push({...scoped(n.permissionCode!),scopeType:n.scopes[0]})">增加范围</button>
     </template>
   </div>
 </template>

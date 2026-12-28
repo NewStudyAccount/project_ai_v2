@@ -4,11 +4,21 @@ import java.util.*;
 
 public final class Problem extends RuntimeException {
     public final int status;
+    public final String code;
     public final List<?> conflicts;
 
-    public Problem(int status) { this(status,List.of()); }
-    public Problem(int status,List<?> conflicts) {
-        super(switch (status) {
+    public Problem(int status) { this(status, defaultCode(status), List.of()); }
+    public Problem(int status, String code) { this(status, code == null || code.isBlank() ? defaultCode(status) : code, List.of()); }
+    public Problem(int status, List<?> conflicts) { this(status, defaultCode(status), conflicts); }
+    private Problem(int status, String code, List<?> conflicts) {
+        super(code);
+        this.status = status;
+        this.code = code;
+        this.conflicts = conflicts;
+    }
+
+    private static String defaultCode(int status) {
+        return switch (status) {
             case 400 -> "INVALID_REQUEST";
             case 401 -> "INVALID_TOKEN";
             case 403 -> "ACCESS_DENIED";
@@ -18,9 +28,7 @@ public final class Problem extends RuntimeException {
             case 428 -> "PRECONDITION_REQUIRED";
             case 429 -> "RATE_LIMITED";
             default -> "DEPENDENCY_UNAVAILABLE";
-        });
-        this.status = status;
-        this.conflicts = conflicts;
+        };
     }
 
     public static void check(boolean ok,int status) {

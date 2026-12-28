@@ -38,7 +38,7 @@ class RedisUnavailableTest {
     }
     @Test
     void connectionFailureDoesNotMeanExpiredFlowOrZeroAttempts() throws IOException {
-        var properties = new CenterProperties("test", URI.create("https://auth.example.test"),
+        var properties = new CenterProperties("test", URI.create("http://auth.example.test"),
                 Duration.ofHours(8), Duration.ofMinutes(5));
         // 只占用一个本机测试端口，不监听。避免误连到任何已有 Redis 实例。
         try (Socket reserved = new Socket()) {

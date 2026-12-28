@@ -4,7 +4,7 @@
 
 ## 数据字典验收（`add-scaffold-app-data-dictionary`）
 
-[任务清单](../../openspec/changes/add-scaffold-app-data-dictionary/tasks.md) · [增量安装与回退](DATABASE.md#字典增量与回退) · [接口说明](contracts/README.md#数据字典)
+[任务清单](../../openspec/changes/add-scaffold-app-data-dictionary/tasks.md) · [数据库安装说明](DATABASE.md) · [接口说明](contracts/README.md#数据字典)
 
 | 范围 | 本次结果 |
 | --- | --- |
@@ -39,7 +39,7 @@
 
 ## 复验方式
 
-后端在 `systems/scaffold-app/backend/` 执行 `.\mvnw.cmd verify`。默认跳过需要 MySQL 的 `MySqlDateTimeIdGeneratorTest`、`ManagementIntegrationTest` 与 `DictionaryIntegrationTest`。启用前必须取得隔离库授权，在本地虚拟机新建名称匹配 `scaffold_app_test_[a-f0-9]{16}` 的一次性专用库，按[安装顺序](DATABASE.md)准备基础库和字典增量。仅在运行验证的进程设置 `SCAFFOLD_TEST_DB` 为该库名，再执行聚合验证。发号测试会删除并重建该库的十二张表，管理接口测试会重置十一张业务表、临时修改约束并安装审计失败触发器，禁止选择已有业务库。测试结束核对本次创建的库名再清理。前端按[管理端回归步骤](frontend/README.md#回归清单)执行。
+后端在 `systems/scaffold-app/backend/` 执行 `.\mvnw.cmd verify`。默认跳过需要 MySQL 的 `MySqlDateTimeIdGeneratorTest`、`ManagementIntegrationTest` 与 `DictionaryIntegrationTest`。启用前必须取得隔离库授权，在本地虚拟机新建名称匹配 `scaffold_app_test_[a-f0-9]{16}` 的一次性专用库，按[安装顺序](DATABASE.md)执行 `init-v3.sql` 全新安装。仅在运行验证的进程设置 `SCAFFOLD_TEST_DB` 为该库名，再执行聚合验证。发号测试会删除并重建该库的十二张表，管理接口测试会重置十一张业务表、临时修改约束并安装审计失败触发器，禁止选择已有业务库。测试结束核对本次创建的库名再清理。前端按[管理端回归步骤](frontend/README.md#回归清单)执行。
 
 ## 环境差异
 
@@ -55,7 +55,7 @@
 ## 尚待真实联调
 
 - 7.1 在获准隔离环境中验证两个服务的注册发现、配置、路由、Redis 真实限流、故障和脱敏追踪。
-- 7.2 按[认证中心契约与指南](../auth-center/contracts.md)验证实际系统登记、受信任 HTTPS 回调、登录、续期、撤销、退出、跨系统隔离及目录开关。
+- 7.2 按[认证中心契约与指南](../auth-center/contracts.md)验证实际系统登记、已登记 HTTP 回调、登录、续期、撤销、退出、跨系统隔离及目录开关。
 - 7.3 由实际准入的合成身份完成引导、按钮授权与回收、成员启停、审计追溯与受控恢复。
 - 7.4 在已登录状态下验证五页操作、多设备撤权、键盘焦点、缩放和减少动效。
 

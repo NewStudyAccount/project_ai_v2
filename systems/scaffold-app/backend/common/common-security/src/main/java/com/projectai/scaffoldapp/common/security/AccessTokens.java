@@ -2,7 +2,6 @@ package com.projectai.scaffoldapp.common.security;
 
 import com.nimbusds.jose.jwk.*;
 import com.nimbusds.jwt.SignedJWT;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
@@ -19,21 +18,16 @@ public class AccessTokens implements JwtDecoder {
     private Instant fetched = Instant.EPOCH;
     private Instant nextMiss = Instant.EPOCH;
 
-    public AccessTokens(String issuer,String audience,String spa,String jwks) {
-        this(issuer,audience,spa,jwks,"","","PKCS12");
-    }
-
-    @Autowired
     public AccessTokens(@Value("${app.issuer}") String issuer,@Value("${app.audience}") String audience,
-                        @Value("${app.spa}") String spa,@Value("${app.jwks}") String jwks,
-                        @Value("${app.trust-store:}") String trustStore,
-                        @Value("${app.trust-store-password:}") String trustStorePassword,
-                        @Value("${app.trust-store-type:PKCS12}") String trustStoreType) {
-        this.issuer=issuer;
+                        @Value("${app.spa}") String spa,@Value("${app.jwks}") String jwks) {
+        this.issuer=Center.httpIssuer(issuer);
+        if (!jwks.equals(issuer + "/oauth2/jwks")) {
+            throw new IllegalArgumentException("app.jwks 必须指向配置的认证中心公钥端点");
+        }
         this.audience=audience;
         this.spa=spa;
         this.jwks=jwks;
-        this.http=RestClient.builder().requestFactory(Center.factory(trustStore,trustStorePassword,trustStoreType)).build();
+        this.http=RestClient.builder().requestFactory(Center.factory()).build();
     }
 
     private synchronized RSAKey key(String kid,Instant now) {

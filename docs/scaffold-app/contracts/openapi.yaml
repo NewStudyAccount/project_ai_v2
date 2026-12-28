@@ -11,7 +11,7 @@ paths:
     get:
       operationId: context
       x-access: AUTHENTICATED
-      x-risk: NORMAL_OR_SENSITIVE_ON_ENROLLMENT
+      x-risk: SENSITIVE
       x-scope: scaffold-app.api
       x-permission: null
       x-admin-only: false
@@ -1704,14 +1704,18 @@ components:
     Person:
       type: object
       properties:
+        enrolled:
+          type: boolean
+          description: 已有本地成员档案，未建档人员可等待首登或预添加
         id:
           type: string
-          pattern: ^[1-9][0-9]*$
+          pattern: '^[1-9][0-9]{17}$'
         displayName:
           type: string
       required:
       - id
       - displayName
+      - enrolled
       additionalProperties: false
     Me:
       type: object
@@ -1749,6 +1753,12 @@ components:
     Member:
       type: object
       properties:
+        systemRole:
+          description: 仅管理员可见，管理员查询时无准入则省略
+          enum: [DEFAULT, ADMIN]
+        pendingEnabled:
+          description: 待协调的目标状态，未决时只能核对同一目标
+          type: boolean
         id:
           type: string
           pattern: '^[1-9][0-9]{17}$'
@@ -1774,6 +1784,7 @@ components:
       properties:
         userId:
           type: string
+          pattern: '^[1-9][0-9]{17}$'
         reason:
           type: string
           minLength: 1
@@ -1796,6 +1807,7 @@ components:
       - reason
       additionalProperties: false
     Bindings:
+      description: 仅提交本地额外角色，禁止包含内置角色。空数组仅移除额外绑定。
       type: object
       properties:
         roles:

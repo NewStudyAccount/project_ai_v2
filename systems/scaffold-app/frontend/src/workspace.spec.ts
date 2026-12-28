@@ -5,10 +5,11 @@ import GrantTree from './GrantTree.vue'
 import MenuForm from './MenuForm.vue'
 import Management from './Management.vue'
 import Editor from './Editor.vue'
+import HomePage from './HomePage.vue'
 import { difference,scoped,type Rule } from './model'
 import { api,context,emptyMessage,refresh,tabs,pages,allowed,canWrite,policyNotice,routeAccess,type Context,type Node } from './workspace'
 
-vi.mock('./session',async()=>({epoch:(await import('vue')).ref(0),token:async()=>'synthetic',clearSession:vi.fn()}))
+vi.mock('./session',async()=>({epoch:(await import('vue')).ref(0),profile:(await import('vue')).ref('张三'),token:async()=>'synthetic',clearSession:vi.fn()}))
 vi.mock('vue-router',()=>({useRouter:()=>({currentRoute:{value:{query:{}}},push:vi.fn()})}))
 enableAutoUnmount(afterEach)
 const query='sys.member.read'
@@ -32,6 +33,17 @@ beforeEach(()=>{
 afterEach(()=>{fetcher.mockReset();vi.unstubAllGlobals()})
 
 describe('权限上下文',()=>{
+  it('初始角色仅可进入基础页面，核验失败清空缓存',async()=>{
+    context.value={...me,roles:['DEFAULT'],permissions:['sys.home.read','sys.profile.read']}
+    expect(allowed('home')&&allowed('profile')).toBe(true)
+    expect(routeAccess('member')).toBe('/denied')
+    expect(canWrite('member.add')).toBe(false)
+    tabs.value=['home']
+    fetcher.mockResolvedValueOnce(response({},503))
+    await refresh()
+    expect(context.value).toBeUndefined()
+    expect(tabs.value).toEqual([])
+  })
   it('三种空态与深链权限相互独立',()=>{
     context.value={...me,roles:[],permissions:[],menus:[]}
     expect(emptyMessage.value).toBe('尚未分配角色')
@@ -145,7 +157,7 @@ it.each(['permission','audit'] as const)('只读列表 %s 查询与筛选',async
   fetcher.mockImplementation(async(url:string,init:RequestInit)=>url.endsWith('/dictionaries/options')
     ?response([{field:JSON.parse(String(init.body)).fields[0],code:'system.test',version:'1',items:[]}])
     :response({items:[]}))
-  const page=pages.filter(p=>p.key!=='dictionary').find(p=>p.key===key)!
+  const page=pages.filter(p=>p.key!=='dictionary'&&p.key!=='home'&&p.key!=='profile').find(p=>p.key===key)!
   const w=mount(Management,{props:{page}})
   await flushPromises()
   await w.get('.filters input').setValue('report')
@@ -190,8 +202,9 @@ describe('18 位相邻本地 ID 精度保护',()=>{
 
   it('Editor 选中相邻角色 ID 提交批量绑定并重查',async()=>{
     context.value={...me,memberId:idA,permissions:[...me.permissions,'sys.member.grant']}
-    const member={id:idB,enabled:true,version:'1',roles:[]}
+    const member={id:idB,enabled:true,version:'1',roles:[],systemRole:'DEFAULT'}
     const roles=[
+      {id:idA,code:'ADMIN',name:'内置管理员',roleType:'SYSTEM',enabled:true,version:'1'},
       {id:idC,code:'r44',name:'角色44',roleType:'CUSTOM',enabled:true,version:'2',memberCount:0,rules:[],tree:[]},
       {id:idD,code:'r45',name:'角色45',roleType:'CUSTOM',enabled:true,version:'3',memberCount:0,rules:[],tree:[]},
     ]
@@ -200,6 +213,8 @@ describe('18 位相邻本地 ID 精度保护',()=>{
       .mockResolvedValueOnce(response({items:roles}))
     const w=mount(Editor,{props:{kind:'member',nodes:[],pages:[],version:'1'}})
     await w.vm.open(member,'binding')
+    expect(w.text()).toContain('初始角色')
+    expect(w.text()).not.toContain('内置管理员')
     await flushPromises()
     const checkboxes=w.findAll<HTMLInputElement>('input[type=checkbox]')
     await checkboxes[1]!.setValue(true)
@@ -242,6 +257,60 @@ describe('18 位相邻本地 ID 精度保护',()=>{
     const checks=gt.findAll('input[type=checkbox]')
     await checks[checks.length-1]!.setValue(true)
     expect(model.value).toEqual([scoped('sys.role.read'),scoped(code)])
+  })
+})
+
+describe('内置角色与未决故障界面',()=>{
+  it('首页和个人信息展示中心角色、附加角色与有效权限，无原型切换入口',()=>{
+    const profileNode:Node={id:'202612270905030021',name:'个人信息',nodeType:'PAGE',routeKey:'profile',sortNo:2,visible:true,permissionCode:'sys.profile.read',children:[]}
+    context.value={...me,roles:['DEFAULT','AUDITOR'],permissions:['sys.home.read','sys.profile.read'],menus:[profileNode]}
+    const homePage=pages.find(p=>p.key==='home')!
+    const profilePage=pages.find(p=>p.key==='profile')!
+    const home=mount(HomePage,{props:{page:homePage},global:{stubs:{RouterLink:{template:'<a><slot/></a>'}}}})
+    expect(home.text()).toContain('个人信息')
+    expect(home.text()).not.toContain('切换身份')
+    const personal=mount(HomePage,{props:{page:profilePage},global:{stubs:{RouterLink:{template:'<a><slot/></a>'}}}})
+    expect(personal.text()).toContain('初始角色')
+    expect(personal.text()).toContain('AUDITOR')
+    expect(personal.text()).toContain('sys.home.read')
+  })
+
+  it('成员详情重读 503 失败时不展示旧缓存中的 ADMIN 角色，未决态冻结附加角色并提供核对继续',async()=>{
+    context.value={...me,permissions:[...me.permissions,'sys.member.status','sys.member.grant']}
+    const w=mount(Editor,{props:{kind:'member',nodes:[],pages:[],version:'1'}})
+    fetcher.mockResolvedValueOnce(response({message:'服务暂不可用'},503))
+    await w.vm.open({id:'202612270905030042',enabled:true,version:'1',systemRole:'ADMIN',roles:[]},'detail')
+    await flushPromises()
+    expect(w.get('[role=alert]').text()).toContain('服务暂不可用')
+    expect(w.text()).not.toContain('系统管理员')
+
+    fetcher.mockResolvedValueOnce(response({id:'202612270905030042',enabled:true,version:'2',pendingEnabled:false,roles:[]}))
+    await w.vm.open({id:'202612270905030042'},'detail')
+    await flushPromises()
+    expect(w.text()).toContain('等待确认停用，暂不能调整附加角色')
+    expect(w.text()).toContain('核对并继续停用')
+    expect(w.text()).toContain('未获授权')
+    expect(w.findAll('button').some(b=>b.text()==='附加角色')).toBe(false)
+  })
+
+  it('DEFAULT 与 ADMIN 角色权限弹窗分别展示基础锁定提示与只读全权限说明',async()=>{
+    context.value={...me,permissions:[...me.permissions,'sys.role.grant']}
+    const baseTree:Node[]=[{
+      id:'202612270905030020',name:'首页',nodeType:'PAGE',routeKey:'home',sortNo:1,visible:true,
+      permissionCode:'sys.home.read',selectable:false,lockedReason:'基础功能',children:[],
+    }]
+    const w=mount(Editor,{props:{kind:'role',nodes:[],pages:[],version:'1'}})
+    fetcher.mockResolvedValueOnce(response({id:'202612270905030002',code:'DEFAULT',name:'初始角色',roleType:'SYSTEM',enabled:true,version:'1',rules:[scoped('sys.home.read')],tree:baseTree}))
+    await w.vm.open({id:'202612270905030002'},'rules')
+    await flushPromises()
+    expect(w.text()).toContain('首页、个人信息始终保留')
+    expect(w.text()).toContain('另含 1 项基础锁定')
+
+    fetcher.mockResolvedValueOnce(response({id:'202612270905030001',code:'ADMIN',name:'系统管理员',roleType:'SYSTEM',enabled:true,version:'1',rules:[scoped('sys.home.read')],tree:baseTree}))
+    await w.vm.open({id:'202612270905030001'},'rules')
+    await flushPromises()
+    expect(w.text()).toContain('自动拥有当前系统全部已启用权限及全部数据范围')
+    expect(w.find('dialog:not(.confirm) footer').exists()).toBe(false)
   })
 })
 

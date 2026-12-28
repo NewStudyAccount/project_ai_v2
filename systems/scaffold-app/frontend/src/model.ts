@@ -4,7 +4,7 @@ export interface Role {
   id:string; code:string; name:string; roleType:string; enabled:boolean; version:string
   description?:string; memberCount:number; rules:Rule[]; tree:Node[]
 }
-export interface Member {id:string; enabled:boolean; version:string; displayName?:string; roles:Role[]}
+export interface Member {id:string; enabled:boolean; version:string; displayName?:string; roles:Role[]; systemRole?:string; pendingEnabled?:boolean}
 export interface Registered {key:string; name:string; icon:string; query:string}
 export interface List<T> {items:T[]; nextCursor?:string}
 export type Row = Record<string,unknown>
@@ -13,7 +13,7 @@ export const resources:Record<Key,string> = {
 }
 export const labels:Record<string,string>={
   id:'标识',name:'名称',code:'代码',roleType:'角色类型',enabled:'状态',memberCount:'成员数',description:'说明',
-  displayName:'姓名',roles:'关联角色',version:'版本',origin:'来源',adminOnly:'分配限制',lifecycle:'状态',
+  displayName:'姓名',roles:'附加角色',systemRole:'系统角色',pendingEnabled:'待确认状态',version:'版本',origin:'来源',adminOnly:'分配限制',lifecycle:'状态',
   sensitivity:'风险等级',menuId:'菜单节点',interfaces:'关联接口',routeKey:'所属页面',scopes:'支持范围',
   actorId:'操作者 ID',actorName:'操作者',actorSource:'操作来源',moduleCode:'模块',targetId:'目标 ID',
   targetType:'目标类型',actionCode:'操作',requestId:'请求标识',outcome:'结果',reason:'原因',
@@ -23,7 +23,7 @@ export const labels:Record<string,string>={
 }
 export const words:Record<string,string>={
   ACTIVE:'启用',DISABLED:'停用',CODE:'代码登记',MENU:'菜单创建',
-  MEMBER:'成员',BOOTSTRAP:'引导',OPERATOR:'运维',ALL:'全部',SELF:'本人',
+  DEFAULT:'初始角色',ADMIN:'系统管理员',MEMBER:'成员',OPERATOR:'运维',ALL:'全部',SELF:'本人',
 }
 export function format(key:string,value:unknown):string {
   if (value==null || value==='') return '—'
@@ -35,7 +35,7 @@ export function format(key:string,value:unknown):string {
   }
   if (key==='createdAt') return new Date(String(value)).toLocaleString()
   if (typeof value==='object') return JSON.stringify(value,null,2)
-  return ['origin','lifecycle','actorSource','scopeType'].includes(key) ? words[String(value)]||String(value) : String(value)
+  return ['systemRole','origin','lifecycle','actorSource','scopeType'].includes(key) ? words[String(value)]||String(value) : String(value)
 }
 export async function collect<T>(path:string) {
   const result:T[]=[]

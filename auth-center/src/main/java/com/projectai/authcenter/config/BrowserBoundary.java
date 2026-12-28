@@ -33,7 +33,7 @@ class BrowserBoundary extends OncePerRequestFilter {
 
     BrowserBoundary(SpaOrigins origins, CenterProperties properties, HttpErrors errors) {
         this.origins = origins;
-        this.centerOrigin = "https://" + properties.issuer().getRawAuthority();
+        this.centerOrigin = properties.issuer().toString();
         this.errors = errors;
     }
 

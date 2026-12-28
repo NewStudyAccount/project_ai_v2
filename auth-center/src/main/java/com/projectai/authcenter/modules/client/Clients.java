@@ -30,7 +30,10 @@ public class Clients {
         public boolean center() { return purpose.equals("CENTER_SPA"); }
         public boolean enabled() { return status.equals("ENABLED"); }
         public boolean origin(String value) {
-            return value!=null && redirectUris.stream().anyMatch(uri -> value.equals("https://"+URI.create(uri).getRawAuthority()));
+            return value!=null && redirectUris.stream().anyMatch(raw -> {
+                URI uri = URI.create(raw);
+                return CenterProperties.isHttpUrl(uri) && value.equals("http://" + uri.getRawAuthority());
+            });
         }
     }
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -121,10 +124,10 @@ public class Clients {
     private void validate(String key, Collection<String> urls,Collection<String> scopes) {
         require(urls!=null && !urls.isEmpty() && urls.size()<=10 && new HashSet<>(urls).size()==urls.size());
         for (String raw:urls) {
-            require(raw!=null && raw.length()<=512 && raw.matches("https://[^/?#*,@]+(/[^?#*,]*)?"));
+            require(raw!=null && raw.length()<=512 && raw.matches("http://[^/?#*,@]+(/[^?#*,]*)?"));
             try {
                 URI uri=URI.create(raw);
-                require(uri.getHost()!=null && uri.getUserInfo()==null && uri.getPort()<=65535 && uri.getPort()!=0
+                require(CenterProperties.isHttpUrl(uri)
                         && uri.normalize().equals(uri));
             } catch (IllegalArgumentException ex) { throw new Problem(400,"INVALID_REQUEST"); }
         }

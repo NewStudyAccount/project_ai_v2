@@ -13,7 +13,7 @@ const key=props.page.key
 const router=useRouter()
 const dict=useDictionary(fields[key])
 const cols:Record<Key,string[]>={
-  member:['displayName','id','roles','enabled'],role:['name','code','roleType','memberCount','enabled'],
+  member:['displayName','id',...(hasRole('ADMIN')?['systemRole']:[]),'roles','enabled','pendingEnabled'],role:['name','code','roleType','memberCount','enabled'],
   permission:['name','code','sensitivity','origin','adminOnly','lifecycle'],menu:['name','nodeType','permissionCode','sortNo','visible'],
   audit:['actionCode','targetId','actorId','outcome','createdAt'],
 }
@@ -38,6 +38,8 @@ function toRows(items:Node[],level=0):Row[] {
 const table=computed(()=>key==='menu'?toRows(nodes.value):rows.value)
 function toggle(id:string) { folded.value=folded.value.includes(id)?folded.value.filter(x=>x!==id):[...folded.value,id] }
 function show(col:string,row:Row) {
+  if (col==='memberCount'&&row.roleType==='SYSTEM'&&!hasRole('ADMIN')) return '—'
+  if (col==='systemRole'&&!row.systemRole) return '未获授权'
   if (col==='displayName'&&!row.displayName) return context.value?.directory?'不可用用户':'未开通目录'
   if (col==='visible'&&row.nodeType==='BUTTON') return format('adminOnly',row.adminOnly)
   return format(col,row[col])
@@ -130,8 +132,8 @@ onUnmounted(()=>{sequence++})
             </td>
             <td>
               <button class="text" @click="editor?.open(row,'detail')">详情</button>
-              <button class="text" v-if="key==='member'&&canWrite('member.grant')" @click="editor?.open(row,'binding')">分配角色</button>
-              <button class="text" v-if="key==='role'" @click="editor?.open(row,'rules')">{{canWrite('role.grant')&&row.roleType==='CUSTOM'?'配置权限':'查看权限'}}</button>
+              <button class="text" v-if="key==='member'&&row.pendingEnabled==null&&canWrite('member.grant')" @click="editor?.open(row,'binding')">附加角色</button>
+              <button class="text" v-if="key==='role'" @click="editor?.open(row,'rules')">{{canWrite('role.grant')&&(row.roleType==='CUSTOM'||row.code==='DEFAULT')?'配置权限':'查看权限'}}</button>
               <template v-if="key==='menu'&&canWrite('menu.write')">
                 <button class="text" v-if="row.nodeType!=='BUTTON'" @click="editor?.open(row,'edit')">编辑</button>
                 <button class="text remove" @click="editor?.open(row,'delete')">删除</button>

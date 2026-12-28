@@ -30,6 +30,12 @@ final class GatewayBoundary implements WebFilter {
                     @Value("${app.allowed-origin}") String origin, @Value("${app.requests-per-minute}") int limit) {
         this.redis = redis;
         this.environment = environment;
+        var uri = java.net.URI.create(origin);
+        if (!"http".equals(uri.getScheme()) || uri.getHost() == null || uri.getRawUserInfo() != null
+                || uri.getPort() == 0 || uri.getPort() > 65535 || uri.getRawAuthority().endsWith(":")
+                || !origin.equals("http://" + uri.getRawAuthority())) {
+            throw new IllegalArgumentException("app.allowed-origin 必须为固定 HTTP 来源");
+        }
         this.origin = origin;
         this.limit = limit;
     }
@@ -44,7 +50,7 @@ final class GatewayBoundary implements WebFilter {
         headers.set("Referrer-Policy", "no-referrer");
         headers.setCacheControl("no-store");
         if (request.getHeaders().getOrigin() != null) {
-            if (!origin.equals(request.getHeaders().getOrigin())) return error(exchange,403,"ACCESS_DENIED",id);
+            if (!List.of(origin).equals(request.getHeaders().get(HttpHeaders.ORIGIN))) return error(exchange,403,"ACCESS_DENIED",id);
             headers.setAccessControlAllowOrigin(origin);
             headers.setVary(List.of("Origin"));
             headers.setAccessControlExposeHeaders(List.of("ETag",TRACE,"Retry-After","X-Policy-Version"));

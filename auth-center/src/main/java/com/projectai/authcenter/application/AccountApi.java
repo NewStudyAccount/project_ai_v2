@@ -30,7 +30,7 @@ class AccountApi {
 
     AccountApi(CenterAccess security, Accounts users, AccountChanges changes, Access sites, Events events,
                Attempts attempts, Pages pages, Sessions sessions, Revocations revoke,
-               @org.springframework.beans.factory.annotation.Value("${server.servlet.session.cookie.name:__Host-ac}") String cookieName) {
+               @org.springframework.beans.factory.annotation.Value("${server.servlet.session.cookie.name:ac-session}") String cookieName) {
         this.cookieName = cookieName;
         this.security = security;
         this.users = users;
@@ -43,7 +43,12 @@ class AccountApi {
         this.revoke = revoke;
     }
 
-    record Me(Accounts.Account user, List<Access.Entry> systems) {}
+    record WorkSystem(String systemKey,String name,String entryUrl,String status,String role,boolean implicit) {
+        WorkSystem(Access.Grant g) {
+            this(g.system().systemKey(),g.system().name(),g.system().entryUrl(),g.system().status(),g.role(),g.implicit());
+        }
+    }
+    record Me(Accounts.Account user, List<WorkSystem> systems) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record UserPage(List<Accounts.AdminAccount> items, String nextCursor, Accounts.UserSummary summary) {}
@@ -51,8 +56,9 @@ class AccountApi {
     @GetMapping("/me")
     Me me(HttpServletRequest req) {
         return security.run(req, i -> new Me(i.user(), sites.matrix(i.user().id()).stream()
-                .filter(g -> (i.user().isAdmin() || g.granted()) && "ENABLED".equals(g.system().status()))
-                .map(Access.Grant::system).toList()));
+                .map(g -> g.resolve(i.user().isAdmin()))
+                .filter(g -> g.granted() && "ENABLED".equals(g.system().status()))
+                .map(WorkSystem::new).toList()));
     }
 
     @GetMapping("/admin/users")
@@ -80,9 +86,15 @@ class AccountApi {
     @ResponseStatus(HttpStatus.CREATED)
     AccountChanges.UserCreated create(HttpServletRequest req, @RequestBody JsonNode body) {
         return security.run(req, i -> {
-            var input = Inputs.only(body, "username", "displayName", "passwordMode", "password", "initialSystemKeys");
-            return changes.create(i.user().id(), input.text("username"), input.text("displayName"),
-                    input.text("passwordMode"), input.optionalRaw("password"), input.optionalList("initialSystemKeys"));
+            try {
+                var input = Inputs.only(body, "username", "displayName", "passwordMode", "password", "initialGrants");
+                return changes.create(i.user().id(), input.text("username"), input.text("displayName"),
+                        input.text("passwordMode"), input.optionalRaw("password"), input.initialGrants());
+            } catch (Problem ex) {
+                events.rejectSafely(i.user().id(), Action.USER_CREATE, Target.USER, null,
+                        ex.status == 403 ? Result.DENIED : Result.FAILURE, null);
+                throw ex;
+            }
         });
     }
 
@@ -133,8 +145,7 @@ class AccountApi {
         return security.run(req, i -> {
             var target = users.get(userId);
             var list = sites.matrix(target.id());
-            if (!target.isAdmin()) return list;
-            return list.stream().map(g -> new Access.Grant(g.system(), true, g.version())).toList();
+            return list.stream().map(g -> g.resolve(target.active() && target.isAdmin())).toList();
         });
     }
 
@@ -142,10 +153,16 @@ class AccountApi {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void grant(HttpServletRequest req, @PathVariable String userId, @PathVariable String systemKey, @RequestBody JsonNode body) {
         security.run(req, i -> {
-            var input = Inputs.only(body, "version", "granted");
-            Problem.require(input.flag("granted") != null);
-            changes.grant(i.user().id(), userId, systemKey, input.flag("granted"), input.version());
-            return null;
+            try {
+                var input = Inputs.only(body, "version", "role");
+                changes.grant(i.user().id(), userId, systemKey, input.systemRole(), input.version());
+                return null;
+            } catch (Problem ex) {
+                events.rejectSafely(i.user().id(), Action.ACCESS_CHANGE, Target.ACCESS, userId,
+                        ex.status == 403 ? Result.DENIED : Result.FAILURE,
+                        systemKey.length() <= 64 ? Map.of("systemKey", systemKey) : null);
+                throw ex;
+            }
         });
     }
 
@@ -176,6 +193,6 @@ class AccountApi {
     }
 
     private void clearCookie(HttpServletResponse response) {
-        response.addHeader("Set-Cookie", cookieName + "=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax");
+        response.addHeader("Set-Cookie", cookieName + "=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax");
     }
 }

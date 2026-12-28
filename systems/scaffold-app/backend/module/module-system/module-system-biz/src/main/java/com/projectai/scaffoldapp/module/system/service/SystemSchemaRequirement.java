@@ -34,11 +34,20 @@ public class SystemSchemaRequirement implements SchemaRequirement {
             throw new IllegalStateException("缺少策略单例");
         }
 
-        Integer adminRows = db.queryForObject(
-                "SELECT COUNT(*) FROM sys_role WHERE code = 'ADMIN' AND role_type = 'SYSTEM' AND enabled = 1 AND module_code = 'sys'",
-                Integer.class);
-        if (adminRows == null || adminRows != 1) {
-            throw new IllegalStateException("内置 ADMIN 角色定义异常");
-        }
+        if (db.queryForObject("""
+                SELECT COUNT(*) FROM sys_role WHERE code IN ('ADMIN','DEFAULT')
+                  AND role_type='SYSTEM' AND enabled=1 AND module_code='sys'
+                """,Integer.class)!=2 || db.queryForObject("""
+                SELECT COUNT(*) FROM sys_role_rule g JOIN sys_role r ON r.id=g.role_id
+                JOIN sys_permission p ON p.code=g.permission_code AND p.lifecycle='ACTIVE'
+                WHERE r.code='DEFAULT' AND g.permission_code IN ('sys.home.read','sys.profile.read')
+                  AND g.scope_type='ALL' AND g.scope_target=''
+                """,Integer.class)!=2) throw new IllegalStateException("内置角色或基础权限缺失");
+        if (db.queryForObject("""
+                SELECT COUNT(*) FROM sys_role r WHERE
+                 (r.code='ADMIN' AND EXISTS (SELECT 1 FROM sys_role_rule g WHERE g.role_id=r.id))
+                 OR (r.role_type='SYSTEM' AND EXISTS (SELECT 1 FROM sys_member_role b WHERE b.role_id=r.id))
+                """,Integer.class)!=0) throw new IllegalStateException("禁止复制中心内置授权");
+        db.queryForList("SELECT pending_enabled FROM sys_member WHERE 1=0");
     }
 }

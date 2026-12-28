@@ -1,5 +1,6 @@
 package com.projectai.authcenter.modules.client;
 
+import com.projectai.authcenter.config.CenterProperties;
 import java.net.URI;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -18,8 +19,8 @@ public class SpaOrigins {
         if (origin == null || origin.length() > 512) return false;
         try {
             URI uri = URI.create(origin);
-            if (uri.getHost() == null || uri.getUserInfo() != null
-                    || !origin.equals("https://" + uri.getRawAuthority())) return false;
+            if (!CenterProperties.isHttpUrl(uri)
+                    || !origin.equals("http://" + uri.getRawAuthority())) return false;
         } catch (IllegalArgumentException e) {
             return false;
         }

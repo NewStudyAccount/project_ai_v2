@@ -46,7 +46,7 @@ import static org.mockito.Mockito.when;
 
 class SessionCleanupAndRetentionTest {
     private static final CenterProperties PROPS = new CenterProperties(
-            "test", URI.create("https://auth.example.test"), Duration.ofHours(8), Duration.ofMinutes(5));
+            "test", URI.create("http://auth.example.test"), Duration.ofHours(8), Duration.ofMinutes(5));
 
     @Test
     @SuppressWarnings("unchecked")

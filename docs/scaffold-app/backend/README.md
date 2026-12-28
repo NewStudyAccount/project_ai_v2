@@ -43,7 +43,7 @@
 
 未设置 `SCAFFOLD_TEST_DB` 时跳过发号、管理和字典三组真实 MySQL 测试。启用前按[隔离库复验方式](../ACCEPTANCE.md#复验方式)准备一次性数据库，发号测试会重建该库全部十二张表。请串行执行聚合验证。
 
-按[数据库说明](../DATABASE.md)完成专属库初始化，检查 MySQL、Redis、Nacos 并启动认证中心。两服务通过 `application.yaml` 的 `spring.config.import` 加载对应的 `optional:nacos:` 配置。先在主服务私有配置中填写 `app.introspection-secret`，留空时需要内省的请求返回 503。若 JVM 默认信任库不信任中心证书，另填 `app.trust-store` 和 `app.trust-store-password`。私有值不入库。
+按[数据库说明](../DATABASE.md)完成专属库初始化，检查 MySQL、Redis、Nacos 并启动认证中心。两服务通过 `application.yaml` 的 `spring.config.import` 加载对应的 `optional:nacos:` 配置。先在主服务私有配置中填写 `app.introspection-secret`，留空时需要内省的请求返回 503。核对上表两份 Nacos 配置，网关 `app.allowed-origin` 为 `http://localhost:5174`，主服务 `app.issuer` 为 `http://localhost:8443`，`app.jwks` 为该地址加 `/oauth2/jwks`，移除旧信任库配置。本机两个进程以 127.0.0.1 监听和注册。私有值不入库。
 
 聚合构建成功后，分别在两个终端启动主服务和网关，再按[管理端说明](../frontend/README.md)启动前端。
 
@@ -56,12 +56,11 @@ java -jar gateway/target/scaffold-app-gateway-0.1.0.jar
 
 `app.environment`、`app.allowed-origin`、`app.requests-per-minute` 控制键前缀、单一来源与每分钟额度。路由 system 使用对端 IP 和 60 秒固定窗口，原子递增后到期释放，超过限制返回 429 和 Retry-After。Redis 故障与上游连接异常返回 503。通过 `spring.cloud.gateway.server.webflux.routes`、`httpclient.connect-timeout` 与同级 `httpclient.response-timeout` 配置路由和超时。禁用请求体、凭据和查询串日志。尚无 SSE 或文件端点。
 
-## 引导与失管恢复
+## 成员启停与恢复
 
-1. 在后端私有配置中设置已登记发行方下的 `app.bootstrap-subject`（填写认证中心分配的 18 位主体字符串）。指定人员真实登录，通过实时内省后检查 ADMIN 绑定（按 `code='ADMIN'` 定位，非固定值 1）、引导时间和成功审计。移除配置并重启，确认再次登录不再授予。停用成员不会被自动解禁。
-2. 失管时先修复中心准入。确实无法恢复时，暂停管理写入，核对变更记录、原管理员绑定、替代身份准入和工单原因。受控替换只适用于全部原管理员均已失效的情形。
-3. 运维核对 `sys_role` 中 `code='ADMIN'` 对应的真实角色主键、`sys_member_role` 中该角色的完整 18 位成员 ID 集合，以及 `sys_policy`（`singleton=1`）当前 `policy_version`。通过后端私有配置填写 `app.recovery.admin-ids`（逗号分隔的 18 位本地成员 ID）、`app.recovery.policy-version`、`app.recovery.subject`（另一个获准主体）、`app.recovery.reason`（脱敏工单原因），重启后由替代人员本人登录。集合冲突、成员停用或内省故障时拒绝替换，版本不匹配时恢复配置无效。
-4. 核对 `admin.recover` 成功审计、变更前后绑定和实际访问，再移除全部恢复配置并重启。禁止清空引导标记。操作审计默认永久保留，未开启自动清理。原因不得含凭据或个人资料。
+1. 首位管理员在中心首次启用本站时指定。之后由中心按系统调整。不得在本地配置主体或写入内置角色绑定。失管时由中心显式授予另一个可用账号 ADMIN。
+2. 操作需成员版本与原因。停用先保留本地启用，待中心排除其管理员资格并确认仍有人可管理后才提交停用。明确拒绝时保留启用。启用先恢复本地，再向中心解除排除。状态协调不修改角色或准入版本。
+3. 中断时按成员 ID 与 `memberVersion` 对照两端审计。重新打开成员详情，选择“核对并继续”，经再次确认核验中心状态。相同版本已确认则只收尾，中心未收到时才提交同一意图。存在冲突时保留待办并核查，不覆盖新版本。处理期间冻结附加角色与反向状态修改。
 
 ## 主键发号与故障处理
 
@@ -69,7 +68,7 @@ java -jar gateway/target/scaffold-app-gateway-0.1.0.jar
 
 ## 字典模块接入
 
-按[增量说明](../DATABASE.md)安装。系统模块独占三张字典表，其他模块只依赖 `module-system-api` 中的 `api.dictionary`。为每个逻辑字段注册一个 `DictionaryField` Bean，键由模块码、资源码、属性名组成，例 `sys.member.enabled`。声明真实查询权限、页面使用位置，`references()` 在当前事务内从自己 DAL 汇总全部已引用值到记录 ID 集合。为查询设置超时，不分页截断、不吞异常，不反调字典写服务。相同资源的多个字段共用同一资源码才能正确去重。
+按[全新安装说明](../DATABASE.md)使用 `init-v3.sql` 一体化安装。系统模块独占三张字典表，其他模块只依赖 `module-system-api` 中的 `api.dictionary`。为每个逻辑字段注册一个 `DictionaryField` Bean，键由模块码、资源码、属性名组成，例 `sys.member.enabled`。声明真实查询权限、页面使用位置，`references()` 在当前事务内从自己 DAL 汇总全部已引用值到记录 ID 集合。为查询设置超时，不分页截断、不吞异常，不反调字典写服务。相同资源的多个字段共用同一资源码才能正确去重。
 
 接入时先在本模块声明字段，使用已授权管理员上下文、字典 ID、原始 ETag 和原因调用 `Dictionaries.bind`。退场先停止消费写入、清理或迁移引用，再调用 `unbind`，最后撤掉声明。暂时停用保留绑定。通过 `options` 以本地身份批量读取已授权字段，用 `View.label` 按值回显。新增或改选在本模块 READ COMMITTED 事务内先调用 `validate`，传入全部变更字段，回调在字典锁后按 ID 顺序锁定业务行并返回库中旧值。禁止用请求体充当旧值。校验通过后同事务写入，不得提前释放锁。
 

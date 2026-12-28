@@ -67,14 +67,7 @@ public class RoutePolicy implements WebMvcConfigurer, HandlerInterceptor, SmartI
             var id=db.queryForObject("SELECT id FROM sys_role WHERE code=? AND role_type='MODULE'",Long.class,code);
             return new HashSet<>(db.queryForList("SELECT permission_code FROM sys_role_rule WHERE role_id=?",String.class,id));
         });
-        var adminRoles=db.queryForList("""
-            SELECT id FROM sys_role WHERE code='ADMIN' AND role_type='SYSTEM' AND enabled=1 AND module_code='sys'
-            """,Long.class);
-        check(adminRoles.size()==1,409);
-        long adminRoleId=adminRoles.getFirst();
-        var fixed=new HashSet<>(Catalog.ADMIN_ONLY);
-        for (var page:catalog.pages()) if (page.query().startsWith("sys.")) fixed.add(page.query());
-        check(fixed.equals(new HashSet<>(db.queryForList("SELECT permission_code FROM sys_role_rule WHERE role_id=?",String.class,adminRoleId))),409);
+        check(active.containsAll(Catalog.BASE),409);
         db.query("SELECT permission_code,owner_route_key FROM sys_menu WHERE node_type='BUTTON'",rs -> {
             var op=catalog.operation(rs.getString(1));
             if (op!=null) check(Objects.equals(op.page(),rs.getString(2)),409);
@@ -122,12 +115,10 @@ public class RoutePolicy implements WebMvcConfigurer, HandlerInterceptor, SmartI
 
     private void authorize(HttpServletRequest req,HttpServletResponse res,Guard guard,
                            TokenClaims token) {
-        boolean sensitive=guard.sensitive() || Arrays.stream(guard.value()).anyMatch(code ->
-            !"NORMAL".equals(db.queryForObject("SELECT sensitivity FROM sys_permission WHERE code=?",String.class,code)));
-        if (sensitive) center.active(token);
+        var systemRole=center.active(token);
         var member=members.find(token.issuer(),token.subject());
         check(member!=null && member.enabled(),403);
-        var who=grants.current(member.id());
+        var who=grants.current(member.id(),systemRole);
         res.setHeader("X-Policy-Version",db.queryForObject("SELECT policy_version FROM sys_policy WHERE singleton=1",String.class));
         if (guard.mode()==Guard.Mode.PERMISSION) {
             var codes=Arrays.stream(guard.value());

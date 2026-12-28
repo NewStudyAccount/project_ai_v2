@@ -2,12 +2,15 @@ package com.projectai.scaffoldapp.common.mybatis.id;
 
 import com.projectai.scaffoldapp.common.core.id.IdGenerationException;
 import com.projectai.scaffoldapp.common.mybatis.guard.DatabaseGuard;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -28,6 +31,15 @@ class MySqlDateTimeIdGeneratorTest {
         return new IdSequenceStore(jdbcUrl(), "root", "123456");
     }
 
+    // 模拟 SQL 客户端在发号更新后执行额外语句，使 ROW_COUNT() 失效。
+    private static ByteArrayResource withClientStatement(String file) throws IOException {
+        var script = new FileSystemResource("../../../../../docs/scaffold-app/backend/" + file)
+                .getContentAsString(StandardCharsets.UTF_8);
+        var interrupted = script.replaceFirst("(?i)UPDATE\\s+id_sequence\\b[^;]+;", "$0\nSET @client_step = 1;");
+        assertThat(interrupted).as(file).isNotEqualTo(script);
+        return new ByteArrayResource(interrupted.getBytes(StandardCharsets.UTF_8), file);
+    }
+
     @Test
     void twoPoolsContentionRollbackRestartAndGuardValidation() throws Exception {
         var source = new DriverManagerDataSource(jdbcUrl(), "root", "123456");
@@ -36,19 +48,17 @@ class MySqlDateTimeIdGeneratorTest {
         var tx = new TransactionTemplate(new JdbcTransactionManager(source));
         var guard = new DatabaseGuard(db, java.util.List.of());
 
-        // 重建基础表与字典增量
+        // 按 init-v3.sql 重建全部十二张表
         for (String table : java.util.List.of("sys_dict_binding", "sys_dict_item", "sys_dict_type", "sys_member_role", "sys_role_rule", "sys_audit",
                 "sys_menu", "sys_role", "sys_permission", "sys_policy", "sys_member", "id_sequence")) {
             db.execute("DROP TABLE IF EXISTS " + table);
         }
-        var pop = new ResourceDatabasePopulator(
-                new FileSystemResource("../../../../../docs/scaffold-app/backend/schema.sql"),
-                new FileSystemResource("../../../../../docs/scaffold-app/backend/init.sql"),
-                new FileSystemResource("../../../../../docs/scaffold-app/backend/dictionary-schema.sql"),
-                new FileSystemResource("../../../../../docs/scaffold-app/backend/dictionary-init.sql"));
+        var pop = new ResourceDatabasePopulator(withClientStatement("init-v3.sql"));
         pop.setSqlScriptEncoding("UTF-8");
         pop.execute(source);
 
+        assertThat(db.queryForObject("SELECT menu_version FROM sys_policy", Long.class)).isEqualTo(1L);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_dict_item", Integer.class)).isEqualTo(13);
         guard.verify();
         long seedLast = db.queryForObject("SELECT last_id FROM id_sequence WHERE singleton = 1", Long.class);
         long last;
@@ -74,7 +84,7 @@ class MySqlDateTimeIdGeneratorTest {
             // 业务回滚不回收已分配号码
             last = tx.execute(status -> {
                 long key = a.nextId();
-                db.update("INSERT INTO sys_member(id, issuer, subject, created_at, updated_at) VALUES (?, 'https://rb.test', 'rb', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))", key);
+                db.update("INSERT INTO sys_member(id, issuer, subject, created_at, updated_at) VALUES (?, 'http://rb.test', 'rb', UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))", key);
                 status.setRollbackOnly();
                 return key;
             });

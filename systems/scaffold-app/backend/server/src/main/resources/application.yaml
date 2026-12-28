@@ -1,4 +1,5 @@
 server:
+  address: 127.0.0.1
   port: 18101
   error:
     include-message: never
@@ -13,6 +14,7 @@ spring:
       username: nacos
       password: nacos
       discovery:
+        ip: 127.0.0.1
         namespace: local
         group: SCAFFOLD_APP_GROUP
       config:
@@ -28,14 +30,10 @@ spring:
     parser:
       strict-duplicate-detection: true
 app:
-  issuer: https://localhost:8443
-  jwks: https://localhost:8443/oauth2/jwks
-  trust-store: "" # 使用 JVM 默认信任库，私有证书请在本地填写信任库路径
-  trust-store-password: "" # 仅在本地填写信任库口令
-  trust-store-type: PKCS12
+  issuer: http://localhost:8443
+  jwks: http://localhost:8443/oauth2/jwks
   audience: scaffold-app-api
   spa: scaffold-app-web
   introspection-client: scaffold-app-introspection
-  introspection-secret: "" # 在私有配置填写认证中心分配的内省密钥，留空时需内省的请求返回 503
+  introspection-secret: "A-mPdRv11Na5bMYVm28Sfx7YGrSZ74KIy5kxq4vWS5g" # 在私有配置填写认证中心分配的内省密钥，留空时需内省的请求返回 503
   directory: false
-  bootstrap-subject: "" # 待指定本发行方的首位管理员，引导后移除

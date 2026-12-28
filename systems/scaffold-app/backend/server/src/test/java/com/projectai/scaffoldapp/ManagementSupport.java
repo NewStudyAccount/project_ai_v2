@@ -31,7 +31,7 @@ import static org.mockito.Mockito.*;
     "spring.cloud.nacos.discovery.enabled=false","spring.cloud.nacos.config.enabled=false",
     "spring.cloud.nacos.config.import-check.enabled=false","spring.cloud.discovery.enabled=false",
     "spring.datasource.url=jdbc:mysql://192.168.99.100:3306/${SCAFFOLD_TEST_DB}?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8",
-    "app.bootstrap-subject=first","app.issuer=https://test.invalid","app.trust-store="
+    "app.issuer=http://test.invalid","app.jwks=http://test.invalid/oauth2/jwks"
 })
 @AutoConfigureMockMvc
 abstract class ManagementSupport {
@@ -55,14 +55,28 @@ abstract class ManagementSupport {
         try (var connection=db.getDataSource().getConnection()) {
             for (String table:List.of("dict_binding","dict_item","dict_type","member_role","role_rule","audit","menu","role","permission","policy","member"))
                 db.execute("DELETE FROM sys_"+table);
-            for (String script : List.of("init.sql", "dictionary-init.sql"))
-                ScriptUtils.executeSqlScript(connection,new FileSystemResource("../../../../docs/scaffold-app/backend/"+script));
-            assertThat(db.queryForObject("SELECT menu_version FROM sys_policy",Long.class)).isEqualTo(2L);
+            var sql=new FileSystemResource("../../../../docs/scaffold-app/backend/init-v3.sql")
+                    .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            var seeds=sql.substring(sql.indexOf("SET @last = NULL;"));
+            connection.setAutoCommit(false);
+            ScriptUtils.executeSqlScript(connection,new org.springframework.core.io.support.EncodedResource(
+                new org.springframework.core.io.ByteArrayResource(seeds.getBytes(java.nio.charset.StandardCharsets.UTF_8)), "UTF-8"));
+            db.update("UPDATE sys_policy SET menu_version=2 WHERE singleton=1");
         }
     }
 
     @BeforeEach void prepare() throws Exception {
         resetDatabase();
+        when(center.active(any())).thenAnswer(inv -> {
+            com.projectai.scaffoldapp.common.core.security.TokenClaims t=inv.getArgument(0);
+            return t==null || "first".equals(t.subject())?"ADMIN":"DEFAULT";
+        });
+        when(center.roles(any(),anyCollection())).thenAnswer(inv -> {
+            Collection<String> ids=inv.getArgument(1);
+            var states=new HashMap<String,Center.RoleState>();
+            for(String id:ids) states.put(id,new Center.RoleState(id,"first".equals(id)?"ADMIN":"DEFAULT",1,false,"0"));
+            return states;
+        });
         adminRoleId=db.queryForObject("SELECT id FROM sys_role WHERE code='ADMIN'",String.class);
         dirId=db.queryForObject("SELECT id FROM sys_menu WHERE node_type='DIRECTORY'",String.class);
         memberPageId=db.queryForObject("SELECT id FROM sys_menu WHERE route_key='member'",String.class);
@@ -74,7 +88,7 @@ abstract class ManagementSupport {
     }
 
     JsonNode call(String user,MockHttpServletRequestBuilder builder,int status) throws Exception {
-        var res=mvc.perform(builder.with(jwt().jwt(j -> j.issuer("https://test.invalid").subject(user)
+        var res=mvc.perform(builder.with(jwt().jwt(j -> j.issuer("http://test.invalid").subject(user)
             .audience(List.of("scaffold-app-api")).claim("scope","scaffold-app.api")))).andReturn().getResponse();
         String body=res.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(res.getStatus()).as(body).isEqualTo(status);
@@ -108,7 +122,7 @@ abstract class ManagementSupport {
         return Map.of("reason","分配","roles",List.of(Map.of("id",id,"version",version)));
     }
     int postAs(String user,MockHttpServletRequestBuilder request,Object payload,int version) throws Exception {
-        return mvc.perform(request.with(jwt().jwt(j -> j.subject(user).issuer("https://test.invalid")
+        return mvc.perform(request.with(jwt().jwt(j -> j.subject(user).issuer("http://test.invalid")
               .audience(List.of("scaffold-app-api")).claim("scope","scaffold-app.api"))).header("If-Match","\""+version+"\"")
             .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(payload))).andReturn().getResponse().getStatus();
     }

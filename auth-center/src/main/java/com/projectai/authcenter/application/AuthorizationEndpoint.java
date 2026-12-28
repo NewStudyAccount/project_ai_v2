@@ -54,7 +54,7 @@ class AuthorizationEndpoint {
         String clientId=saved==null?field(req,"client_id"):saved.clientId();
         String callback=saved==null?field(req,"redirect_uri"):saved.redirectUri();
         var app=live.transaction(()->requests.spa(clientId,null));
-        Problem.require(app.redirectUris().contains(callback));
+        Problem.require(callback.startsWith("http://") && app.redirectUris().contains(callback));
         String state=saved==null?field(req,"state"):saved.state();
         String suffix="&state="+encode(state);
         try {

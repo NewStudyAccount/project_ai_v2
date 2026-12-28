@@ -28,14 +28,16 @@ public class MenuController {
         this.menus=menus; this.members=members; this.center=center; this.changes=changes;
     }
 
-    @GetMapping("/me") @Guard(mode=Guard.Mode.AUTHENTICATED,sensitive=false)
-    public Object context(@AuthenticationPrincipal Jwt jwt,HttpServletRequest req) {
+    @GetMapping("/me") @Guard(mode=Guard.Mode.AUTHENTICATED)
+    public Object context(@AuthenticationPrincipal Jwt jwt,HttpServletRequest req,jakarta.servlet.http.HttpServletResponse res) {
         var token=TokenClaimsAdapter.from(jwt);
         var identity=members.login(token,(String)req.getAttribute("traceId"));
+        String policyVersion=""+changes.version();
+        res.setHeader("X-Policy-Version",policyVersion);
         return Map.of("memberId",""+identity.memberId(),"roles",identity.roles(),
             "permissions",identity.grants().stream().map(Access.Grant::permissionCode).distinct().sorted().toList(),
             "menus",menus.tree(Menus.View.NAVIGATION,identity,false,false),
-            "policyVersion",""+changes.version(),"directory",center.directory(token));
+            "policyVersion",policyVersion,"directory",center.directory(token));
     }
 
     @GetMapping("/permissions") @Guard("sys.permission.read")

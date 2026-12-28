@@ -70,8 +70,10 @@ class RegistrationApi {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void siteStatus(HttpServletRequest req,@PathVariable String id,@RequestBody JsonNode body) {
         security.run(req,i->{
-            var input=Inputs.only(body,"version","status");
-            registration.siteStatus(i.user().id(),id,input.version(),input.text("status"));
+            var input=Inputs.only(body,"version","status","firstAdminId");
+            var first=input.optional("firstAdminId");
+            registration.siteStatus(i.user().id(),id,input.version(),input.text("status"),
+                    first==null?null:Inputs.recordId(first));
             return null;
         });
     }

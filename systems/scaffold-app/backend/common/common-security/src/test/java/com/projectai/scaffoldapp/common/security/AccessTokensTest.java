@@ -24,7 +24,7 @@ class AccessTokensTest {
     @BeforeEach void start() throws Exception {
         key=new RSAKeyGenerator(2048).keyID("a").generate();
         server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-        server.createContext("/keys",e -> {
+        server.createContext("/oauth2/jwks",e -> {
             byte[] data=new JWKSet(key.toPublicJWK()).toString().getBytes();
             e.sendResponseHeaders(200,data.length);
             e.getResponseBody().write(data);
@@ -32,7 +32,7 @@ class AccessTokensTest {
         });
         server.start();
         origin="http://127.0.0.1:"+server.getAddress().getPort();
-        decoder=new AccessTokens(origin,"api","spa",origin+"/keys");
+        decoder=new AccessTokens(origin,"api","spa",origin+"/oauth2/jwks");
     }
     @AfterEach void stop(){ server.stop(0); }
 
@@ -54,7 +54,13 @@ class AccessTokensTest {
         var active=json.createObjectNode().put("active",true).put("iss",origin).put("sub","1")
             .put("client_id","spa").put("jti","id").put("scope","b a").put("exp",jwt.expiresAt().getEpochSecond());
         active.putArray("aud").add("api");
-        Center.verify(jwt,active);
+        assertThatThrownBy(() -> Center.verify(jwt,active))
+            .isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(503));
+        active.put("access_version",1).put("system_role","ADMIN");
+        assertThat(Center.verify(jwt,active)).isEqualTo("ADMIN");
+        assertThatThrownBy(() -> Center.verify(jwt,active.put("system_role","OTHER")))
+            .isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(503));
+        active.put("system_role","DEFAULT");
         assertThatThrownBy(() -> Center.verify(jwt,active.put("sub","2"))).isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(503));
         assertThatThrownBy(() -> Center.verify(jwt,json.createObjectNode().put("active",false)))
             .isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(401));
@@ -62,7 +68,30 @@ class AccessTokensTest {
             .isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(503));
         assertThatThrownBy(() -> new Center(origin,"app","",false).active(jwt))
             .isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(503));
-        assertThatThrownBy(() -> Center.factory("/nonexistent/truststore.p12","bad","PKCS12"))
-            .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new Center("https://old.test","app","test",false))
+            .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new AccessTokens(origin,"api","spa","http://other.test/oauth2/jwks"))
+            .isInstanceOf(IllegalArgumentException.class);
+        origin = origin.replace("http:", "https:");
+        var oldToken = token("at+jwt","api","spa",300);
+        assertThatThrownBy(() -> decoder.decode(oldToken)).isInstanceOf(BadJwtException.class);
+    }
+
+    @Test void doesNotFollowCenterRedirect() throws Exception {
+        var hits = new java.util.concurrent.atomic.AtomicInteger();
+        server.createContext("/oauth2/introspect", e -> {
+            e.getResponseHeaders().set("Location", origin + "/unexpected");
+            e.sendResponseHeaders(307, -1);
+            e.close();
+        });
+        server.createContext("/unexpected", e -> {
+            hits.incrementAndGet();
+            e.sendResponseHeaders(403, -1);
+            e.close();
+        });
+        var jwt=TokenClaimsAdapter.from(decoder.decode(token("at+jwt","api","spa",300)));
+        assertThatThrownBy(() -> new Center(origin,"app","test",false).active(jwt))
+            .isInstanceOfSatisfying(Problem.class,p -> assertThat(p.status).isEqualTo(503));
+        assertThat(hits.get()).isZero();
     }
 }

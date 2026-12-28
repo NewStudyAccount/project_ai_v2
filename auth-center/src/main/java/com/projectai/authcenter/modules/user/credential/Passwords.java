@@ -2,7 +2,6 @@ package com.projectai.authcenter.modules.user.credential;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.HexFormat;
 import java.util.Map;
@@ -11,6 +10,7 @@ import java.util.stream.Collectors;
 
 import com.projectai.authcenter.config.Fingerprints;
 import com.projectai.authcenter.config.Problem;
+import com.projectai.authcenter.config.CenterProperties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
@@ -45,7 +45,7 @@ public final class Passwords {
             blocked = Set.of();
             return;
         }
-        try (var lines = Files.lines(Path.of(path))) {
+        try (var lines = Files.lines(CenterProperties.runtimeFile(path))) {
             blocked = lines.map(String::strip).filter(line -> !line.isEmpty()).map(line -> {
                 if (!line.matches("[0-9A-Fa-f]{64}")) throw new IllegalArgumentException("禁用密码清单格式错误");
                 return line.toLowerCase(java.util.Locale.ROOT);

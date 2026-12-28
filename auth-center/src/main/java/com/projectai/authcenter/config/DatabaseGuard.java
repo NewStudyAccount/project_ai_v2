@@ -53,6 +53,11 @@ public final class DatabaseGuard implements InitializingBean {
                 == 0, "发现物理外键");
         require(count("SELECT COUNT(*) FROM id_sequence") == 1
                 && count("SELECT COUNT(*) FROM id_sequence WHERE singleton=1 AND last_id>=id") == 1, "发号器单例未初始化");
+        require(count("""
+                SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND
+                ((table_name='ac_user_system_access' AND column_name IN ('role_code','local_blocked','member_version'))
+                OR (table_name='ac_system' AND column_name='first_enabled_at'))
+                """)==4, "需要全新系统角色结构 init-v3.sql");
         require(count("SELECT COUNT(*) FROM ac_user WHERE is_admin=1 AND status='ACTIVE'") >= 1, "缺少预置有效中心管理员");
         require(count("SELECT COUNT(*) FROM ac_client_binding WHERE client_purpose='CENTER_SPA' AND status='ENABLED'") == 1,
                 "中心 SPA 未预置或未启用");

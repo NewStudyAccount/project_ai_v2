@@ -1,6 +1,7 @@
 package com.projectai.authcenter.config;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 
 import jakarta.validation.constraints.AssertTrue;
@@ -17,10 +18,9 @@ public record CenterProperties(
         @NotNull Duration sessionLifetime,
         @NotNull Duration flowLifetime) {
 
-    @AssertTrue(message = "发行方必须是固定的 HTTPS 地址，不含用户信息、查询串或片段")
+    @AssertTrue(message = "发行方必须是固定的 HTTP 地址，不含用户信息、查询串或片段")
     public boolean isValidIssuer() {
-        return issuer != null && "https".equalsIgnoreCase(issuer.getScheme())
-                && issuer.getHost() != null && issuer.getUserInfo() == null
+        return isHttpUrl(issuer)
                 && issuer.getQuery() == null && issuer.getFragment() == null && issuer.getRawPath().isEmpty();
     }
 
@@ -30,6 +30,17 @@ public record CenterProperties(
                 && flowLifetime.toMillis() > 0 && flowLifetime.compareTo(Duration.ofMinutes(5)) <= 0
                 && sessionLifetime.compareTo(Duration.ofHours(8)) <= 0
                 && sessionLifetime.toSeconds() > 0 && sessionLifetime.compareTo(flowLifetime) >= 0;
+    }
+
+    public static boolean isHttpUrl(URI uri) {
+        return uri != null && "http".equals(uri.getScheme()) && uri.getHost() != null
+                && uri.getRawUserInfo() == null && !uri.getRawAuthority().endsWith(":")
+                && uri.getPort() != 0 && uri.getPort() <= 65535;
+    }
+
+    // 本机文件放在用户目录下，IDE 与可执行 JAR 不依赖相同的工作目录。
+    public static Path runtimeFile(String path) {
+        return path.startsWith("~/") ? Path.of(System.getProperty("user.home")).resolve(path.substring(2)) : Path.of(path);
     }
 
     public String namespace(String purpose) {

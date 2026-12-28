@@ -18,8 +18,8 @@ class MigrationTest {
         long first = jdbc.queryForObject("SELECT last_id FROM id_sequence", Long.class);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ac_user WHERE login_normalized='admin' AND status='ACTIVE' AND is_admin=1", Integer.class)).isOne();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ac_client_binding WHERE client_purpose='CENTER_SPA' AND status='ENABLED'", Integer.class)).isOne();
-        // 重复执行 init.sql 保持幂等，不重置末号、不重复建号
-        IsolatedDatabase.runInit(source);
+        // 全新安装脚本在非空库写入前拒绝。
+        assertThatThrownBy(() -> IsolatedDatabase.runInit(source)).isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.queryForObject("SELECT last_id FROM id_sequence", Long.class)).isEqualTo(first);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ac_user", Integer.class)).isOne();
         assertThat(jdbc.queryForObject("SELECT TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW())", Integer.class)).isZero();

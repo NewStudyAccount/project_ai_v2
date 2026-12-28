@@ -1,6 +1,6 @@
 # 认证中心数据模型
 
-[认证中心首页](README.md) · [架构与流程](architecture.md) · [接入契约](contracts.md) · [建表 SQL](backend/schema.sql) · [初始化 SQL](backend/init.sql)
+[认证中心首页](README.md) · [架构与流程](architecture.md) · [接入契约](contracts.md) · [全新安装 SQL](backend/init-v3.sql)
 
 认证中心共 **15 张表**（14 张业务/协议表 + `id_sequence`），全部采用单列 18 位 `id BIGINT UNSIGNED` 主键（下文省略该公共列），零物理外键、禁用 Flyway，所有时间统一 UTC `DATETIME(6)`。业务键、指纹与标识精确匹配（`utf8mb4_0900_bin`），对外 ID 全程按字符串传输。
 
@@ -22,9 +22,9 @@
 
 | 表 | 字段 | 约束与索引 |
 | --- | --- | --- |
-| `ac_system` | `system_id ID UQ, system_key VARCHAR(64) UQ, name VARCHAR(100), entry_url VARCHAR(512), status VARCHAR(8) DEFAULT 'DISABLED', row_version V, security_version V`，时间对 | `system_key` 不可改、禁 `auth-center`；状态 `ENABLED`/`DISABLED` |
+| `ac_system` | `system_id ID UQ, system_key VARCHAR(64) UQ, name VARCHAR(100), entry_url VARCHAR(512), status VARCHAR(8) DEFAULT 'DISABLED', first_enabled_at T?, row_version V, security_version V`，时间对 | `system_key` 不可改、禁 `auth-center`；状态 `ENABLED`/`DISABLED`。首次启用与分配首位管理员原子提交，停用不清空首次时间 |
 | `ac_client_binding` | `registered_client_id SAS_ID UQ, system_id ID?, client_purpose VARCHAR(16), status VARCHAR(8) DEFAULT 'DISABLED', directory_enabled B DEFAULT 0, row_version V, security_version V`，时间对 | 逻辑引用 `oauth2_registered_client`；生成列 `spa_system_id` 限制每系统至多 1 个 `SYSTEM_SPA`；仅 `CENTER_SPA` 的 `system_id` 为空；仅 `RESOURCE_SERVER` 可开 `directory_enabled` |
-| `ac_user_system_access` | `user_id ID, system_id ID, granted B DEFAULT 0, row_version V, changed_by ID, changed_at T` | `UQ(user_id, system_id)`；索引 `(system_id, granted, user_id)`、`(changed_by)`。撤销原地更新并递增版本，不物理删除 |
+| `ac_user_system_access` | `user_id ID, system_id ID, granted B, role_code VARCHAR(16)?, row_version INT UNSIGNED DEFAULT 0, local_blocked B DEFAULT 0, member_version BIGINT UNSIGNED DEFAULT 0, changed_by ID, changed_at T` | 唯一键 `(user_id, system_id)`；索引 `ix_system_admin (system_id, role_code, local_blocked, user_id)`。授权必须指定 `DEFAULT` 或 `ADMIN`，撤销清空角色并递增版本。仅记录本地状态时准入版本从 0 开始。撤销和重授均保留本地停用标记及独立的状态版本 |
 | `oauth2_registered_client` | `registered_client_id SAS_ID UQ, client_id VARCHAR(100) UQ, client_name VARCHAR(200), client_id_issued_at T, client_secret VARCHAR(200)?, client_secret_expires_at T?, client_authentication_methods/authorization_grant_types/scopes VARCHAR(1000), redirect_uris TEXT?, post_logout_redirect_uris VARCHAR(1000)?, client_settings/token_settings VARCHAR(2000)` | 兼容 SAS 1.5.8；公共 SPA 用 `none` + `authorization_code,refresh_token`，资源服务器用 `client_secret_basic` + `urn:auth-center:resource-only`；回调最多 10 条、单条 ≤ 512 字符 |
 
 ### 会话、授权、审计与发号
@@ -64,7 +64,8 @@ erDiagram
 - **跨模块固定锁序**：**用户 → 系统 → 客户端 → 准入 → 会话 → 授权 → 令牌**（同类按业务唯一键升序），锁后重读状态与版本；管理员资格变更锁定全部 `is_admin = 1` 行确保至少留 1 位 `ACTIVE` 管理员。
 - **换码**：锁授权码指纹 → 核有效期/单次消费/客户端/回调/PKCE/准入 → 同事务消费码并写入访问/刷新令牌指纹。
 - **刷新轮换与重用撤销**：按刷新指纹锁授权并核全量安全/准入版本；新令牌到期不超授权链 `expires_at`；旧刷新指纹条件更新 `ACTIVE → USED` 并写下一代指纹。若收到已为 `USED` 的刷新令牌，立即撤销整条 `ac_authorization_binding` 与全部 `ACTIVE` 指纹，提交撤销与审计（失败走 `ac_audit_retry`）后再返 `invalid_grant`。
-- **敏感内省**：核 `RESOURCE_SERVER` 凭据与 JWT 后，按完整 JWT 原值 SHA-256 查 `ac_token_fingerprint`（`ACCESS`/`ACTIVE`/未过期），逐项核对系统归属、授权绑定、会话、用户状态与版本快照。
+- 每次内省均验证本站 `RESOURCE_SERVER` 凭据、完整 JWT 指纹、系统归属、绑定、会话、用户状态和版本。有效响应附带实时角色与准入版本。
+- 授权变更先锁用户、系统及关系，涉及多个系统按系统 ID 排序。减少 ADMIN 时在系统锁内复核仍有活动、显式 ADMIN 且未被本地排除的账号。未建档者可首登，计入可用人数。任一系统无法满足即整体回滚。中心管理员资格独立维护。
 
 ## 4. Redis 命名空间与定时回收
 

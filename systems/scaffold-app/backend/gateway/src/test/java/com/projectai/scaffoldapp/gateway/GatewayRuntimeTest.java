@@ -31,7 +31,7 @@ class GatewayRuntimeTest {
         upstream.createContext("/api/scaffold-app/v1/system/me",exchange -> {
             var headers=exchange.getRequestHeaders();
             boolean ok="Bearer test".equals(headers.getFirst("Authorization"))
-                && "trace".equals(headers.getFirst("X-Request-Id")) && !headers.containsKey("X-User-Id");
+                && "trace".equals(headers.getFirst("X-Request-Id")) && !headers.containsKey("Cookie") && !headers.containsKey("X-User-Id");
             byte[] reply=exchange.getRequestURI().toString().getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(ok?200:400,reply.length);
             exchange.getResponseBody().write(reply);
@@ -49,11 +49,14 @@ class GatewayRuntimeTest {
         String path="/api/scaffold-app/v1/system/me";
         when(redis.execute(any(RedisScript.class),anyList())).thenReturn(Flux.just(1L),Flux.just(121L),Flux.just(2L));
         client.get().uri(path).header("Authorization","Bearer test").header("X-Request-Id","trace")
+            .header("Origin","http://localhost:5174").header("Cookie","ac-session=test")
             .header("X-User-Id","ignored").exchange().expectStatus().isOk()
             .expectHeader().valueEquals("X-Request-Id","trace").expectBody(String.class).isEqualTo(path);
         client.get().uri(path).exchange().expectStatus().isEqualTo(429).expectHeader().exists("Retry-After");
         client.get().uri("/api/other/v1/system/me").exchange().expectStatus().isNotFound();
-        client.get().uri(path).header("Origin","https://other.invalid").exchange().expectStatus().isForbidden();
+        client.get().uri(path).header("Origin","http://other.invalid").exchange().expectStatus().isForbidden();
+        client.get().uri(path).header("Origin","https://localhost:5174").exchange().expectStatus().isForbidden();
+        client.get().uri(path).header("Origin","http://localhost:5175").exchange().expectStatus().isForbidden();
         upstream.stop(0);
         client.get().uri(path).exchange().expectStatus().isEqualTo(503);
     }

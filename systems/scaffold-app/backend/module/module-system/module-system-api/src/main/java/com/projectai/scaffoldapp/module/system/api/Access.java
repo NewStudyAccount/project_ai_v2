@@ -18,6 +18,6 @@ public interface Access {
             return Set.copyOf(result);
         }
     }
-    Identity current(long memberId);
+    Identity current(long memberId,String systemRole);
     void ensureUnreferenced(Scope target);
 }

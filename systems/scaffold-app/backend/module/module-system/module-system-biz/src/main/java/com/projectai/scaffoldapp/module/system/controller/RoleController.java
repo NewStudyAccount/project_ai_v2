@@ -7,30 +7,38 @@ import static com.projectai.scaffoldapp.common.web.Pages.*;
 import static com.projectai.scaffoldapp.module.system.service.RoutePolicy.PREFIX;
 import static com.projectai.scaffoldapp.common.core.exception.Problem.*;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.transaction.annotation.Transactional;
+
 
 @RestController
 @RequestMapping(PREFIX+"/roles")
 public class RoleController {
     private final Roles roles;
     private final Menus menus;
-    public RoleController(Roles roles,Menus menus) { this.roles=roles; this.menus=menus; }
+    private final Members members;
+    public RoleController(Roles roles,Menus menus,Members members) { this.members=members; this.roles=roles; this.menus=menus; }
 
     @GetMapping @Guard("sys.role.read")
-    Object list(@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int limit) {
-        return roles.list(cursor,limit,null);
+    Object list(@RequestAttribute Actor actor,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="20") int limit) {
+        var result=roles.list(cursor,limit,null);
+        if (!actor.admin() || result.items().stream().noneMatch(r->"SYSTEM".equals(r.roleType()))) return result;
+        var counts=members.counts(actor);
+        return new com.projectai.scaffoldapp.common.web.Pages.Page<>(result.items().stream()
+                .map(r->"SYSTEM".equals(r.roleType())?new Roles.Role(r.id(),r.code(),r.name(),r.description(),r.roleType(),
+                        r.enabled(),r.version(),counts.getOrDefault(r.code(),0L)):r).toList(),result.nextCursor());
     }
 
-    @GetMapping("/{id}") @Guard("sys.role.read") @Transactional(readOnly=true)
+    @GetMapping("/{id}") @Guard("sys.role.read")
     public Object detail(@RequestAttribute Actor actor,@PathVariable String id) {
         var role=roles.role(id);
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("id",id); result.put("code",role.code()); result.put("name",role.name());
         result.put("description",role.description()); result.put("enabled",role.enabled());
         result.put("roleType",role.roleType()); result.put("version",role.version());
-        result.put("memberCount",role.memberCount()); result.put("rules",roles.rules(localId(id)));
-        result.put("tree",menus.tree(Menus.View.GRANT,actor.identity(),actor.admin() && "CUSTOM".equals(role.roleType()),
-            "ADMIN".equals(role.code())));
+        result.put("memberCount",actor.admin() && "SYSTEM".equals(role.roleType())
+                ?members.counts(actor).getOrDefault(role.code(),0L):role.memberCount());
+        result.put("rules",roles.displayedRules(role));
+        result.put("tree",menus.tree(Menus.View.GRANT,actor.identity(),actor.admin() && ("CUSTOM".equals(role.roleType()) || "DEFAULT".equals(role.code())),
+            "ADMIN".equals(role.code()),"DEFAULT".equals(role.code())));
         return tagged(result,role.version());
     }
 

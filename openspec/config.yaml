@@ -8,6 +8,7 @@ context: |
   auth-center/ 是 Java 21、Spring Boot 单体，Vue 在 ui/，使用 Redis 保存会话及限流计数，不接入 Nacos。
   systems/<系统标识>/ 的业务系统使用独立 frontend/ 和 backend/（gateway/ + server/ + common/ + module/），后端按项目基线接入 Spring Cloud、Spring Cloud Alibaba 和 Nacos。
   统一登录和系统准入由认证中心负责，业务系统独立授权。设计、数据模型和接口契约由 docs/<系统标识>/ 维护。
+  应用 Web 通信统一使用 HTTP，不依赖 HTTPS、TLS 证书或信任库。遵循 docs/standards/tech-stack.md 的应用通信协议，保留验签、鉴权与精确来源校验。
   不将规划中的行为当作已实现功能。不用演示工程、占位逻辑或模拟接口替代正式实现，不记录真实凭据和用户数据。
 
 rules:

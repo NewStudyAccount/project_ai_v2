@@ -87,6 +87,12 @@ function search(reset = false) {
       <div class="kv"><span>目标对象</span><span class="mono">{{ detail.targetType || '-' }} / {{ detail.targetId || '-' }}</span></div>
       <div class="kv"><span>追踪号</span><span class="mono">{{ detail.traceId }}</span></div>
       <div v-if="detail.safeDetails">
+        <div v-if="detail.safeDetails.afterRole" class="kv"><span>系统角色</span>
+          <span>{{detail.safeDetails.systemKey}} · {{detail.safeDetails.beforeRole}} → {{detail.safeDetails.afterRole}}</span>
+        </div>
+        <div v-if="detail.safeDetails.memberVersion" class="kv"><span>成员状态</span>
+          <span>{{detail.safeDetails.systemKey ? `${detail.safeDetails.systemKey} · ` : ''}}{{detail.safeDetails.enabled?'启用':'停用'}} · 版本 {{detail.safeDetails.memberVersion}}</span>
+        </div>
         <small style="margin-bottom:6px">脱敏详情（safeDetails）</small>
         <pre class="mono" style="margin:0;padding:12px;border-radius:8px;background:var(--ui-canvas);border:1px solid var(--ui-divider);overflow:auto">{{ JSON.stringify(detail.safeDetails, null, 2) }}</pre>
       </div>

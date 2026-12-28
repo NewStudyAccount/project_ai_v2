@@ -5,6 +5,8 @@ import {
   type AdminPasswordResult, type AdminUser, type Device, type Grant, type Page, type Site,
   type UserCreated, type UserPage, type UserSummary,
 } from './api'
+import GrantEditor from './GrantEditor.vue'
+import type { SystemRole } from './api'
 import ConfirmAction from './ConfirmAction.vue'
 import ListFooter from './ListFooter.vue'
 import SideDrawer from './SideDrawer.vue'
@@ -41,6 +43,7 @@ const manualPassword = ref('')
 const confirmPassword = ref('')
 const allSystems = ref<Site[]>([])
 const selectedSystemKeys = ref<string[]>([])
+const selections = ref<Record<string, SystemRole>>({})
 
 // 准入与设备抽屉数据
 const grants = ref<Grant[]>([])
@@ -99,7 +102,8 @@ async function fetchAllSystems() {
     list.push(...res.items)
     url = res.nextCursor ? `/admin/systems?limit=100&cursor=${encodeURIComponent(res.nextCursor)}` : ''
   }
-  allSystems.value = list
+  allSystems.value = list.filter(s => s.status === 'ENABLED')
+  selections.value = Object.fromEntries(allSystems.value.map(s => [s.systemKey, 'DEFAULT']))
 }
 
 async function openCreate() {
@@ -112,7 +116,8 @@ async function openCreate() {
   confirmPassword.value = ''
   selectedSystemKeys.value = []
   drawer.value = 'create'
-  try { await fetchAllSystems() } catch { allSystems.value = [] }
+  allSystems.value = []
+  try { await fetchAllSystems() } catch (e) { drawerError.value = message(e) }
 }
 
 function openEdit(u: AdminUser) {
@@ -172,6 +177,7 @@ function closeDrawer() {
 }
 
 async function submitCreate() {
+  if (drawerBusy.value) return
   drawerError.value = ''
   if (passwordMode.value === 'MANUAL') {
     const err = passwordLengthError(manualPassword.value)
@@ -181,6 +187,10 @@ async function submitCreate() {
       return
     }
   }
+  const initialGrants = selectedSystemKeys.value.map(systemKey => ({ systemKey, role: selections.value[systemKey] }))
+  const elevated = initialGrants.filter(g => g.role === 'ADMIN')
+  if (elevated.length && !await confirm.value?.ask(
+    `${username.value} 将获得以下系统的全部功能和数据权限：${elevated.map(g => g.systemKey).join('、')}`, '授予管理员')) return
   drawerBusy.value = true
   success.value = ''
   try {
@@ -190,7 +200,7 @@ async function submitCreate() {
       passwordMode: passwordMode.value,
     }
     if (passwordMode.value === 'MANUAL') body.password = manualPassword.value
-    if (selectedSystemKeys.value.length) body.initialSystemKeys = selectedSystemKeys.value
+    if (initialGrants.length) body.initialGrants = initialGrants
     const res = await api<UserCreated>(base, 'POST', body)
     if (res.initialPassword) {
       secretBanner.value = {
@@ -274,16 +284,19 @@ async function submitAdminPassword() {
   }
 }
 
-async function toggleGrant(g: Grant) {
+async function toggleGrant(g: Grant, role: SystemRole | null) {
   if (!target.value || drawerBusy.value) return
   const u = target.value
-  if (g.granted && !await confirm.value?.ask(`撤销 ${u.username} 对“${g.system.name}”的准入后，已有授权立即失效。`, '撤销准入')) return
+  const action = !role ? '撤销授权' : role === 'ADMIN' ? '授予管理员' : '降为初始角色'
+  const impact = !role ? '无法再进入该系统' : role === 'ADMIN' ? '获得全部功能和数据权限' : '失去管理员权限，保留额外角色'
+  if ((g.granted || role === 'ADMIN') && !await confirm.value?.ask(
+    `${u.username} 在「${g.system.name}」将${impact}。原有授权立即失效。`, action)) return
   drawerBusy.value = true
   drawerError.value = ''
   try {
     await api(`${base}/${u.id}/access/${g.system.systemKey}`, 'PUT', {
       version: g.version,
-      granted: !g.granted,
+      role,
     })
     grants.value = await api<Grant[]>(`${base}/${u.id}/access`)
     await load()
@@ -319,8 +332,8 @@ async function revokeSession(device?: Device) {
 async function toggleStatus(u: AdminUser) {
   const disabling = u.status === 'ACTIVE'
   const text = disabling
-    ? `${u.username} 将停用：保留当前密码凭据，立即撤销全部系统准入、设备会话和授权；恢复后可直接凭原密码登录，但须重新分配准入。`
-    : `${u.username} 将恢复为正常账号（ACTIVE），可直接使用原密码登录；停用前撤销的系统准入不会自动恢复，请按需重新分配。`
+    ? `${u.username} 将停用：保留当前密码凭据，立即撤销全部系统授权、设备会话和授权；恢复后可直接凭原密码登录，但须重新分配准入。`
+    : `${u.username} 将恢复为正常账号（ACTIVE），可直接使用原密码登录；停用前撤销的系统授权不会自动恢复，请按需重新分配。`
   if (!await confirm.value?.ask(text, disabling ? '停用账号' : '恢复账号', disabling)) return
   secretBanner.value = undefined
   busy.value = true
@@ -405,7 +418,7 @@ onMounted(() => void load())
           <th>员工</th>
           <th>账号类型</th>
           <th>状态</th>
-          <th>系统准入</th>
+          <th>系统授权</th>
           <th>在线设备</th>
           <th>管理操作</th>
         </tr>
@@ -420,8 +433,8 @@ onMounted(() => void load())
           <td data-label="状态">
             <span :class="'tag ' + u.status">{{ u.status === 'ACTIVE' ? '正常' : '已停用' }}</span>
           </td>
-          <td data-label="系统准入">
-            <span v-if="u.isAdmin">默认全部（{{ u.grantedSystemCount }}）</span>
+          <td data-label="系统授权">
+            <button v-if="u.isAdmin" type="button" class="link" :disabled="busy" @click="openAccess(u)">默认准入 {{ u.grantedSystemCount }} · 系统授权</button>
             <button v-else type="button" class="link" :disabled="busy" @click="openAccess(u)">已授 {{ u.grantedSystemCount }}</button>
           </td>
           <td data-label="在线设备">
@@ -433,7 +446,7 @@ onMounted(() => void load())
             <div v-else class="actions">
               <button type="button" class="link" :disabled="busy" @click="openEdit(u)">编辑</button>
               <button type="button" class="link" :disabled="busy" @click="openPassword(u)">修改密码</button>
-              <button type="button" class="link" :disabled="busy" @click="openAccess(u)">准入</button>
+              <button type="button" class="link" :disabled="busy" @click="openAccess(u)">系统授权</button>
               <button type="button" :class="['link', { red: u.status === 'ACTIVE' }]" :disabled="busy" @click="toggleStatus(u)">
                 {{ u.status === 'ACTIVE' ? '停用' : '恢复' }}
               </button>
@@ -465,11 +478,16 @@ onMounted(() => void load())
         <small>{{ PASSWORD_HINT }}</small>
       </template>
       <div v-if="allSystems.length">
-        <small style="margin-bottom:6px">初始系统准入（可选，仅控制进入权限，不授予业务角色）</small>
+        <small style="margin-bottom:6px">系统授权（可选，勾选后默认授予初始角色）</small>
         <div v-for="s in allSystems" :key="s.id" class="list-item">
           <label class="check" style="display:flex;font-weight:400">
-            <input v-model="selectedSystemKeys" type="checkbox" :value="s.systemKey">
+            <input v-model="selectedSystemKeys" type="checkbox" :value="s.systemKey" @change="selections[s.systemKey] = 'DEFAULT'">
             <span>{{ s.name }} <small class="mono" style="display:inline">{{ s.systemKey }}</small></span>
+          </label>
+          <label v-if="selectedSystemKeys.includes(s.systemKey)">系统角色
+            <select v-model="selections[s.systemKey]">
+              <option value="DEFAULT">初始角色</option><option value="ADMIN">系统管理员</option>
+            </select>
           </label>
         </div>
       </div>
@@ -488,7 +506,7 @@ onMounted(() => void load())
       <label>展示名<input v-model.trim="displayName" maxlength="100" pattern=".*\S.*" required></label>
       <label>邮箱<input v-model.trim="email" type="email" maxlength="254"></label>
       <label>电话<input v-model.trim="phone" maxlength="32"></label>
-      <label>头像地址<input v-model.trim="avatarUrl" type="url" pattern="https://.*" maxlength="512"></label>
+      <label>头像地址<input v-model.trim="avatarUrl" type="url" pattern="http://.*" maxlength="512"></label>
       <p v-if="drawerError" role="alert">{{ drawerError }}</p>
     </form>
     <template #footer>
@@ -499,7 +517,7 @@ onMounted(() => void load())
 
   <!-- 管理员直接修改密码抽屉 -->
   <SideDrawer :open="drawer === 'password'" :title="'修改密码 · ' + (target?.displayName || '')" @close="closeDrawer">
-    <div class="warn-box">提交后新密码立即生效，将强制撤销该员工全部在线设备会话及业务授权，保留已分配的系统准入。</div>
+    <div class="warn-box">提交后新密码立即生效，将强制撤销该员工全部在线设备会话及业务授权，保留已分配的系统授权。</div>
     <form id="admin-pwd-form" class="sheet" style="border:0;padding:0" @submit.prevent="submitAdminPassword">
       <div class="mode-switch">
         <button type="button" :class="{ on: passwordMode === 'GENERATED' }" @click="passwordMode = 'GENERATED'">一键生成（推荐）</button>
@@ -519,23 +537,15 @@ onMounted(() => void load())
     </template>
   </SideDrawer>
 
-  <!-- 系统准入抽屉 -->
-  <SideDrawer :open="drawer === 'access'" :title="'系统准入 · ' + (target?.displayName || '')" @close="closeDrawer">
-    <div class="info-box">系统准入仅控制是否允许进入对应系统，不授予任何业务角色、菜单或数据权限。</div>
-    <div v-if="target?.status === 'DISABLED'" class="warn-box">该账号当前已停用，禁止授予系统准入。</div>
+  <!-- 系统授权抽屉 -->
+  <SideDrawer :open="drawer === 'access'" :title="'系统授权 · ' + (target?.displayName || '')" @close="closeDrawer">
+    <div class="info-box">初始角色的权限由目标系统配置。系统管理员拥有该系统全部功能和数据权限。中心管理员默认获得初始角色。</div>
+    <div v-if="target?.status === 'DISABLED'" class="warn-box">该账号当前已停用，禁止授予系统授权。</div>
     <p v-if="drawerError" role="alert">{{ drawerError }}</p>
     <p v-if="drawerBusy" role="status">正在更新…</p>
-    <div v-for="g in grants" :key="g.system.systemKey" class="list-item">
-      <div>
-        <strong>{{ g.system.name }}</strong>
-        <small class="mono">{{ g.system.systemKey }}{{ g.system.status === 'DISABLED' ? '（停用）' : '' }}</small>
-      </div>
-      <button type="button" :class="g.granted ? 'link red' : 'primary'"
-        :disabled="drawerBusy || (!g.granted && target?.status === 'DISABLED')"
-        @click="toggleGrant(g)">
-        {{ g.granted ? '撤销准入' : '授予准入' }}
-      </button>
-    </div>
+    <GrantEditor v-for="g in grants" :key="g.system.systemKey" :grant="g"
+      :protected-account="!!target?.isAdmin" :disabled="drawerBusy || target?.status === 'DISABLED'"
+      @save="toggleGrant" />
     <p v-if="!drawerBusy && !grants.length && !drawerError">尚未登记业务系统。</p>
     <template #footer>
       <button type="button" @click="closeDrawer">完成</button>

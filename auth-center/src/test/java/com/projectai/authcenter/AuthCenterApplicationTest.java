@@ -25,13 +25,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {
-        "auth-center.environment=test", "auth-center.issuer=https://auth.example.test",
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "auth-center.environment=test", "auth-center.issuer=http://auth.example.test",
         "spring.datasource.url=jdbc:mysql://mysql.example.test:3306/auth_test?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8",
         "spring.datasource.username=test", "spring.datasource.password=",
         "spring.data.redis.host=redis.example.test", "spring.data.redis.port=6379",
         "spring.data.redis.username=", "spring.data.redis.password=",
-        "server.ssl.enabled=false", "AUTH_JWKS_FILE=", "AUTH_SIGNING_KID=", "AUTH_PASSWORD_BLOCKLIST=",
+        "AUTH_JWKS_FILE=", "AUTH_SIGNING_KID=", "AUTH_PASSWORD_BLOCKLIST=",
         "spring.sql.init.mode=never"
 })
 @AutoConfigureMockMvc
@@ -42,8 +42,25 @@ class AuthCenterApplicationTest {
     private SpaOrigins origins;
 
     @Test
+    void httpDiscovery(@org.springframework.boot.test.web.server.LocalServerPort int port) throws Exception {
+        var request = java.net.http.HttpRequest.newBuilder(java.net.URI.create(
+                "http://127.0.0.1:" + port + "/.well-known/openid-configuration")).build();
+        try (var client = java.net.http.HttpClient.newHttpClient()) {
+            var response = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.body()).contains("http://auth.example.test/oauth2/jwks",
+                    "http://auth.example.test/oauth2/token").doesNotContain("https://");
+        }
+        for (String bad : java.util.List.of("https://auth.test", "http://user@auth.test",
+                "http://auth.test:0", "http://auth.test:65536", "http://auth.test?q", "http://auth.test#x")) {
+            assertThat(new CenterProperties("test", java.net.URI.create(bad), Duration.ofHours(1),
+                    Duration.ofMinutes(1)).isValidIssuer()).as(bad).isFalse();
+        }
+    }
+
+    @Test
     void unauthenticatedClientsReceiveEndpointSpecificErrors(@Autowired MockMvc mvc) throws Exception {
-        var unauthenticated = mvc.perform(get("/api/v1/me"))
+        var unauthenticated = mvc.perform(get("/api/v1/me").header("Cookie", "ac-session=ignored"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Bearer"))
                 .andExpect(header().string("Cache-Control", "no-store"))
@@ -65,7 +82,7 @@ class AuthCenterApplicationTest {
 
     @Test
     void onlyRegisteredOriginsCanPreflightBrowserProtocolRequests(@Autowired MockMvc mvc) throws Exception {
-        String origin = "https://spa.example.test";
+        String origin = "http://spa.example.test";
         when(origins.isRegistered(origin)).thenReturn(true);
         mvc.perform(options("/oauth2/token").header("Origin", origin)
                         .header("Access-Control-Request-Method", "POST")

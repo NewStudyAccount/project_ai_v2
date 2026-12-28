@@ -30,6 +30,6 @@
 
 ## Impact
 
-- 中心按[应用结构](../../../docs/auth-center/APP_STRUCTURE.md)交付含 Vue 资源的单个 Spring Boot JAR，依赖 MySQL、Redis、稳定的 HTTPS 发行方和受控签名密钥。上线顺序与恢复措施见[实施设计](design.md)。
+- 中心按[应用结构](../../../docs/auth-center/APP_STRUCTURE.md)交付含 Vue 资源的单个 Spring Boot JAR，依赖 MySQL、Redis、稳定的 HTTP 发行方和受控签名密钥。上线顺序与恢复措施见[实施设计](design.md)。
 - 本次落实[接入契约 v1](../../../docs/auth-center/contracts.md)与 [OpenAPI 草案](../../../docs/auth-center/contracts/openapi.yaml)，未提出不兼容变更。接入方自行登记客户端、明确敏感操作并验证本地权限。
 - [业务系统清单](../../../systems/README.md)尚无已登记调用方。按[验收清单](../../../docs/auth-center/ACCEPTANCE.md)预留两套独立接入方的真实联调，未满足条件的项目保留待验收。

@@ -15,8 +15,9 @@ interface AccountMapper {
     String ADMIN_FIELDS = """
             SELECT u.user_id id, u.login_normalized username, p.display_name displayName, u.status,
               u.is_admin isAdmin, u.row_version version, p.avatar_url avatarUrl, p.phone, p.email,
-              CASE WHEN u.is_admin = 1 THEN (SELECT COUNT(*) FROM ac_system s WHERE s.status='ENABLED')
-                   ELSE (SELECT COUNT(*) FROM ac_user_system_access a WHERE a.user_id=u.user_id AND a.granted=1) END grantedSystemCount,
+              CASE WHEN u.status != 'ACTIVE' THEN 0
+                   WHEN u.is_admin = 1 THEN (SELECT COUNT(*) FROM ac_system s WHERE s.status='ENABLED')
+                   ELSE (SELECT COUNT(*) FROM ac_user_system_access a JOIN ac_system s ON s.system_id=a.system_id WHERE a.user_id=u.user_id AND a.granted=1 AND s.status='ENABLED') END grantedSystemCount,
               (SELECT COUNT(*) FROM ac_sso_session s WHERE s.user_id=u.user_id AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(6)) activeSessionCount
             FROM ac_user u JOIN ac_user_profile p ON p.user_id=u.user_id
             """;
@@ -44,8 +45,9 @@ interface AccountMapper {
             <script>
             SELECT u.user_id id, u.login_normalized username, p.display_name displayName, u.status,
               u.is_admin isAdmin, u.row_version version, p.avatar_url avatarUrl, p.phone, p.email,
-              CASE WHEN u.is_admin = 1 THEN (SELECT COUNT(*) FROM ac_system s WHERE s.status='ENABLED')
-                   ELSE (SELECT COUNT(*) FROM ac_user_system_access a WHERE a.user_id=u.user_id AND a.granted=1) END grantedSystemCount,
+              CASE WHEN u.status != 'ACTIVE' THEN 0
+                   WHEN u.is_admin = 1 THEN (SELECT COUNT(*) FROM ac_system s WHERE s.status='ENABLED')
+                   ELSE (SELECT COUNT(*) FROM ac_user_system_access a JOIN ac_system s ON s.system_id=a.system_id WHERE a.user_id=u.user_id AND a.granted=1 AND s.status='ENABLED') END grantedSystemCount,
               (SELECT COUNT(*) FROM ac_sso_session s WHERE s.user_id=u.user_id AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP(6)) activeSessionCount
             FROM ac_user u JOIN ac_user_profile p ON p.user_id=u.user_id
             WHERE u.user_id &gt; #{after}

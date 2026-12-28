@@ -1,6 +1,7 @@
 package com.projectai.authcenter.modules.user;
 
 import com.projectai.authcenter.config.id.DateTimeIdGenerator;
+import com.projectai.authcenter.config.CenterProperties;
 import java.net.URI;
 import java.util.*;
 
@@ -105,8 +106,8 @@ public class Accounts {
         if (avatar != null) {
             URI url;
             try { url = URI.create(avatar); } catch (IllegalArgumentException ex) { throw new Problem(400, "INVALID_REQUEST"); }
-            require("https".equals(url.getScheme()) && url.getUserInfo() == null && url.getHost() != null
-                    && avatars.contains("https://" + url.getRawAuthority()));
+            require(CenterProperties.isHttpUrl(url)
+                    && avatars.contains("http://" + url.getRawAuthority()));
         }
         String email = field(patch, "email", user.email(), 254);
         require(email == null || email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"));

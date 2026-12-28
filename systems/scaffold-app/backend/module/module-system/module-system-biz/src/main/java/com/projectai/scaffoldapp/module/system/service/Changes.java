@@ -1,6 +1,7 @@
 package com.projectai.scaffoldapp.module.system.service;
 
 import java.util.*;
+import com.projectai.scaffoldapp.common.security.Center;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,12 +23,14 @@ public class Changes {
     public record Changed<T>(T value,String target,Map<String,?> detail) {}
     public record PolicyChanged(long version) {}
     private final JdbcTemplate db;
+    private final Center center;
     private final Access access;
     private final Audit audit;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate transaction;
 
-    public Changes(JdbcTemplate db,Access access,Audit audit,ApplicationEventPublisher events,PlatformTransactionManager manager) {
+    public Changes(JdbcTemplate db,Access access,Audit audit,ApplicationEventPublisher events,PlatformTransactionManager manager,Center center) {
+        this.center=center;
         this.db=db; this.access=access; this.audit=audit; this.events=events;
         transaction=new TransactionTemplate(manager);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -64,6 +67,8 @@ public class Changes {
         String why=required(reason,policyChange?500:200);
         Changed<T> change;
         try {
+            String systemRole=center.active(actor.token());
+            check(actor.admin() && "ADMIN".equals(systemRole),403);
             change=transaction.execute(status -> {
                 // 按成员 -> 角色（含 ADMIN 合并按主键升序）-> 策略顺序锁定，避免跨角色死锁与撤权竞争。
                 var memberIds=new TreeSet<Long>();
@@ -83,7 +88,7 @@ public class Changes {
                     SELECT COUNT(*) FROM sys_role
                     WHERE id=? AND code='ADMIN' AND role_type='SYSTEM' AND enabled=1 AND module_code='sys'
                     """,Integer.class,adminId)==1,409);
-                var current=access.current(actor.id());
+                var current=access.current(actor.id(),systemRole);
                 check(current.admin() && current.has(permission),403);
                 if (!policyChange) check(current.has("sys.dictionary.read"),403);
                 var result=work.get();

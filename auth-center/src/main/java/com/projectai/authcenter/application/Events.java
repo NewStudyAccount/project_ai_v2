@@ -37,6 +37,18 @@ public class Events {
     }
 
     public void reject(String actor, Action action, Target target, String id, Result result) {
-        audit.recordFailure(event(actor == null ? Actor.ANONYMOUS : Actor.USER, actor, null, action, target, id, result));
+        reject(actor, action, target, id, result, null);
+    }
+
+    public void reject(String actor, Action action, Target target, String id, Result result, Map<String, Object> safeDetails) {
+        audit.recordFailure(event(actor == null ? Actor.ANONYMOUS : Actor.USER, actor, null, action, target, id, result, safeDetails));
+    }
+
+    public void rejectSafely(String actor, Action action, Target target, String id, Result result, Map<String, Object> safeDetails) {
+        try {
+            reject(actor, action, target, id, result, safeDetails);
+        } catch (RuntimeException ignored) {
+            // 保留原始拒绝异常，不因发号或审计存储故障覆盖业务错误。
+        }
     }
 }

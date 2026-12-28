@@ -1,4 +1,5 @@
 server:
+  address: 127.0.0.1
   port: 18100
   error:
     include-message: never
@@ -13,6 +14,7 @@ spring:
       username: nacos
       password: nacos
       discovery:
+        ip: 127.0.0.1
         namespace: local
         group: SCAFFOLD_APP_GROUP
       config:
@@ -37,5 +39,5 @@ spring:
       timeout: 2s
 app:
   environment: local
-  allowed-origin: https://localhost:5174
+  allowed-origin: http://localhost:5174
   requests-per-minute: 120

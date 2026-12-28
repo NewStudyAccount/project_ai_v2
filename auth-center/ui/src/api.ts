@@ -49,9 +49,10 @@ export interface AdminPasswordResult {
   generatedPassword?: string
 }
 export interface Entry { systemKey: string; name: string; entryUrl: string; status: 'ENABLED' | 'DISABLED' }
-export interface Site extends Entry { id: string; version: number }
-export interface Me { user: User; systems: Entry[] }
-export interface Grant { system: Entry; granted: boolean; version: number }
+export interface Site extends Entry { initialized: boolean; id: string; version: number }
+export interface Me { user: User; systems: (Entry & {role: SystemRole; implicit:boolean})[] }
+export type SystemRole = 'ADMIN' | 'DEFAULT'
+export interface Grant { role: SystemRole | null; implicit: boolean; system: Entry; granted: boolean; version: number }
 export interface Device {
   sessionId: string; deviceLabel: string; createdAt: string; lastSeenAt: string; expiresAt: string; current: boolean
 }

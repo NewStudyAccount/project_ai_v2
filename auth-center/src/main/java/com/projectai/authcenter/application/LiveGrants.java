@@ -21,7 +21,7 @@ import static com.projectai.authcenter.modules.audit.AuditEvent.*;
 @Service
 class LiveGrants {
     private final DateTimeIdGenerator generator;
-    record Identity(Binding binding,Accounts.Account user,Clients.Client client,Access.Site site,Set<String> scopes) {
+    record Identity(Binding binding,Accounts.Account user,Clients.Client client,Access.Site site,Set<String> scopes,String systemRole) {
         List<String> audience(String issuer) {
             return List.of(site==null?"auth-center-api":site.systemKey()+"-api",issuer+"/userinfo");
         }
@@ -83,11 +83,11 @@ class LiveGrants {
         var user=users.lock(userId);
         var site=requested.center()?null:access.lock(requested.systemId());
         var client=clients.lock(requested.id());
-        var grant=site==null?null:access.lockGrant(user.id(),site);
+        var grant=site==null?null:access.lockGrant(user.id(),site).resolve(user.isAdmin());
         var login=sessions.lock(sessionId,user.id()).orElseThrow(()->new MissingSession(userId,sessionId));
         if (!sessions.present(login)) throw new MissingSession(userId,sessionId);
         if (!user.active() || login.securityVersion()!=user.securityVersion()) throw Problem.invalidToken();
-        boolean permitted = site == null || (site.enabled() && (user.isAdmin() || grant.granted()));
+        boolean permitted = site == null || (site.enabled() && grant.granted());
         if (!client.enabled() || client.resource() || !permitted)
             throw existing==null?new Problem(403,"ACCESS_DENIED"):Problem.invalidToken();
         var current=new Binding(existing==null?generator.nextIdStr():existing.id(),user.id(),client.id(),
@@ -99,7 +99,7 @@ class LiveGrants {
         if (!client.scopes().containsAll(scopes) || !user.isAdmin() && scopes.contains("center.admin"))
             throw Problem.invalidToken();
         sessions.touch(login.sessionId());
-        return new Identity(current,user,client,site,scopes);
+        return new Identity(current,user,client,site,scopes,grant==null?null:Access.role(grant.role()));
     }
 
     boolean lockForRevocation(Binding b) {

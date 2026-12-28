@@ -1,13 +1,20 @@
 import * as oidc from 'oauth4webapi'
 import { ref } from 'vue'
 
-export const issuer = import.meta.env.VITE_ISSUER || 'https://localhost:8443'
+export const issuer = import.meta.env.VITE_ISSUER || 'http://localhost:8443'
 const client: oidc.Client = { client_id: 'scaffold-app-web', id_token_signed_response_alg: 'RS256', [oidc.clockTolerance]: 0 }
 const callback = location.origin + '/oauth/callback'
 const storageKey = 'scaffold-app.oidc'
 const apiScope = 'scaffold-app.api'
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('scaffold-app.session') : null
-const timeout = () => ({ signal: AbortSignal.timeout(10000) })
+const options = () => ({ signal: AbortSignal.timeout(10000), [oidc.allowInsecureRequests]: true })
+
+function checkOrigin() {
+  const url = new URL(issuer)
+  if (location.protocol !== 'http:' || url.protocol !== 'http:' || url.origin !== issuer || url.port === '0')
+    throw Error('请检查 HTTP 入口和认证中心发行方配置')
+  return url
+}
 let metadata: oidc.AuthorizationServer | undefined
 let pair: { access: string; refresh: string; expires: number; sub: string } | undefined
 let renewal: Promise<string> | undefined
@@ -17,9 +24,10 @@ export const ended = ref('')
 export const accessDenied = ref(false)
 
 async function discover() {
+  const url = checkOrigin()
+  if (!globalThis.crypto?.subtle) throw Error('当前浏览器环境不支持 Web Crypto，请使用本机 localhost 入口。')
   if (metadata) return metadata
-  const url = new URL(issuer)
-  const m = await oidc.processDiscoveryResponse(url, await oidc.discoveryRequest(url, timeout()))
+  const m = await oidc.processDiscoveryResponse(url, await oidc.discoveryRequest(url, options()))
   if (m.authorization_endpoint !== issuer + '/oauth2/authorize' || m.token_endpoint !== issuer + '/oauth2/token'
     || m.jwks_uri !== issuer + '/oauth2/jwks' || m.userinfo_endpoint !== issuer + '/userinfo'
     || m.revocation_endpoint !== issuer + '/oauth2/revoke') throw Error('认证服务配置不匹配')
@@ -28,7 +36,6 @@ async function discover() {
 }
 
 export async function login(target = location.pathname) {
-  if (location.protocol !== 'https:') throw Error('请通过已登记的 HTTPS 入口登录')
   accessDenied.value = false
   const generation = epoch.value
   const m = await discover()
@@ -66,18 +73,18 @@ export async function complete(query: URLSearchParams) {
     throw Error('授权请求已失效')
   const m = await discover()
   const auth = oidc.validateAuthResponse(m, client, query, flow.state)
-  const res = await oidc.authorizationCodeGrantRequest(m,client,oidc.None(),auth,callback,flow.verifier,timeout())
+  const res = await oidc.authorizationCodeGrantRequest(m,client,oidc.None(),auth,callback,flow.verifier,options())
   const tokens = await oidc.processAuthorizationCodeResponse(m,client,res,{expectedNonce:flow.nonce,requireIdToken:true})
-  await oidc.validateApplicationLevelSignature(m,res,timeout())
+  await oidc.validateApplicationLevelSignature(m,res,options())
   const sub = oidc.getValidatedIdTokenClaims(tokens)?.sub
   if (!sub) throw Error('无法确认登录主体')
-  const info = await oidc.processUserInfoResponse(m,client,sub,await oidc.userInfoRequest(m,client,tokens.access_token,timeout()))
+  const info = await oidc.processUserInfoResponse(m,client,sub,await oidc.userInfoRequest(m,client,tokens.access_token,options()))
   if (info.sub !== sub) throw Error('用户资料不匹配')
   install(tokens,generation,sub)
   profile.value = String(info.name || info.preferred_username || sub)
   accessDenied.value = false
   ended.value = ''
-  return /^\/system\/[a-z-]+$/.test(flow.target) ? flow.target : '/'
+  return /^(\/home|\/profile|\/system\/[a-z-]+)$/.test(flow.target) ? flow.target : '/'
 }
 
 export function clearSession(message: string) {
@@ -99,10 +106,10 @@ export async function token() {
   renewal = (async () => {
     try {
       const m = await discover()
-      const res = await oidc.refreshTokenGrantRequest(m,client,oidc.None(),current.refresh,timeout())
+      const res = await oidc.refreshTokenGrantRequest(m,client,oidc.None(),current.refresh,options())
       const next = await oidc.processRefreshTokenResponse(m,client,res)
       if (next.id_token) {
-        await oidc.validateApplicationLevelSignature(m,res,timeout())
+        await oidc.validateApplicationLevelSignature(m,res,options())
         if (oidc.getValidatedIdTokenClaims(next)?.sub !== current.sub) throw Error('身份变化')
       }
       return install(next,generation,current.sub)
@@ -122,13 +129,13 @@ export async function logout(all: boolean) {
   try {
     if (active) {
       const m = await discover()
-      const res = await oidc.revocationRequest(m,client,oidc.None(),active.refresh,timeout())
+      const res = await oidc.revocationRequest(m,client,oidc.None(),active.refresh,options())
       await oidc.processRevocationResponse(res)
     }
   } catch { message = '已清理本地会话，中心撤销未确认。请在认证中心检查会话。' }
   clearSession(message)
   channel?.postMessage('logout')
-  if (all) location.assign(issuer + '/sign-out')
+  if (all) location.assign(checkOrigin().origin + '/sign-out')
 }
 if (channel) channel.onmessage = event => {
   if (event.data === 'logout') clearSession('其他标签页已退出')

@@ -7,14 +7,12 @@ import static com.projectai.scaffoldapp.common.web.Pages.*;
 import static com.projectai.scaffoldapp.module.system.service.RoutePolicy.PREFIX;
 import static com.projectai.scaffoldapp.common.core.exception.Problem.*;
 import org.springframework.web.bind.annotation.*;
-import com.projectai.scaffoldapp.common.security.Center;
 
 @RestController
 @RequestMapping(PREFIX)
 public class MemberController {
     private final Members members;
-    private final Center center;
-    public MemberController(Members members,Center center) { this.members=members; this.center=center; }
+    public MemberController(Members members) { this.members=members; }
 
     @GetMapping("/members") @Guard("sys.member.read")
     Object list(@RequestAttribute Actor actor,@RequestParam(required=false) String cursor,
@@ -33,7 +31,7 @@ public class MemberController {
     @GetMapping("/directory") @Guard(value="sys.member.add",admin=true)
     Object directory(@RequestAttribute Actor actor,@RequestParam(required=false) String cursor,
                      @RequestParam(defaultValue="20") int limit) {
-        return center.people(actor.token(),cursor,limit);
+        return members.directory(actor,cursor,limit);
     }
 
     record Add(String userId,String reason) {}

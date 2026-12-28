@@ -35,7 +35,7 @@ class AuthorizationReplayTest {
         Events events = mock(Events.class);
 
         var client = new Clients.Client("cid-1", "team-web", "sys-1", "SYSTEM_SPA",
-                Set.of("https://team.example.test/cb"), Set.of("openid", "profile", "team.api"), false, "ENABLED", 1, 1);
+                Set.of("http://team.example.test/cb"), Set.of("openid", "profile", "team.api"), false, "ENABLED", 1, 1);
         when(requests.spa("team-web", null)).thenReturn(client);
         UUID newFlow = UUID.randomUUID();
         when(flows.save(any(), any())).thenReturn(newFlow);
@@ -51,7 +51,7 @@ class AuthorizationReplayTest {
         var req = new MockHttpServletRequest("GET", "/oauth2/authorize");
         req.setParameter("response_type", "code");
         req.setParameter("client_id", "team-web");
-        req.setParameter("redirect_uri", "https://team.example.test/cb");
+        req.setParameter("redirect_uri", "http://team.example.test/cb");
         req.setParameter("scope", "openid profile team.api");
         req.setParameter("state", "st1");
         req.setParameter("nonce", "nc1");
@@ -80,7 +80,7 @@ class AuthorizationReplayTest {
         Events events = mock(Events.class);
 
         var client = new Clients.Client("cid-1", "team-web", "sys-1", "SYSTEM_SPA",
-                Set.of("https://team.example.test/cb"), Set.of("openid", "profile", "team.api"), false, "ENABLED", 1, 1);
+                Set.of("http://team.example.test/cb"), Set.of("openid", "profile", "team.api"), false, "ENABLED", 1, 1);
         when(requests.spa("team-web", null)).thenReturn(client);
         when(live.transaction(any())).thenAnswer(inv -> {
             java.util.function.Supplier<?> supplier = inv.getArgument(0);
@@ -93,7 +93,7 @@ class AuthorizationReplayTest {
         var req = new MockHttpServletRequest("GET", "/oauth2/authorize");
         req.setParameter("response_type", "code");
         req.setParameter("client_id", "team-web");
-        req.setParameter("redirect_uri", "https://team.example.test/cb");
+        req.setParameter("redirect_uri", "http://team.example.test/cb");
         req.setParameter("scope", "openid profile team.api");
         req.setParameter("state", "st2");
         req.setParameter("nonce", "nc2");
@@ -109,6 +109,6 @@ class AuthorizationReplayTest {
         assertThat(activeSession.isInvalid()).isFalse();
         assertThat(response.getStatusCode().value()).isEqualTo(302);
         assertThat(response.getHeaders().getFirst("Location"))
-                .isEqualTo("https://team.example.test/cb?error=access_denied&state=st2");
+                .isEqualTo("http://team.example.test/cb?error=access_denied&state=st2");
     }
 }
