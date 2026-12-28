@@ -1,6 +1,6 @@
 # 认证中心数据模型
 
-[认证中心首页](README.md) · [架构与流程](architecture.md) · [接入契约](contracts.md) · [表结构 SQL](backend/schema-v3.sql) · [初始化 SQL](backend/init-v3.sql)
+[认证中心首页](README.md) · [架构与流程](architecture.md) · [接入契约](contracts.md) · [表结构 SQL](backend/schema.sql) · [初始化 SQL](backend/init.sql)
 
 认证中心共 **15 张表**（14 张业务/协议表 + `id_sequence`），全部采用单列 18 位 `id BIGINT UNSIGNED` 主键（下文省略该公共列），零物理外键、禁用 Flyway，所有时间统一 UTC `DATETIME(6)`。业务键、指纹与标识精确匹配（`utf8mb4_0900_bin`），对外 ID 全程按字符串传输。
 

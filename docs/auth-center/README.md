@@ -9,7 +9,7 @@
 | 代码布局、六大模块、SAS 扩展、页面路由、账号生命周期与会话撤销 | [architecture.md](architecture.md) |
 | 15 张表数据字典、ER 图、发号器与事务锁序、Redis 约定 | [data-model.md](data-model.md) |
 | 后台 5 步接入配置、OIDC 协议、JWT/内省/目录契约、错误码与排查 | [contracts.md](contracts.md) · [openapi.yaml](contracts/openapi.yaml) |
-| 全新安装 | [schema-v3.sql](backend/schema-v3.sql)（建表）· [init-v3.sql](backend/init-v3.sql)（初始化种子） |
+| 全新安装 | [schema.sql](backend/schema.sql)（建表）· [init.sql](backend/init.sql)（初始化种子） |
 | 已确认交互原型 | [prototype/index.html](prototype/index.html) · [prototype/system-roles.html](prototype/system-roles.html) |
 
 ## 本地构建与启动
@@ -34,7 +34,7 @@ Pop-Location
 
 ### 空库初始化与启动校验
 
-1. MySQL 8.4 选择认证中心专属空库，停写，依次执行 [schema-v3.sql](backend/schema-v3.sql)（建表）与 [init-v3.sql](backend/init-v3.sql)（同一连接写入种子），遇错即停。禁止忽略错误、在半成品库续跑或混用旧脚本。默认回调为 `http://localhost:8443/oauth/callback`，非本地部署须在执行 `init-v3.sql` 前先设置 `@init_admin_password_hash` 和实际回调。仅初始化中心管理员与中心 SPA 等 6 条种子，不创建业务系统。
+1. MySQL 8.4 选择认证中心专属空库，停写，依次执行 [schema.sql](backend/schema.sql)（建表）与 [init.sql](backend/init.sql)（同一连接写入种子），遇错即停。禁止忽略错误、在半成品库续跑或混用旧脚本。默认回调为 `http://localhost:8443/oauth/callback`，非本地部署须在执行 `init.sql` 前先设置 `@init_admin_password_hash` 和实际回调。仅初始化中心管理员与中心 SPA 等 6 条种子，不创建业务系统。
 2. **连接配置**：本地联调按 [local-env.md](../standards/local-env.md) 在 `application.yaml` 直填虚拟机 MySQL 与 Redis 连接；非本地环境通过外部化配置注入下表参数，运行账号无需 DDL 权限。
 3. **启动只读校验**：禁用 Flyway 与自动建表。应用启动只读校验 15 张表、零物理外键、`id_sequence` 单例、至少 1 位 `ACTIVE` 中心管理员及已启用的 `CENTER_SPA`，不满足即拒绝启动。
 
@@ -60,7 +60,7 @@ Pop-Location
 
 ## 受控运维与可靠性保障
 
-- **管理员资格与系统角色维护**：首位中心管理员与 `CENTER_SPA` 由 [init-v3.sql](backend/init-v3.sql) 预置，无应用层引导命令。授予/撤销中心管理员资格仅走双人核验受控运维命令（`ops:grant` / `ops:remove`），保留既有显式系统授权、强制保留最后一位 `ACTIVE` 中心管理员，并撤销目标全设备会话与授权。中心管理员默认以隐式 `DEFAULT` 进入已启用系统，需按系统显式授予才成为该系统 `ADMIN`；新建账号与系统授权抽屉均按系统分配 `DEFAULT`/`ADMIN` 并受最后一名可用系统管理员保护。
+- **管理员资格与系统角色维护**：首位中心管理员与 `CENTER_SPA` 由 [init.sql](backend/init.sql) 预置，无应用层引导命令。授予/撤销中心管理员资格仅走双人核验受控运维命令（`ops:grant` / `ops:remove`），保留既有显式系统授权、强制保留最后一位 `ACTIVE` 中心管理员，并撤销目标全设备会话与授权。中心管理员默认以隐式 `DEFAULT` 进入已启用系统，需按系统显式授予才成为该系统 `ADMIN`；新建账号与系统授权抽屉均按系统分配 `DEFAULT`/`ADMIN` 并受最后一名可用系统管理员保护。
 - **主键发号**：独立 3 连接池访问本库 `id_sequence`（总等待预算 2s、取连接 600ms、锁等待 1s）生成 18 位变种雪花 ID；失败中止业务事务，禁止手动调低末号或改用随机数/Redis。
 - **紧急撤销与清理退避**：常规变更与审计同事务；紧急撤销（含刷新令牌重用撤销）写审计失败时将脱敏补记写入 `ac_audit_retry` 随撤销同事务提交（每分钟最多补记 100 条）。会话撤销写入 `ac_session_cleanup` 后同步清理 Redis，失败按 `10s → 20s → 40s → 80s → 160s → 320s → 600s` 指数退避重试，连续 5 次告警。
 - **双存储一致性与定时回收**：授权状态以 MySQL 为权威，严禁回放旧 Redis 快照复活会话；Redis 缺失有效索引时关闭逻辑会话，超时/断连返回 503 且不误撤销。每日 `02:15 UTC` 分批（每批最多 500 条）回收过期数据（详见 [data-model.md](data-model.md)）。

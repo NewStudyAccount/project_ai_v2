@@ -1,6 +1,6 @@
 -- scaffold-app 表结构，9 张基础表 + 3 张字典表（共 12 张表，零物理外键，禁 Flyway，仅用于 MySQL 8.4 专属空库）。
 -- OpenSpec assign-system-roles-on-access 全新安装基线，须配套新版程序。
--- 预先选择正确数据库（USE <db>），停写并按顺序执行；建表完成后执行 init-v3.sql 写入初始数据。
+-- 预先选择正确数据库（USE <db>），停写并按顺序执行；建表完成后执行 init.sql 写入初始数据。
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 

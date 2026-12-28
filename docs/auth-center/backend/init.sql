@@ -1,5 +1,5 @@
 -- 统一认证中心初始化种子数据。此脚本不创建业务系统，不自动授予业务管理员。
--- 须在 schema-v3.sql 建表完成后，以同一连接在空表状态下按顺序执行，遇错即停并回滚未提交事务。
+-- 须在 schema.sql 建表完成后，以同一连接在空表状态下按顺序执行，遇错即停并回滚未提交事务。
 -- 沿用本地开发中心 SPA 和测试管理员哈希。非本地环境必须预先在同一连接显式设置
 -- @init_admin_password_hash（受控生成）、@init_center_redirect_uri、@init_center_client_id。
 SET NAMES utf8mb4;
@@ -86,7 +86,7 @@ SELECT
     @now,
     NULL,
     'SYSTEM',
-    'init-v3.sql',
+    'init.sql',
     'ADMIN_PREPROVISION',
     'USER',
     CAST(@first AS CHAR),

@@ -4,8 +4,8 @@
 
 ## 全新安装
 
-1. 使用与认证中心隔离的 MySQL 8.4 专属空库。选择目标库，停写，先执行 [schema-v3.sql](backend/schema-v3.sql) 创建 12 张表，再在同一连接完整执行一次 [init-v3.sql](backend/init-v3.sql) 写入初始数据。不使用历史脚本、不迁移旧数据、不自动清库。认证中心使用其独立的 [schema-v3.sql](../auth-center/backend/schema-v3.sql) 与 [init-v3.sql](../auth-center/backend/init-v3.sql)。
-2. 客户端必须遇错即停。`schema-v3.sql` 遇已有同名表即中止，DDL 自动提交；`init-v3.sql` 失败时回滚未提交事务并核查现场，重新安装使用另一个空库，不在部分完成的库中续跑。
+1. 使用与认证中心隔离的 MySQL 8.4 专属空库。选择目标库，停写，先执行 [schema.sql](backend/schema.sql) 创建 12 张表，再在同一连接完整执行一次 [init.sql](backend/init.sql) 写入初始数据。不使用历史脚本、不迁移旧数据、不自动清库。认证中心使用其独立的 [schema.sql](../auth-center/backend/schema.sql) 与 [init.sql](../auth-center/backend/init.sql)。
+2. 客户端必须遇错即停。`schema.sql` 遇已有同名表即中止，DDL 自动提交；`init.sql` 失败时回滚未提交事务并核查现场，重新安装使用另一个空库，不在部分完成的库中续跑。
 3. 启动时只读检查结构和种子。共 12 表，无物理外键，主键为 `BIGINT UNSIGNED`，UTC 秒级时间加四位序列。由本站 `id_sequence` 一次预留 59 个种子 ID，发号行独立。所有业务标识在接口使用 18 位字符串。
 
 ## 初始数据

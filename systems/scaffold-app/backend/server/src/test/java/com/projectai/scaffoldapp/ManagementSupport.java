@@ -55,7 +55,7 @@ abstract class ManagementSupport {
         try (var connection=db.getDataSource().getConnection()) {
             for (String table:List.of("dict_binding","dict_item","dict_type","member_role","role_rule","audit","menu","role","permission","policy","member"))
                 db.execute("DELETE FROM sys_"+table);
-            var sql=new FileSystemResource("../../../../docs/scaffold-app/backend/init-v3.sql")
+            var sql=new FileSystemResource("../../../../docs/scaffold-app/backend/init.sql")
                     .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
             var seeds=sql.substring(sql.indexOf("SET @last = NULL;"));
             connection.setAutoCommit(false);

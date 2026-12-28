@@ -24,7 +24,7 @@ public final class IsolatedDatabase {
         if (name == null || !name.matches("ac_it_[a-z0-9_]+") ||
                 db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()",
                         Integer.class) != 0) throw new IllegalStateException("需要独立 ac_it_ 空库");
-        script(source, "schema-v3.sql");
+        script(source, "schema.sql");
         runInit(source);
         return source;
     }
@@ -46,9 +46,9 @@ public final class IsolatedDatabase {
                 ps.execute();
             }
             ScriptUtils.executeSqlScript(conn, new EncodedResource(
-                    new FileSystemResource("../docs/auth-center/backend/init-v3.sql"), StandardCharsets.UTF_8));
+                    new FileSystemResource("../docs/auth-center/backend/init.sql"), StandardCharsets.UTF_8));
         } catch (Exception e) {
-            throw new IllegalStateException("执行 init-v3.sql 失败", e);
+            throw new IllegalStateException("执行 init.sql 失败", e);
         }
     }
 }

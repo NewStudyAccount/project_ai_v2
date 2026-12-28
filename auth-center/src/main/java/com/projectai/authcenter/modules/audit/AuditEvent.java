@@ -41,7 +41,8 @@ public record AuditEvent(String eventId, Instant occurredAt, Actor actorType, St
         Assert.isTrue(eventId != null && eventId.matches("[1-9][0-9]{17}"), "无效事件标识");
         if (traceId == null || !traceId.matches("[1-9][0-9]{17}")) UUID.fromString(traceId);
         Assert.isTrue((actorType == Actor.USER) == (actorUserId != null), "审计主体与用户标识不匹配");
-        boolean allowedSystemRef = actorType == Actor.SYSTEM && "init-v3.sql".equals(actorRef);
+        boolean allowedSystemRef = actorType == Actor.SYSTEM
+                && ("init.sql".equals(actorRef) || "init-v3.sql".equals(actorRef));
         Assert.isTrue(actorRef == null || allowedSystemRef || actorRef.matches("[a-f0-9]{64}"), "仅允许脱敏主体指纹");
         validateId(actorUserId);
         validateId(targetId);
