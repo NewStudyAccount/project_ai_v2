@@ -10,7 +10,8 @@ import static com.projectai.scaffoldapp.common.core.exception.Problem.*;
 @Component
 public class Catalog implements ResourceAccess {
     public static final Set<String> ADMIN_ONLY=Set.of("sys.member.add","sys.member.status","sys.member.grant",
-        "sys.role.write","sys.role.grant","sys.menu.write","sys.dictionary.write");
+        "sys.role.write","sys.role.grant","sys.menu.write","sys.dictionary.write",
+        "oss.storage.read","oss.storage.write");
     public static final Set<String> BASE=Set.of("sys.home.read","sys.profile.read");
     public static final Set<String> ESSENTIAL=Set.of("member","role","menu","home","profile");
     public static boolean builtin(String code) {
@@ -36,7 +37,8 @@ public class Catalog implements ResourceAccess {
         system("menu","菜单管理");
         system("dictionary","数据字典");
         system("audit","操作审计");
-        ADMIN_ONLY.forEach(code -> operations.put(code,new Operation(code,code.split("\\.")[1],Set.of())));
+        ADMIN_ONLY.stream().filter(code -> code.startsWith("sys."))
+            .forEach(code -> operations.put(code,new Operation(code,code.split("\\.")[1],Set.of())));
         for (var ext:extensions) {
             String m=ext.module();
             check(m.matches("[a-z][a-z0-9_]{0,63}") && !m.equals("sys") && modules.putIfAbsent(m,ext)==null,409);

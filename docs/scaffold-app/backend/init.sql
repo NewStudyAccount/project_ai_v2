@@ -3,17 +3,17 @@
 SET NAMES utf8mb4;
 SET time_zone = '+00:00';
 
--- 在本库取得发号器单例并独立提交 59 个种子主键。首行占用 UTC 当秒序号 0000。
+-- 在本库取得发号器单例并独立提交 72 个种子主键。首行占用 UTC 当秒序号 0000。
 START TRANSACTION;
 SET @seed = CAST(DATE_FORMAT(UTC_TIMESTAMP(6), '%Y%m%d%H%i%s') AS UNSIGNED) * 10000;
 INSERT INTO id_sequence (id, singleton, last_id) VALUES (@seed, 1, @seed);
 SET @last = NULL;
 SELECT last_id INTO @last FROM id_sequence WHERE singleton = 1 FOR UPDATE;
 SET @base = CAST(DATE_FORMAT(UTC_TIMESTAMP(6), '%Y%m%d%H%i%s') AS UNSIGNED) * 10000;
-SET @first = IF(@last BETWEEN @base AND @base + 9940, @last + 1, IF(@base > @last, @base, NULL));
+SET @first = IF(@last BETWEEN @base AND @base + 9927, @last + 1, IF(@base > @last, @base, NULL));
 -- 时钟回拨、号段耗尽时由 last_id 非空约束拒绝。
-UPDATE id_sequence SET last_id = @first + 58 WHERE singleton = 1 AND last_id = @last;
-SET @first = IF(EXISTS (SELECT 1 FROM id_sequence WHERE singleton = 1 AND last_id = @first + 58), @first, NULL);
+UPDATE id_sequence SET last_id = @first + 71 WHERE singleton = 1 AND last_id = @last;
+SET @first = IF(EXISTS (SELECT 1 FROM id_sequence WHERE singleton = 1 AND last_id = @first + 71), @first, NULL);
 COMMIT;
 
 START TRANSACTION;
@@ -125,5 +125,26 @@ SELECT @dict+pos,@dict+owner_pos,'sys',resource_code,field_code,@now FROM (
         UNION ALL
         SELECT 22, 4, 'audit', 'outcome'
 ) seed;
+
+-- 59–64 对象存储权限。无预置存储、凭据、文件和普通角色授权。
+INSERT INTO sys_permission (id, code, name, module_code, resource_code, action_code) VALUES
+    (@first + 59, 'oss.file.read', '文件管理', 'oss', 'file', 'read'),
+    (@first + 60, 'oss.file.upload', '上传文件', 'oss', 'file', 'upload'),
+    (@first + 61, 'oss.file.delete', '删除文件', 'oss', 'file', 'delete'),
+    (@first + 62, 'oss.file.reference', '查看文件引用', 'oss', 'file', 'reference'),
+    (@first + 63, 'oss.storage.read', '存储配置', 'oss', 'storage', 'read'),
+    (@first + 64, 'oss.storage.write', '维护存储配置', 'oss', 'storage', 'write');
+
+-- 65–71 对象存储目录、页面和按钮。
+INSERT INTO sys_menu (id, parent_id, module_code, name, node_type, route_key, sort_no) VALUES
+    (@first + 65, NULL, 'oss', '对象存储', 'DIRECTORY', NULL, 40),
+    (@first + 66, @first + 65, 'oss', '文件管理', 'PAGE', 'ossFile', 10),
+    (@first + 67, @first + 65, 'oss', '存储配置', 'PAGE', 'ossStorage', 20);
+
+INSERT INTO sys_menu (id, module_code, name, node_type, owner_route_key, permission_code, sort_no, visible) VALUES
+    (@first + 68, 'oss', '上传文件', 'BUTTON', 'ossFile', 'oss.file.upload', 10, 0),
+    (@first + 69, 'oss', '删除文件', 'BUTTON', 'ossFile', 'oss.file.delete', 20, 0),
+    (@first + 70, 'oss', '查看文件引用', 'BUTTON', 'ossFile', 'oss.file.reference', 30, 0),
+    (@first + 71, 'oss', '维护存储配置', 'BUTTON', 'ossStorage', 'oss.storage.write', 10, 0);
 
 COMMIT;

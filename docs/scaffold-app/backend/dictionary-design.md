@@ -1,6 +1,6 @@
 # scaffold-app 数据字典设计
 
-[交互原型](../prototype/dictionary.html) · [全新 12 张表](../DATABASE.md) · [管理 API](../contracts/README.md) · [模块边界](../../standards/backend-architecture.md)
+[交互原型](../prototype/dictionary.html) · [全新安装](../DATABASE.md) · [管理 API](../contracts/README.md) · [模块边界](../../standards/backend-architecture.md)
 
 **安装状态**　原型已确认。字典 3 张表结构已并入 [schema.sql](schema.sql)、内置种子已并入 [init.sql](init.sql)，与其余 9 张表一并在 `scaffold_app` 空库全新安装，只服务本系统。
 

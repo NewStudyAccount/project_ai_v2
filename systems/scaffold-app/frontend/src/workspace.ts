@@ -1,4 +1,6 @@
 import { computed, ref, shallowRef, type Directive } from 'vue'
+import { defineStore, storeToRefs } from 'pinia'
+import { pinia } from './pinia'
 import { clearSession, epoch, token } from './session'
 
 export const pages = [
@@ -10,10 +12,12 @@ export const pages = [
   { key:'home', path:'/home', title:'首页', help:'查看当前系统的可用功能。' },
   { key:'profile', path:'/profile', title:'个人信息', help:'查看本人身份与授权。' },
   { key:'audit', path:'/system/audit', title:'操作审计', help:'按时间、对象和请求标识追溯管理操作。' },
+  { key:'ossFile', path:'/oss/files', title:'文件管理', help:'上传、查询和管理公开文件，查看业务引用。' },
+  { key:'ossStorage', path:'/oss/storages', title:'存储配置', help:'维护 S3 兼容配置，指定新文件的默认存储。' },
 ] as const
 export type Page = typeof pages[number]
 export type Key = Page['key']
-export type StandardPage = Exclude<Page,{key:'dictionary'|'home'|'profile'}>
+export type StandardPage = Exclude<Page,{key:'dictionary'|'home'|'profile'|'ossFile'|'ossStorage'}>
 export type StandardKey = StandardPage['key']
 export interface Node {
   id: string; name:string; nodeType:'DIRECTORY'|'PAGE'|'BUTTON'; children:Node[]
@@ -21,16 +25,20 @@ export interface Node {
   parentId?:string; pageId?:string; pageKey?:string; treeKey?:string; adminOnly?:boolean; selectable?:boolean; lockedReason?:string; scopes?:string[]
 }
 export interface Context { memberId:string; permissions:string[]; menus:Node[]; roles:string[]; policyVersion:string; directory:boolean }
-export const context = shallowRef<Context>()
-export const notice = ref('')
-export const tabs = ref<Key[]>([])
+const useWorkspaceStore = defineStore('workspace', () => ({
+  context: shallowRef<Context>(),
+  notice: ref(''),
+  tabs: ref<Key[]>([]),
+}))
+export const { context, notice, tabs } = storeToRefs(useWorkspaceStore(pinia))
 export const hasPermission = (code:string) => !!context.value?.permissions.includes(code)
 export const hasRole = (code:string) => !!context.value?.roles.includes(code)
 export const hasAnyPermission = (codes:string[]) => codes.some(hasPermission)
 export const hasAllPermissions = (codes:string[]) => codes.every(hasPermission)
 export const canWrite = (code:string) => hasRole('ADMIN') && hasPermission('sys.'+code)
 export const permission: Directive<HTMLElement,string> = (el,binding) => { el.hidden = !hasPermission(binding.value) }
-export const allowed = (key:string) => hasPermission('sys.'+key+'.read')
+export const allowed = (key:string) => key==='ossStorage' ? hasRole('ADMIN') && hasPermission('oss.storage.read')
+  : key==='ossFile' ? hasPermission('oss.file.read') : hasPermission('sys.'+key+'.read')
 export function routeAccess(name:unknown) {
   if (context.value && name && !allowed(String(name))) return '/denied'
   return true
@@ -50,7 +58,7 @@ export class ApiError extends Error {
   }
 }
 
-const localIdFields = new Set(['id','memberId','roleId','parentId','pageId','menuId','actorId','sourceId','defaultItemId','dictId','itemId'])
+const localIdFields = new Set(['id','memberId','roleId','parentId','pageId','menuId','actorId','sourceId','defaultItemId','dictId','itemId','storageId','uploaderId','businessId','currentDefaultId'])
 function validateIdentifiers(value:unknown,strict:boolean):void {
   if (!value || typeof value !== 'object') return
   for (const [field,item] of Object.entries(value)) {
@@ -61,14 +69,16 @@ function validateIdentifiers(value:unknown,strict:boolean):void {
   }
 }
 
-export async function api<T>(path:string,method='GET',data?:unknown,version?:string):Promise<T> {
+export async function api<T>(path:string,method='GET',data?:unknown,version?:string,domain:'system'|'oss'='system'):Promise<T> {
   const session = epoch.value
   if (delayUntil > Date.now()) throw new ApiError(429,'请求过于频繁，请在 '+Math.ceil((delayUntil-Date.now())/1000)+' 秒后重试')
   const headers = new Headers({Authorization:'Bearer '+await token()})
-  if (version) headers.set('If-Match','"'+version+'"')
-  if (data) headers.set('Content-Type','application/json')
-  const res = await fetch('/api/scaffold-app/v1/system'+path, {
-    method, headers, body:data ? JSON.stringify(data) : undefined, signal:AbortSignal.timeout(15000),
+  if (version) headers.set('If-Match',domain==='oss'?version:'"'+version+'"')
+  const multipart=data instanceof FormData
+  if (data && !multipart) headers.set('Content-Type','application/json')
+  const res = await fetch('/api/scaffold-app/v1/'+domain+path, {
+    method, headers, body:multipart?data:data ? JSON.stringify(data) : undefined,
+    signal:AbortSignal.timeout(multipart?185000:domain==='oss' && method!=='GET'?100000:15000),
     credentials:'omit', cache:'no-store', redirect:'error',
   })
   const body = await res.json().catch(() => null)
@@ -84,8 +94,14 @@ export async function api<T>(path:string,method='GET',data?:unknown,version?:str
     const text = res.status===429 ? '请在 '+wait+' 秒后重试' : body?.message || '请求失败，请核实状态后重试'
     throw new ApiError(res.status,text+(body?.traceId?' · '+body.traceId:''),body?.conflicts)
   }
+  if (domain==='oss' && res.status===204) return undefined as T
   if (!body) throw new ApiError(503,'响应不完整，请核实结果')
-  validateIdentifiers(body,path.startsWith('/dictionaries'))
+  validateIdentifiers(body,domain==='oss'||path.startsWith('/dictionaries'))
+  if(domain==='oss' && body.version!==undefined) {
+    const etag=res.headers.get('ETag')
+    if(typeof body.version!=='string'||etag!=='"'+body.version+'"') throw new ApiError(503,'版本信息异常，请重新查询')
+    body.etag=etag
+  }
   return body
 }
 

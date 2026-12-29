@@ -9,6 +9,10 @@
     <artifactId>scaffold-app-server</artifactId>
     <dependencies>
         <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>scaffold-app-module-oss-biz</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
         </dependency>

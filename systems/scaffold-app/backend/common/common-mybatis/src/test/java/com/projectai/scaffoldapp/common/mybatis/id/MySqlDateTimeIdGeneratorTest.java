@@ -48,8 +48,9 @@ class MySqlDateTimeIdGeneratorTest {
         var tx = new TransactionTemplate(new JdbcTransactionManager(source));
         var guard = new DatabaseGuard(db, java.util.List.of());
 
-        // 按 schema.sql 与 init.sql 重建全部十二张表并写入种子
-        for (String table : java.util.List.of("sys_dict_binding", "sys_dict_item", "sys_dict_type", "sys_member_role", "sys_role_rule", "sys_audit",
+        // 按 schema.sql 与 init.sql 重建全部十五张表并写入种子
+        for (String table : java.util.List.of("oss_file_reference", "oss_file", "oss_storage",
+                "sys_dict_binding", "sys_dict_item", "sys_dict_type", "sys_member_role", "sys_role_rule", "sys_audit",
                 "sys_menu", "sys_role", "sys_permission", "sys_policy", "sys_member", "id_sequence")) {
             db.execute("DROP TABLE IF EXISTS " + table);
         }
@@ -119,8 +120,9 @@ class MySqlDateTimeIdGeneratorTest {
             assertThatThrownBy(ids::nextId).isInstanceOf(IdGenerationException.class);
             assertThatThrownBy(guard::verify).isInstanceOf(IllegalStateException.class);
         } finally {
-            // 恢复干净的 12 表 + 种子，不影响后续 ManagementIntegrationTest
-            for (String table : java.util.List.of("sys_dict_binding", "sys_dict_item", "sys_dict_type", "sys_member_role", "sys_role_rule", "sys_audit",
+            // 恢复干净的 15 表 + 种子，不影响后续 ManagementIntegrationTest
+            for (String table : java.util.List.of("oss_file_reference", "oss_file", "oss_storage",
+                    "sys_dict_binding", "sys_dict_item", "sys_dict_type", "sys_member_role", "sys_role_rule", "sys_audit",
                     "sys_menu", "sys_role", "sys_permission", "sys_policy", "sys_member", "id_sequence")) {
                 db.execute("DROP TABLE IF EXISTS " + table);
             }

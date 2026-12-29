@@ -1,29 +1,35 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { accessDenied, complete, ended, login, logout, profile } from './session'
+import { ElSkeleton } from 'element-plus'
+import { defaultStorage } from './oss/client'
+import { accessDenied, complete, ended, login, logout, profile, restoring } from './session'
 import { context, tabs, allowed, emptyMessage, navigation, notice, pages, pathFor, refresh, flatten, type Node, type Key } from './workspace'
 
 const route=useRoute(), router=useRouter()
-const loading=ref(true), drawer=ref(false), signingOut=ref(false)
+const drawer=ref(false), signingOut=ref(false)
 const active=computed(()=>pages.find(p=>p.path===route.path))
 const denied=computed(()=>route.path!=='/' && (!active.value || !allowed(active.value.key)))
 const first=computed(()=>pathFor(navigation.value[0]?.routeKey))
 const policyKey=computed(()=>[context.value?.memberId,context.value?.roles.join(),context.value?.permissions.join()].join('|'))
 
 async function enter() {
-  loading.value=true
+  restoring.value=true
   try {
-    if (location.pathname==='/oauth/callback') {
-      const params=new URLSearchParams(location.search)
-      history.replaceState(null,'','/')
-      const target=await complete(params)
-      await router.replace(target)
-      await refresh()
-    } else await login()
+    if (location.pathname!=='/oauth/callback') {
+      await login()
+      // location.assign 返回时页面仍可能可见，保留工作台直到授权跳转。
+      return
+    }
+    const params=new URLSearchParams(location.search)
+    history.replaceState(null,'','/')
+    const target=await complete(params)
+    await router.replace(target)
+    await refresh()
   } catch (error) {
     ended.value=error instanceof Error?error.message:'认证暂时不可用'
-  } finally { loading.value=false }
+  }
+  restoring.value=false
 }
 function focus() { if (context.value) void refresh() }
 function close(key:Key) {
@@ -46,6 +52,8 @@ onMounted(()=>{window.addEventListener('focus',focus);void enter()})
 onUnmounted(()=>window.removeEventListener('focus',focus))
 const inGroup=(group:Node,id:string)=>flatten(group.children).some(n=>n.id===id)
 const icons:Record<string,string>={
+  ossFile:'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',
+  ossStorage:'M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0M3 6v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0',
   home:'M3 11 12 3 21 11 M5 10V21H19V10 M10 21V14H14V21',
   profile:'M16 7A4 4 0 1 1 8 7A4 4 0 1 1 16 7 M4 21C4 11 20 11 20 21',
   member:'M4 21v-2a6 6 0 0 1 12 0v2 M10 3a4 4 0 1 1 0 8a4 4 0 0 1 0-8 M17 4q5 4 0 7 M18 14q4 1 3 7',
@@ -58,23 +66,21 @@ const icons:Record<string,string>={
 </script>
 
 <template>
-  <div v-if="!context" class="entry">
+  <div v-if="!restoring && !context" class="entry">
     <section class="sign">
       <img src="/mark.svg" class="brand-icon" alt=""><h1>系统管理</h1>
-      <p :role="loading?'status':'alert'">{{ loading?'正在连接认证中心…':ended || notice || '请登录后继续' }}</p>
-      <template v-if="!loading">
-        <button v-if="accessDenied" class="primary" :disabled="signingOut" @click="leave(true)">退出并重新登录</button>
-        <button v-else class="primary" @click="profile && !ended ? refresh() : enter()">{{ profile && !ended?'重新核验':'统一登录' }}</button>
-        <button v-if="accessDenied" @click="enter()">重试统一登录</button>
-        <button v-else-if="profile || ended" :disabled="signingOut" @click="leave(true)">退出并切换账号</button>
-      </template>
+      <p role="alert">{{ ended || notice || '请登录后继续' }}</p>
+      <button v-if="accessDenied" class="primary" :disabled="signingOut" @click="leave(true)">退出并重新登录</button>
+      <button v-else class="primary" @click="profile && !ended ? refresh() : enter()">{{ profile && !ended?'重新核验':'统一登录' }}</button>
+      <button v-if="accessDenied" @click="enter()">重试统一登录</button>
+      <button v-else-if="profile || ended" :disabled="signingOut" @click="leave(true)">退出并切换账号</button>
     </section>
   </div>
   <div v-else class="shell" @keydown.esc="drawer=false">
     <header>
-      <button class="hamburger" aria-label="切换导航" :aria-expanded="drawer" @click="drawer=!drawer">☰</button>
+      <button class="hamburger" aria-label="切换导航" :disabled="!context" :aria-expanded="drawer" @click="drawer=!drawer">☰</button>
       <img src="/mark.svg" class="brand-icon" alt=""><strong>系统管理</strong>
-      <details class="account">
+      <details v-if="context" class="account">
         <summary>{{ profile }}　⌄</summary>
         <div><small>成员 {{ context.memberId }}</small>
           <button :disabled="signingOut" @click="leave(false)">退出本系统</button>
@@ -83,7 +89,7 @@ const icons:Record<string,string>={
       </details>
     </header>
     <aside :class="{open:drawer}">
-      <nav aria-label="主导航">
+      <nav v-if="context" aria-label="主导航">
         <template v-for="group in context.menus" :key="group.id">
           <h2 v-if="group.nodeType==='DIRECTORY'">{{ group.name }}</h2>
           <RouterLink v-for="item in navigation.filter(n=>n.id===group.id || inGroup(group,n.id))" :key="item.id" :to="pathFor(item.routeKey)">
@@ -93,8 +99,15 @@ const icons:Record<string,string>={
           </RouterLink>
         </template>
       </nav>
+      <div v-if="active?.key.startsWith('oss') && defaultStorage" class="oss-default">
+        当前默认存储<strong>{{defaultStorage.name}}</strong>
+      </div>
     </aside>
-    <main>
+    <main v-if="!context" aria-busy="true" aria-label="正在加载工作台">
+      <div class="tabs"></div>
+      <div class="content"><ElSkeleton class="panel" :throttle="200" :rows="5" /></div>
+    </main>
+    <main v-else>
       <div class="tabs"><span v-for="key in tabs" :key="key" :class="{selected:key===active?.key}">
         <RouterLink :to="pathFor(key)">{{ pages.find(p=>p.key===key)?.title }}</RouterLink>
         <button :aria-label="'关闭'+pages.find(p=>p.key===key)?.title" @click="close(key)">×</button>
@@ -103,7 +116,7 @@ const icons:Record<string,string>={
         <p v-if="notice" role="alert">{{ notice }} <button @click="refresh()">重试</button></p>
         <div v-if="denied" class="panel"><h1>没有访问权限</h1><RouterLink to="/">返回首页</RouterLink></div>
         <template v-else-if="active">
-          <div class="crumb">系统管理　/　{{ active.title }}</div>
+          <div v-if="!active.key.startsWith('oss')" class="crumb">系统管理　/　{{ active.title }}</div>
           <RouterView :key="policyKey+route.path" />
         </template>
         <section v-else class="panel"><h1>{{ emptyMessage }}</h1><p>{{ profile }} · {{ context.memberId }}</p><button @click="leave(false)">退出本系统</button></section>

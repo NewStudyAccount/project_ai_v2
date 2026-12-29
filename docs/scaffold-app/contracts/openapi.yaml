@@ -1663,13 +1663,741 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DictionaryReason'
+  /files:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    get:
+      operationId: listOssFiles
+      summary: 查询文件及页签数量
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.file.read
+      x-admin-only: false
+      parameters:
+      - $ref: '#/components/parameters/OssLimit'
+      - $ref: '#/components/parameters/OssCursor'
+      - $ref: '#/components/parameters/OssQuery'
+      - in: query
+        name: storageId
+        schema: { $ref: '#/components/schemas/OssId' }
+      - in: query
+        name: fileType
+        schema: { $ref: '#/components/schemas/OssFileType' }
+      - in: query
+        name: state
+        schema: { $ref: '#/components/schemas/OssFileState' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssFilePage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+    post:
+      operationId: uploadOssFile
+      summary: 向当前默认存储上传单个长期保存的文件
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.file.upload
+      x-admin-only: false
+      x-additional-permission: oss.file.read
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OssUpload'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              required: true
+              schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssFile'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '409': { $ref: '#/components/responses/E409' }
+        '413': { $ref: '#/components/responses/E413' }
+        '415': { $ref: '#/components/responses/E415' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /files/options:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    get:
+      operationId: listOssFileOptions
+      summary: 获取文件筛选项与当前默认存储
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.file.read
+      x-admin-only: false
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssFileOptions'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /files/{id}:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    get:
+      operationId: getOssFile
+      summary: 查询文件详情及公共链接
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.file.read
+      x-admin-only: false
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              required: true
+              schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssFile'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+    delete:
+      operationId: deleteOssFile
+      summary: 删除无引用文件及对应对象
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.file.delete
+      x-admin-only: false
+      x-additional-permission: oss.file.read
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      - $ref: '#/components/parameters/OssIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OssAction'
+      responses:
+        '204':
+          description: 删除完成，无响应体
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '412': { $ref: '#/components/responses/E412' }
+        '428': { $ref: '#/components/responses/E428' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /files/{id}/references:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    get:
+      operationId: listOssReferences
+      summary: 查询文件引用的业务定位信息
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.file.reference
+      x-admin-only: false
+      x-additional-permission: oss.file.read
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      - $ref: '#/components/parameters/OssLimit'
+      - $ref: '#/components/parameters/OssCursor'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssReferencePage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /storages:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    get:
+      operationId: listOssStorages
+      summary: 查询存储配置
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.read
+      x-admin-only: true
+      parameters:
+      - $ref: '#/components/parameters/OssLimit'
+      - $ref: '#/components/parameters/OssCursor'
+      - $ref: '#/components/parameters/OssQuery'
+      - in: query
+        name: enabled
+        schema: { type: boolean }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssStoragePage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+    post:
+      operationId: createOssStorage
+      summary: 新增已启用的配置，首个配置自动成为默认
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.write
+      x-admin-only: true
+      x-additional-permission: oss.storage.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OssStorageCreate'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              required: true
+              schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssStorage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /storages/test-connection:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    post:
+      operationId: testNewOssStorage
+      summary: 测试新增草稿，使用提交的凭据且不保存
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.write
+      x-admin-only: true
+      x-additional-permission: oss.storage.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OssStorageCreate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssConnectionResult'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /storages/{id}:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    get:
+      operationId: getOssStorage
+      summary: 查询存储配置详情，凭据永不回显
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.read
+      x-admin-only: true
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              required: true
+              schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssStorage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+    put:
+      operationId: editOssStorage
+      summary: 修改存储配置，启停和默认项单独操作
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.write
+      x-admin-only: true
+      x-additional-permission: oss.storage.read
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      - $ref: '#/components/parameters/OssIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OssStorageEdit'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              required: true
+              schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssStorage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '412': { $ref: '#/components/responses/E412' }
+        '428': { $ref: '#/components/responses/E428' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+    delete:
+      operationId: deleteOssStorage
+      summary: 删除无关联的非默认配置，保留远端桶
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.write
+      x-admin-only: true
+      x-additional-permission: oss.storage.read
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      - $ref: '#/components/parameters/OssIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OssAction'
+      responses:
+        '204':
+          description: 删除完成，无响应体
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '412': { $ref: '#/components/responses/E412' }
+        '428': { $ref: '#/components/responses/E428' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /storages/{id}/status:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    put:
+      operationId: setOssStorageStatus
+      summary: 启用或停用存储
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.write
+      x-admin-only: true
+      x-additional-permission: oss.storage.read
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      - $ref: '#/components/parameters/OssIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OssStorageStatus'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              required: true
+              schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssStorage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '412': { $ref: '#/components/responses/E412' }
+        '428': { $ref: '#/components/responses/E428' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /storages/{id}/default:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    put:
+      operationId: setDefaultOssStorage
+      summary: 将已启用的配置设为默认，原文件不迁移
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.write
+      x-admin-only: true
+      x-additional-permission: oss.storage.read
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      - $ref: '#/components/parameters/OssIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OssChangeDefault'
+      responses:
+        '200':
+          description: 成功
+          headers:
+            ETag:
+              required: true
+              schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssStorage'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '412': { $ref: '#/components/responses/E412' }
+        '428': { $ref: '#/components/responses/E428' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
+  /storages/{id}/test-connection:
+    servers:
+    - url: /api/scaffold-app/v1/oss
+    post:
+      operationId: testOssStorage
+      summary: 仅传原因测试已保存配置，传完整编辑草稿测试未保存更改
+      x-access: PERMISSION
+      x-risk: SENSITIVE
+      x-scope: scaffold-app.api
+      x-permission: oss.storage.write
+      x-admin-only: true
+      x-additional-permission: oss.storage.read
+      parameters:
+      - $ref: '#/components/parameters/OssPathId'
+      - $ref: '#/components/parameters/OssIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/OssAction'
+              - $ref: '#/components/schemas/OssStorageEdit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OssConnectionResult'
+        '400': { $ref: '#/components/responses/E400' }
+        '401': { $ref: '#/components/responses/E401' }
+        '403': { $ref: '#/components/responses/E403' }
+        '404': { $ref: '#/components/responses/E404' }
+        '409': { $ref: '#/components/responses/E409' }
+        '412': { $ref: '#/components/responses/E412' }
+        '428': { $ref: '#/components/responses/E428' }
+        '429': { $ref: '#/components/responses/E429' }
+        '503': { $ref: '#/components/responses/E503' }
 components:
+  parameters:
+    OssPathId:
+      name: id
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/OssId' }
+    OssIfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: 使用目标详情的原始 ETag。
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    OssLimit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 8 }
+    OssCursor:
+      name: cursor
+      in: query
+      schema: { type: string, minLength: 1 }
+    OssQuery:
+      name: q
+      in: query
+      description: 文件原名或存储名称、Bucket 的子串。
+      schema: { type: string, maxLength: 255 }
   securitySchemes:
     bearer:
       type: http
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    OssId:
+      type: string
+      pattern: '^[1-9][0-9]{17}$'
+    OssVersion:
+      type: string
+      pattern: '^[1-9][0-9]*$'
+    OssReason:
+      type: string
+      minLength: 1
+      maxLength: 200
+      pattern: '\S'
+    OssAction:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/OssReason' }
+    OssFileType:
+      type: string
+      enum: [IMAGE, DOCUMENT, ARCHIVE]
+    OssFileState:
+      type: string
+      description: 由文件状态和有效引用推导，隐藏上传中、失败、删除中和已删除的记录。
+      enum: [PERMANENT, REFERENCED, TEMPORARY]
+    OssStorageOption:
+      type: object
+      additionalProperties: false
+      required: [id, name, isDefault]
+      properties:
+        id: { $ref: '#/components/schemas/OssId' }
+        name: { type: string }
+        isDefault: { type: boolean }
+    OssFileOptions:
+      type: object
+      additionalProperties: false
+      required: [storages]
+      properties:
+        storages:
+          type: array
+          description: 默认存储及当前成员可见文件涉及的存储，含停用项。未配置时为空数组。
+          items: { $ref: '#/components/schemas/OssStorageOption' }
+    OssFile:
+      type: object
+      additionalProperties: false
+      required: [id, version, originalName, storageId, storageName, objectKey, url, extension, contentType, fileSize, fileType, state, uploaderId, uploaderName, createdAt, referenceCount]
+      properties:
+        id: { $ref: '#/components/schemas/OssId' }
+        version: { $ref: '#/components/schemas/OssVersion' }
+        originalName: { type: string, maxLength: 255 }
+        storageId: { $ref: '#/components/schemas/OssId' }
+        storageName: { type: string }
+        objectKey: { type: string, maxLength: 512 }
+        url: { type: string, format: uri, description: 按原存储的当前公共前缀生成，可匿名读取 }
+        extension: { type: string, maxLength: 32 }
+        contentType: { type: string, maxLength: 128 }
+        fileSize: { type: integer, minimum: 1, maximum: 52428800 }
+        fileType: { $ref: '#/components/schemas/OssFileType' }
+        state: { $ref: '#/components/schemas/OssFileState' }
+        uploaderId: { $ref: '#/components/schemas/OssId' }
+        uploaderName: { type: string }
+        createdAt: { type: string, format: date-time }
+        expireAt: { type: string, format: date-time }
+        referenceCount: { type: integer, minimum: 0 }
+      oneOf:
+      - properties:
+          state: { const: TEMPORARY }
+          referenceCount: { const: 0 }
+        required: [expireAt]
+      - properties:
+          state: { const: PERMANENT }
+          referenceCount: { const: 0 }
+        not: { required: [expireAt] }
+      - properties:
+          state: { const: REFERENCED }
+          referenceCount: { minimum: 1 }
+        not: { required: [expireAt] }
+    OssFilePage:
+      type: object
+      additionalProperties: false
+      required: [items, total, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OssFile' }
+        total: { type: integer, minimum: 0, description: 当前页签命中总数 }
+        nextCursor: { type: string }
+        counts:
+          type: object
+          description: 保留授权范围和查询条件，忽略 state 过滤。
+          additionalProperties: false
+          required: [all, permanent, referenced, temporary]
+          properties:
+            all: { type: integer, minimum: 0 }
+            permanent: { type: integer, minimum: 0 }
+            referenced: { type: integer, minimum: 0 }
+            temporary: { type: integer, minimum: 0 }
+    OssReferencePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        nextCursor: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [moduleCode, businessType, businessId, fieldCode]
+            properties:
+              moduleCode: { type: string, maxLength: 64 }
+              businessType: { type: string, maxLength: 64 }
+              businessId: { $ref: '#/components/schemas/OssId' }
+              fieldCode: { type: string, maxLength: 64 }
+    OssUpload:
+      type: object
+      additionalProperties: false
+      required: [file, storageId, reason]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: 一个非空文件，最大 50 MiB。扩展名和内容限制见对象存储设计。
+        storageId:
+          description: 上传框显示的默认存储 ID，仅用于核对默认值，变更后返回 409。
+          $ref: '#/components/schemas/OssId'
+        reason: { $ref: '#/components/schemas/OssReason' }
+    OssCredentials:
+      type: object
+      writeOnly: true
+      additionalProperties: false
+      required: [accessKeyId, secretAccessKey]
+      properties:
+        accessKeyId: { type: string, minLength: 1, maxLength: 256, writeOnly: true }
+        secretAccessKey: { type: string, minLength: 1, maxLength: 512, writeOnly: true }
+    OssLocation:
+      type: object
+      required: [name, endpoint, bucket, region, addressStyle, publicUrl]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 36, pattern: '\S' }
+        endpoint: { type: string, format: uri, maxLength: 512, description: 受信任的 S3 服务地址 }
+        bucket: { type: string, pattern: '^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$' }
+        region: { type: string, minLength: 1, maxLength: 64 }
+        addressStyle: { type: string, enum: [PATH, VIRTUAL_HOST] }
+        publicUrl: { type: string, format: uri, maxLength: 512, description: 含必要桶路径的公共访问前缀 }
+    OssStorage:
+      type: object
+      allOf:
+      - $ref: '#/components/schemas/OssLocation'
+      required: [id, version, enabled, isDefault, fileCount, locationLocked]
+      unevaluatedProperties: false
+      properties:
+        id: { $ref: '#/components/schemas/OssId' }
+        version: { $ref: '#/components/schemas/OssVersion' }
+        enabled: { type: boolean }
+        isDefault: { type: boolean }
+        fileCount: { type: integer, minimum: 0, description: 已完成且尚未删除的可浏览文件数 }
+        locationLocked: { type: boolean, description: 有任一非 DELETED 记录时为真，包括待处理对象 }
+    OssStoragePage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OssStorage' }
+        total: { type: integer, minimum: 0 }
+        nextCursor: { type: string }
+    OssStorageEdit:
+      type: object
+      allOf:
+      - $ref: '#/components/schemas/OssLocation'
+      unevaluatedProperties: false
+      required: [reason]
+      properties:
+        reason: { $ref: '#/components/schemas/OssReason' }
+        credentials:
+          $ref: '#/components/schemas/OssCredentials'
+          description: 编辑时省略沿用原凭据，变更存储位置必须重新提供。
+    OssStorageCreate:
+      type: object
+      allOf:
+      - $ref: '#/components/schemas/OssStorageEdit'
+      required: [credentials]
+    OssStorageStatus:
+      type: object
+      additionalProperties: false
+      required: [enabled, reason]
+      properties:
+        enabled: { type: boolean }
+        reason: { $ref: '#/components/schemas/OssReason' }
+    OssChangeDefault:
+      type: object
+      additionalProperties: false
+      required: [currentDefaultId, reason]
+      properties:
+        currentDefaultId: { $ref: '#/components/schemas/OssId' }
+        reason: { $ref: '#/components/schemas/OssReason' }
+    OssConnectionResult:
+      type: object
+      additionalProperties: false
+      required: [success]
+      properties:
+        success: { const: true }
     Error:
       type: object
       properties:
@@ -2704,6 +3432,16 @@ components:
       - counts
       additionalProperties: false
   responses:
+    E413:
+      description: 单文件超过 50 MiB 或请求体超过上传限制
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    E415:
+      description: 媒体类型不受支持或文件内容与声明不符
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     E400:
       description: 参数错误
       content:

@@ -15,22 +15,26 @@ class ArchitectureTest {
     private static final String PREFIX = "com/projectai/scaffoldapp/";
     private static final String NACOS = "spring-cloud-starter-alibaba-nacos-";
     // 逐项核对直接依赖。矩阵按拓扑顺序排列，聚合 POM 不得向子模块注入依赖。
-    private static final Map<String, Set<String>> DEPENDENCIES = Map.of(
-            "common-core", Set.of(),
-            "common-web", Set.of("common-core", "spring-boot-starter-web", "spring-boot-starter-validation"),
-            "common-security", Set.of("common-core", "common-web", "spring-boot-starter-security",
-                    "spring-boot-starter-oauth2-resource-server"),
-            "common-mybatis", Set.of("common-core", "common-web", "mybatis-plus-spring-boot3-starter",
-                    "mybatis-plus-jsqlparser", "mysql-connector-j"),
-            "module-system-api", Set.of("common-core"),
-            "module-audit-api", Set.of("common-core"),
-            "module-system-biz", Set.of("module-system-api", "module-audit-api", "common-core",
-                    "common-web", "common-mybatis", "common-security"),
-            "module-audit-biz", Set.of("module-audit-api", "module-system-api", "common-core",
-                    "common-web", "common-mybatis"),
-            "gateway", Set.of(NACOS + "discovery", NACOS + "config", "spring-cloud-starter-gateway-server-webflux",
-                    "spring-cloud-starter-loadbalancer", "spring-boot-starter-data-redis-reactive"),
-            "server", Set.of(NACOS + "discovery", NACOS + "config", "module-system-biz", "module-audit-biz"));
+    private static final Map<String, Set<String>> DEPENDENCIES = Map.ofEntries(
+            Map.entry("common-core", Set.of()),
+            Map.entry("common-web", Set.of("common-core", "spring-boot-starter-web", "spring-boot-starter-validation")),
+            Map.entry("common-security", Set.of("common-core", "common-web", "spring-boot-starter-security",
+                    "spring-boot-starter-oauth2-resource-server")),
+            Map.entry("common-mybatis", Set.of("common-core", "common-web", "mybatis-plus-spring-boot3-starter",
+                    "mybatis-plus-jsqlparser", "mysql-connector-j")),
+            Map.entry("module-system-api", Set.of("common-core")),
+            Map.entry("module-audit-api", Set.of("common-core")),
+            Map.entry("module-system-biz", Set.of("module-system-api", "module-audit-api", "common-core",
+                    "common-web", "common-mybatis", "common-security")),
+            Map.entry("module-audit-biz", Set.of("module-audit-api", "module-system-api", "common-core",
+                    "common-web", "common-mybatis")),
+            Map.entry("common-oss", Set.of("s3", "apache5-client")),
+            Map.entry("module-oss-api", Set.of("common-core")),
+            Map.entry("module-oss-biz", Set.of("module-oss-api", "module-system-api", "module-audit-api",
+                    "common-core", "common-web", "common-mybatis", "common-oss")),
+            Map.entry("gateway", Set.of(NACOS + "discovery", NACOS + "config", "spring-cloud-starter-gateway-server-webflux",
+                    "spring-cloud-starter-loadbalancer", "spring-boot-starter-data-redis-reactive")),
+            Map.entry("server", Set.of(NACOS + "discovery", NACOS + "config", "module-system-biz", "module-audit-biz", "module-oss-biz")));
 
     private final Map<String, Path> modules = new HashMap<>();
     private final Set<Path> reactorPoms = new HashSet<>();
@@ -91,9 +95,10 @@ class ArchitectureTest {
         }
     }
 
-    private static final Pattern TABLE = Pattern.compile("sys_[a-z_]+|id_sequence", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TABLE = Pattern.compile("sys_[a-z_]+|oss_(?:storage|file_reference|file)\\b|id_sequence", Pattern.CASE_INSENSITIVE);
     private static final Map<String, Set<String>> TABLES = Map.of(
             "common-mybatis", Set.of("id_sequence"),
+            "module-oss-biz", Set.of("oss_storage", "oss_file", "oss_file_reference"),
             "module-system-biz", Set.of("sys_member", "sys_role", "sys_menu", "sys_policy",
                     "sys_permission", "sys_member_role", "sys_role_rule",
                     "sys_dict_type", "sys_dict_item", "sys_dict_binding"),
@@ -137,7 +142,7 @@ class ArchitectureTest {
             references.doesNotContain(PREFIX + "common/", "jakarta/servlet/", "org/springframework/web/servlet/",
                     "org/springframework/jdbc/", "java/sql/", "javax/sql/", "com/mysql/");
         }
-        for (String domain : List.of("system", "audit")) {
+        for (String domain : List.of("system", "audit", "oss")) {
             if (name.endsWith("-api") && !name.equals("module-" + domain + "-api")) {
                 references.doesNotContain(PREFIX + "module/" + domain + "/");
             }

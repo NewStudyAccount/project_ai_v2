@@ -18,6 +18,10 @@ public class Grants implements Access {
         this.db=db; this.catalog=catalog; this.members=members;
     }
 
+    public long policyVersion() {
+        return db.queryForObject("SELECT policy_version FROM sys_policy WHERE singleton=1",Long.class);
+    }
+
     public Identity current(long memberId,String systemRole) {
         var member=members.byId(memberId);
         check(member!=null && member.enabled(),403);

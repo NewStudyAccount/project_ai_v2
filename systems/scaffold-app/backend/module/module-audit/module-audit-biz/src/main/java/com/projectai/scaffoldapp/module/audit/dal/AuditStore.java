@@ -34,8 +34,9 @@ public class AuditStore implements Audit, AuditHistory {
             db.update("""
                 INSERT INTO sys_audit(id,actor_id,actor_source,policy_version,target_type,target_id,action_code,
                   request_id,outcome,module_code,reason,detail,created_at)
-                VALUES(?,?,?,?,?,?,?,?,?,'sys',?,?,UTC_TIMESTAMP(6))
-                """,ids.nextId(),e.actor(),e.source(),version,e.targetType(),e.target(),e.action(),
+                VALUES(?,?,?,?,?,?,?,?,?,'%s',?,?,UTC_TIMESTAMP(6))
+                """.formatted(e.action().startsWith("oss.") ? "oss" : "sys"),
+                ids.nextId(),e.actor(),e.source(),version,e.targetType(),e.target(),e.action(),
                 e.requestId(),result,e.reason(),json.writeValueAsString(e.detail()));
         } catch (JsonProcessingException ex) {
             throw new IllegalStateException("审计序列化失败",ex);

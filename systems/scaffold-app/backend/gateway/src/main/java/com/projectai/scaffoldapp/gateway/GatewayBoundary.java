@@ -61,6 +61,9 @@ final class GatewayBoundary implements WebFilter {
             }
         }
         if (!request.getPath().value().startsWith("/api/scaffold-app/")) return error(exchange,404,"NOT_FOUND",id);
+        if (request.getMethod()==HttpMethod.POST && request.getPath().value().equals("/api/scaffold-app/v1/oss/files")
+                && request.getHeaders().getContentLength()>51L*1024*1024)
+            return error(exchange,413,"FILE_TOO_LARGE",id);
         String ip = request.getRemoteAddress() == null ? "unknown" : request.getRemoteAddress().getAddress().getHostAddress();
         String key = environment + ":scaffold-app:gw:rate:system:" + ip;
         var forwarded = exchange.mutate().request(r -> r.headers(h -> {

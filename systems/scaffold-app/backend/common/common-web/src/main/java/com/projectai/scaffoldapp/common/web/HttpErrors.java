@@ -46,6 +46,8 @@ public class HttpErrors extends OncePerRequestFilter {
             case 404 -> "记录不存在";
             case 409 -> "存在引用、重复值或状态冲突，请检查后重试";
             case 412 -> "数据已变更，请重新核对";
+            case 413 -> "文件超过上传大小限制";
+            case 415 -> "文件格式不支持或内容不符";
             case 428 -> "缺少编辑版本";
             default -> "依赖暂时不可用，请稍后重试";
         });
@@ -55,6 +57,10 @@ public class HttpErrors extends OncePerRequestFilter {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handle(HttpServletRequest req,Exception ex) {
+        if (ex instanceof org.springframework.web.multipart.MaxUploadSizeExceededException)
+            return response(req,new Problem(413,"FILE_TOO_LARGE"));
+        if (ex instanceof org.springframework.web.HttpMediaTypeNotSupportedException)
+            return response(req,new Problem(415,"UNSUPPORTED_FILE_TYPE"));
         Problem p=ex instanceof Problem problem ? problem : new Problem(
             ex instanceof IdGenerationException ? 503 :
             ex instanceof org.springframework.web.servlet.resource.NoResourceFoundException ? 404 :

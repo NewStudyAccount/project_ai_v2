@@ -19,5 +19,6 @@ public interface Access {
         }
     }
     Identity current(long memberId,String systemRole);
+    long policyVersion();
     void ensureUnreferenced(Scope target);
 }

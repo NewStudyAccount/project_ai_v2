@@ -157,7 +157,7 @@ it.each(['permission','audit'] as const)('只读列表 %s 查询与筛选',async
   fetcher.mockImplementation(async(url:string,init:RequestInit)=>url.endsWith('/dictionaries/options')
     ?response([{field:JSON.parse(String(init.body)).fields[0],code:'system.test',version:'1',items:[]}])
     :response({items:[]}))
-  const page=pages.filter(p=>p.key!=='dictionary'&&p.key!=='home'&&p.key!=='profile').find(p=>p.key===key)!
+  const page=pages.filter(p=>p.key==='permission'||p.key==='audit').find(p=>p.key===key)!
   const w=mount(Management,{props:{page}})
   await flushPromises()
   await w.get('.filters input').setValue('report')

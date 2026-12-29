@@ -13,12 +13,17 @@
 
 ## 工程与表归属
 
+[对象存储模块设计](../oss/README.md)与[事务和清理规则](../oss/database.md)说明默认存储、历史归属及业务接入。业务方通过 OssFiles 暂存，保存时在同一事务内串行化业务记录，再维护引用。清理每 10 分钟执行，每批 100 条。远端请求上限 90 秒，超时 10 分钟的未完成操作由后续扫描按版本接管。排障按文件 ID、存储 ID 和追踪号检查对象、配置与审计，禁止手动提前标记删除。
+
 [后端父工程](../../../systems/scaffold-app/backend/) 统一管理依赖版本，Java 根包为 `com.projectai.scaffoldapp`。运行时只启动网关和主服务两个进程。
 
 | 路径 | 职责与边界 |
 | --- | --- |
 | `gateway/` | 独立 WebFlux 网关，透传 Bearer 和请求追踪号，不连接 MySQL，不加载业务模块 |
-| `server/` | `ScaffoldAppServerApplication` 扫描根包及 `module.*.dal` 的 Mapper，聚合两个业务实现与 Nacos 配置 |
+| `server/` | `ScaffoldAppServerApplication` 扫描根包及 `module.*.dal` 的 Mapper，聚合三个业务实现与 Nacos 配置 |
+| `common/common-oss` | S3 客户端、连接限制、凭据加密 |
+| `module/module-oss/module-oss-api` | 本地业务附件门面 OssFiles |
+| `module/module-oss/module-oss-biz` | 独占 `oss_storage`、`oss_file` 和 `oss_file_reference` |
 | `common/common-core` | 纯 Java 的 `Problem`、发号接口与异常、不可变 `TokenClaims` |
 | `common/common-web` | MVC 错误体、追踪、禁止缓存、分页和严格字符串 ID 反序列化 |
 | `common/common-security` | JWT 验签、声明转换、认证中心内省与目录访问，认证依赖故障返回 503 |
@@ -28,7 +33,7 @@
 | `module/module-audit/module-audit-api` | 暴露 `Audit` 与 `Audit.Event` |
 | `module/module-audit/module-audit-biz` | 审计存储和查询，独占 `sys_audit` |
 
-两个 `-api` 都只依赖 `common-core`。两个 `-biz` 按 `controller/`、`service/`、`dal/` 分层。系统管理经 `Audit` 写审计，审计经 `DisplayNames` 解析操作人，禁止互相依赖实现模块或跨域查表。新增业务表时在归属模块实现并注册 `SchemaRequirement`，声明表、唯一索引列序与初始化约束。启动守护检查全库零外键、发号状态及各模块声明，校验失败即停止启动。
+各 `-api` 只依赖 `common-core`。各 `-biz` 按 `controller/`、`service/`、`dal/` 分层。系统管理与 OSS 经 `Audit` 写审计，审计经 `DisplayNames` 解析操作人，禁止互相依赖实现模块或跨域查表。新增业务表时在归属模块实现并注册 `SchemaRequirement`，声明表、唯一索引列序与初始化约束。启动守护检查全库零外键、发号状态及各模块声明，校验失败即停止启动。
 
 ## 构建与启动
 
@@ -41,7 +46,7 @@
 .\mvnw.cmd -pl gateway,server -am test "-Dtest=ArchitectureTest" "-Dsurefire.failIfNoSpecifiedTests=false"
 ```
 
-未设置 `SCAFFOLD_TEST_DB` 时跳过发号、管理和字典三组真实 MySQL 测试。启用前按[隔离库复验方式](../ACCEPTANCE.md#复验方式)准备一次性数据库，发号测试会重建该库全部十二张表。请串行执行聚合验证。
+未设置 `SCAFFOLD_TEST_DB` 时跳过发号、管理和字典三组真实 MySQL 测试。启用前按[隔离库复验方式](../ACCEPTANCE.md#复验方式)准备一次性数据库，发号测试会重建该库全部十五张表。请串行执行聚合验证。
 
 按[数据库说明](../DATABASE.md)完成专属库初始化，检查 MySQL、Redis、Nacos 并启动认证中心。两服务通过 `application.yaml` 的 `spring.config.import` 加载对应的 `optional:nacos:` 配置。先在主服务私有配置中填写 `app.introspection-secret`，留空时需要内省的请求返回 503。核对上表两份 Nacos 配置，网关 `app.allowed-origin` 为 `http://localhost:5174`，主服务 `app.issuer` 为 `http://localhost:8443`，`app.jwks` 为该地址加 `/oauth2/jwks`，移除旧信任库配置。本机两个进程以 127.0.0.1 监听和注册。私有值不入库。
 
@@ -54,7 +59,11 @@ java -jar gateway/target/scaffold-app-gateway-0.1.0.jar
 
 ## 网关检查
 
-`app.environment`、`app.allowed-origin`、`app.requests-per-minute` 控制键前缀、单一来源与每分钟额度。路由 system 使用对端 IP 和 60 秒固定窗口，原子递增后到期释放，超过限制返回 429 和 Retry-After。Redis 故障与上游连接异常返回 503。通过 `spring.cloud.gateway.server.webflux.routes`、`httpclient.connect-timeout` 与同级 `httpclient.response-timeout` 配置路由和超时。禁用请求体、凭据和查询串日志。尚无 SSE 或文件端点。
+对象存储使用 AWS SDK for Java v2，按每次操作取得的存储 ID 和配置版本独立创建并关闭客户端。本地默认登记 MinIO API 和公共来源 `http://192.168.99.100:9000`，使用独立公共读桶，禁止匿名列举、上传和删除。服务端仅使用专属凭据。部署时在私有配置中填写 `app.oss.master-key`（32 字节随机密钥的标准 Base64，所有实例一致并安全备份），不要随意替换。未配置时基础应用仍可启动，凭据操作返回 503。配置变更通过服务端受控配置生效，不在源码或种子中保存密钥。
+
+按需在 `app.oss.trusted-endpoints` 和 `app.oss.trusted-public-origins` 分别登记完整服务来源与公共来源，多值用逗号分隔。禁止泛域名，内网端点显式登记 IP 并用路径式寻址。公共前缀需包含必要的桶路径。管理端首次新增配置自动设为默认，切换不会迁移文件。
+
+`app.environment`、`app.allowed-origin`、`app.requests-per-minute` 控制键前缀、单一来源与每分钟额度。路由 system 使用对端 IP 和 60 秒固定窗口，原子递增后到期释放，超过限制返回 429 和 Retry-After。Redis 故障与上游连接异常返回 503。通过 `spring.cloud.gateway.server.webflux.routes`、`httpclient.connect-timeout` 与同级 `httpclient.response-timeout` 配置路由和超时。禁用请求体、凭据和查询串日志。文件上传 POST /api/scaffold-app/v1/oss/files 使用独立路由，响应时限 180 秒，请求上限 51 MiB，单文件不超过 50 MiB。
 
 ## 成员启停与恢复
 

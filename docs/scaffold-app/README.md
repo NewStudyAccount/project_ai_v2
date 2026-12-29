@@ -4,6 +4,8 @@
 
 [数据库现状](DATABASE.md) · [数据库改造设计](DATABASE_REDESIGN.md)　实例负责实际建库、初始化、升级和验收。通用设计目录的建表草案仅供参考。
 
+[对象存储设计](oss/README.md) · [文件管理与存储配置原型](oss/oss.html) · [数据库与事务](oss/database.md) · [接口示例](oss/contracts.md)　原型已确认，已接入管理端与后端，联调结果待验证。
+
 本系统独立管理成员、角色、权限、菜单、操作审计和[数据字典](backend/dictionary-design.md)。启用新版本前须按[全新安装](DATABASE.md)完成安装。唯一浏览器调用方为本站 SPA。系统内扩展通过本地门面复用授权，当前不安装内容模块。后端由 `gateway/`、`server/`、`common/` 和 `module/` 组成，模块职责与启动命令见[后端说明](backend/README.md)。
 
 ## 认证接入

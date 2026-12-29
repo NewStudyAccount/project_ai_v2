@@ -78,7 +78,7 @@ abstract class ManagementSupport {
             return states;
         });
         adminRoleId=db.queryForObject("SELECT id FROM sys_role WHERE code='ADMIN'",String.class);
-        dirId=db.queryForObject("SELECT id FROM sys_menu WHERE node_type='DIRECTORY'",String.class);
+        dirId=db.queryForObject("SELECT id FROM sys_menu WHERE node_type='DIRECTORY' AND module_code='sys'",String.class);
         memberPageId=db.queryForObject("SELECT id FROM sys_menu WHERE route_key='member'",String.class);
         auditPageId=db.queryForObject("SELECT id FROM sys_menu WHERE route_key='audit'",String.class);
         addBtnId=db.queryForObject("SELECT id FROM sys_menu WHERE permission_code='sys.member.add'",String.class);

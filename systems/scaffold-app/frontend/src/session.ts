@@ -1,5 +1,7 @@
 import * as oidc from 'oauth4webapi'
+import { defineStore, storeToRefs } from 'pinia'
 import { ref } from 'vue'
+import { pinia } from './pinia'
 
 export const issuer = import.meta.env.VITE_ISSUER || 'http://localhost:8443'
 const client: oidc.Client = { client_id: 'scaffold-app-web', id_token_signed_response_alg: 'RS256', [oidc.clockTolerance]: 0 }
@@ -19,9 +21,14 @@ let metadata: oidc.AuthorizationServer | undefined
 let pair: { access: string; refresh: string; expires: number; sub: string } | undefined
 let renewal: Promise<string> | undefined
 export const epoch = ref(0)
-export const profile = ref('')
-export const ended = ref('')
-export const accessDenied = ref(false)
+
+const useSessionStore = defineStore('session', () => ({
+  profile: ref(''),
+  ended: ref(''),
+  accessDenied: ref(false),
+  restoring: ref(true),
+}))
+export const { profile, ended, accessDenied, restoring } = storeToRefs(useSessionStore(pinia))
 
 async function discover() {
   const url = checkOrigin()
@@ -95,6 +102,7 @@ export function clearSession(message: string) {
   profile.value = ''
   sessionStorage.removeItem(storageKey)
   ended.value = message
+  restoring.value = false
 }
 
 export async function token() {

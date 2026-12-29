@@ -4,6 +4,11 @@ server:
   error:
     include-message: never
 spring:
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 51MB
+      resolve-lazily: true
   application:
     name: scaffold-app-server
   config:
@@ -30,6 +35,10 @@ spring:
     parser:
       strict-duplicate-detection: true
 app:
+  oss:
+    trusted-endpoints: http://192.168.99.100:9000
+    trusted-public-origins: http://192.168.99.100:9000
+    master-key: ""
   issuer: http://localhost:8443
   jwks: http://localhost:8443/oauth2/jwks
   audience: scaffold-app-api

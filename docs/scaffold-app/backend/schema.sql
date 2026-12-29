@@ -1,4 +1,4 @@
--- scaffold-app 表结构，9 张基础表 + 3 张字典表（共 12 张表，零物理外键，禁 Flyway，仅用于 MySQL 8.4 专属空库）。
+-- scaffold-app 表结构，9 张基础表 + 3 张字典表 + 3 张对象存储表（共 15 张表，零物理外键，禁 Flyway，仅用于 MySQL 8.4 专属空库）。
 -- OpenSpec assign-system-roles-on-access 全新安装基线，须配套新版程序。
 -- 预先选择正确数据库（USE <db>），停写并按顺序执行；建表完成后执行 init.sql 写入初始数据。
 SET NAMES utf8mb4;
@@ -196,3 +196,70 @@ CREATE TABLE sys_dict_binding (
     CHECK (CHAR_LENGTH(TRIM(module_code)) > 0 AND CHAR_LENGTH(TRIM(resource_code)) > 0
            AND CHAR_LENGTH(TRIM(field_code)) > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='模块逻辑字段与字典的绑定';
+
+CREATE TABLE oss_storage (
+    id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    name VARCHAR(36) NOT NULL,
+    endpoint VARCHAR(512) NOT NULL COMMENT 'S3 服务地址，不含凭据',
+    bucket VARCHAR(63) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    region VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    address_style ENUM('PATH','VIRTUAL_HOST') NOT NULL,
+    public_url VARCHAR(512) NOT NULL COMMENT '含必要桶路径，不带末尾斜线',
+    credentials_ciphertext VARBINARY(4096) NOT NULL COMMENT '成对凭据的密文封装，含密钥版本',
+    enabled TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    default_slot TINYINT UNSIGNED NULL COMMENT '默认存储取 1，其余为 NULL',
+    version BIGINT UNSIGNED NOT NULL DEFAULT 1,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    UNIQUE KEY uq_oss_storage_name (name),
+    UNIQUE KEY uq_oss_storage_default (default_slot),
+    CHECK (id BETWEEN 100000000000000000 AND 999999999999999999),
+    CHECK (enabled IN (0,1) AND version > 0),
+    CHECK (default_slot IS NULL OR (default_slot = 1 AND enabled = 1)),
+    CHECK (CHAR_LENGTH(TRIM(name)) > 0 AND OCTET_LENGTH(credentials_ciphertext) > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='S3 兼容存储配置';
+
+CREATE TABLE oss_file (
+    id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    storage_id BIGINT UNSIGNED NOT NULL COMMENT '逻辑引用 oss_storage.id，上传时确定',
+    object_key VARCHAR(512) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    extension VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    content_type VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    file_size BIGINT UNSIGNED NOT NULL COMMENT '字节',
+    sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '上传完成后保存小写十六进制摘要',
+    uploader_id BIGINT UNSIGNED NOT NULL COMMENT '逻辑引用 sys_member.id',
+    status ENUM('UPLOADING','TEMPORARY','ACTIVE','FAILED','DELETING','DELETED') NOT NULL,
+    expire_at DATETIME(6) NULL COMMENT '临时文件到期时间',
+    version BIGINT UNSIGNED NOT NULL DEFAULT 1,
+    created_at DATETIME(6) NOT NULL,
+    updated_at DATETIME(6) NOT NULL,
+    deleted_at DATETIME(6) NULL,
+    UNIQUE KEY uq_oss_file_object (storage_id, object_key),
+    KEY ix_oss_file_storage (storage_id, status, id),
+    KEY ix_oss_file_owner (uploader_id, id),
+    KEY ix_oss_file_expire (status, expire_at, id),
+    KEY ix_oss_file_recovery (status, updated_at, id),
+    CHECK (id BETWEEN 100000000000000000 AND 999999999999999999),
+    CHECK (storage_id BETWEEN 100000000000000000 AND 999999999999999999),
+    CHECK (uploader_id BETWEEN 100000000000000000 AND 999999999999999999),
+    CHECK (file_size BETWEEN 1 AND 52428800 AND version > 0),
+    CHECK (status NOT IN ('ACTIVE','TEMPORARY') OR sha256 IS NOT NULL),
+    CHECK ((status = 'TEMPORARY') = (expire_at IS NOT NULL)),
+    CHECK ((status = 'DELETED') = (deleted_at IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文件元数据，删除后保留历史';
+
+CREATE TABLE oss_file_reference (
+    id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+    file_id BIGINT UNSIGNED NOT NULL COMMENT '逻辑引用 oss_file.id',
+    module_code VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    business_type VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    business_id BIGINT UNSIGNED NOT NULL,
+    field_code VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    UNIQUE KEY uq_oss_reference (file_id, module_code, business_type, business_id, field_code),
+    KEY ix_oss_reference_owner (module_code, business_type, business_id, field_code, file_id),
+    CHECK (id BETWEEN 100000000000000000 AND 999999999999999999),
+    CHECK (file_id BETWEEN 100000000000000000 AND 999999999999999999),
+    CHECK (business_id BETWEEN 100000000000000000 AND 999999999999999999)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='业务字段与文件的有效引用';

@@ -11,5 +11,6 @@
     <modules>
         <module>module-system</module>
         <module>module-audit</module>
+        <module>module-oss</module>
     </modules>
 </project>

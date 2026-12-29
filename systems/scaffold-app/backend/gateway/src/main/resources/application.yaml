@@ -27,6 +27,13 @@ spring:
             connect-timeout: 3000
             response-timeout: 10s
           routes:
+            - id: oss-upload
+              uri: lb://scaffold-app-server
+              predicates:
+                - Path=/api/scaffold-app/v1/oss/files
+                - Method=POST
+              metadata:
+                response-timeout: 180000
             - id: system
               uri: lb://scaffold-app-server
               predicates:

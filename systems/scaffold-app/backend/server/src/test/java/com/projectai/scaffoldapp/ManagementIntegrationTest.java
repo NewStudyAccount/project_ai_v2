@@ -34,10 +34,11 @@ class ManagementIntegrationTest extends ManagementSupport {
     }
 
     @Test void assembledSchemaAndErrorHandlers() throws Exception {
-        assertThat(requirements).hasSize(2);
+        assertThat(requirements).hasSize(3);
         assertThat(requirements).flatExtracting(SchemaRequirement::requiredTables)
                 .containsExactlyInAnyOrder("sys_member", "sys_role", "sys_permission", "sys_menu",
-                        "sys_member_role", "sys_role_rule", "sys_policy", "sys_audit", "sys_dict_type", "sys_dict_item", "sys_dict_binding");
+                        "sys_member_role", "sys_role_rule", "sys_policy", "sys_audit", "sys_dict_type", "sys_dict_item", "sys_dict_binding",
+                        "oss_storage", "oss_file", "oss_file_reference");
         doThrow(new JwtException("JWKS unavailable")).when(decoder).decode("unavailable");
         var response = mvc.perform(get(base+"/me").header("Authorization","Bearer unavailable")
                 .header("X-Request-Id","security-trace")).andReturn().getResponse();
@@ -68,7 +69,7 @@ class ManagementIntegrationTest extends ManagementSupport {
         mvc.perform(get(base+"/me")).andExpect(r -> assertThat(r.getResponse().getStatus()).isEqualTo(401));
         mvc.perform(get(base+"/me").with(jwt())).andExpect(r -> assertThat(r.getResponse().getStatus()).isEqualTo(403));
         var me=call("first",get(base+"/me"),200);
-        assertThat(me.path("permissions").size()).isEqualTo(15);
+        assertThat(me.path("permissions").size()).isEqualTo(21);
         assertThat(me.path("menus").get(2).path("children").size()).isEqualTo(6);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit WHERE action_code='bootstrap'",Integer.class)).isZero();
         // 中心主体为 18 位数字字符串时仍独立生成本地 18 位成员 ID，不解析中心 sub 为本地主键
@@ -151,7 +152,7 @@ class ManagementIntegrationTest extends ManagementSupport {
 
     @Test void fixedRulesAndMenuIntegrity() throws Exception {
         write(delete(base+"/menus/"+addBtnId),Map.of("reason","移除"),2,200);
-        assertThat(call("first",get(base+"/roles/"+adminRoleId),200).path("rules").size()).isEqualTo(15);
+        assertThat(call("first",get(base+"/roles/"+adminRoleId),200).path("rules").size()).isEqualTo(21);
         var data=new HashMap<>(button("sys.member.add"));
         data.put("name","添加成员");
         write(post(base+"/menus"),data,3,200);
@@ -191,7 +192,7 @@ class ManagementIntegrationTest extends ManagementSupport {
         try {
             write(post(base+"/menus"),button("report.data.export"),2,503);
             assertThat(db.queryForObject("SELECT policy_version FROM sys_policy WHERE singleton=1",Long.class)).isEqualTo(version);
-            assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_permission",Integer.class)).isEqualTo(15);
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_permission",Integer.class)).isEqualTo(21);
             assertThat(db.queryForObject("SELECT COUNT(*) FROM sys_audit WHERE outcome='FAILED'",Integer.class)).isOne();
         } finally { db.execute("DROP TRIGGER test_reject_audit"); }
     }

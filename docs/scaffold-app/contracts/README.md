@@ -2,6 +2,8 @@
 
 [系统说明](../README.md) · [通用契约](../../scaffold/contracts/README.md) · [认证中心 v1](../../auth-center/contracts.md)
 
+[对象存储接口与示例](../oss/contracts.md)使用独立前缀 `/api/scaffold-app/v1/oss`，在同一份 [OpenAPI](openapi.yaml) 中按路径指定。下文系统管理路径沿用原前缀。
+
 本系统前缀为 `/api/scaffold-app/v1/system`。调用方为本站 SPA，使用 Bearer 访问令牌和 `scaffold-app.api`。所有受保护请求逐次内省。所有本地主键及引用 ID 均使用 18 位十进制字符串（`^[1-9][0-9]{17}$`，例如 `"202612270905030042"`），服务端在转换前严格拒绝无引号 JSON 数字及科学计数法；版本字段（字符串正整数）、权限码、中心主体 `sub` 与复合审计目标沿用各自契约，时间为 UTC。管理写入需要原因，无自动重放。
 
 `GET /me` 的 `roles` 包含一个本站内置角色和当前启用的附加角色。`permissions` 返回有效权限码，导航仅返回可见入口。成员记录的 `roles` 只含本地附加绑定。管理员另见 `systemRole`，未获准入时省略。目录的 `enrolled` 区分已建档和待首登。`pendingEnabled` 表示待确认动作，按[启停恢复](../backend/README.md#成员启停与恢复)处理。有效权限按权限码汇总来源与范围。

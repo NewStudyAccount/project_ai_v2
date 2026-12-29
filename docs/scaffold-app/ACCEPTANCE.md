@@ -39,7 +39,7 @@
 
 ## 复验方式
 
-后端在 `systems/scaffold-app/backend/` 执行 `.\mvnw.cmd verify`。默认跳过需要 MySQL 的 `MySqlDateTimeIdGeneratorTest`、`ManagementIntegrationTest` 与 `DictionaryIntegrationTest`。启用前必须取得隔离库授权，在本地虚拟机新建名称匹配 `scaffold_app_test_[a-f0-9]{16}` 的一次性专用库，按[安装顺序](DATABASE.md)依次执行 `schema.sql` 与 `init.sql` 全新安装。仅在运行验证的进程设置 `SCAFFOLD_TEST_DB` 为该库名，再执行聚合验证。发号测试会删除并重建该库的十二张表，管理接口测试会重置十一张业务表、临时修改约束并安装审计失败触发器，禁止选择已有业务库。测试结束核对本次创建的库名再清理。前端按[管理端回归步骤](frontend/README.md#回归清单)执行。
+后端在 `systems/scaffold-app/backend/` 执行 `.\mvnw.cmd verify`。默认跳过需要 MySQL 的 `MySqlDateTimeIdGeneratorTest`、`ManagementIntegrationTest` 与 `DictionaryIntegrationTest`。启用前必须取得隔离库授权，在本地虚拟机新建名称匹配 `scaffold_app_test_[a-f0-9]{16}` 的一次性专用库，按[安装顺序](DATABASE.md)依次执行 `schema.sql` 与 `init.sql` 全新安装。仅在运行验证的进程设置 `SCAFFOLD_TEST_DB` 为该库名，再执行聚合验证。发号测试会删除并重建该库的十五张表，管理接口测试会重置十一张业务表、临时修改约束并安装审计失败触发器，禁止选择已有业务库。测试结束核对本次创建的库名再清理。前端按[管理端回归步骤](frontend/README.md#回归清单)执行。
 
 ## 环境差异
 

@@ -60,6 +60,7 @@ Maven 聚合父工程，由 **`gateway/`（WebFlux 网关）+ `server/`（启动
 | `common-security` | `spring-boot-starter-security`、`spring-boot-starter-oauth2-resource-server` | Boot BOM | JWT 本地验签与敏感操作内省 |
 | `common-mybatis` | `com.baomidou:mybatis-plus-spring-boot3-starter`、`com.baomidou:mybatis-plus-jsqlparser` | `3.5.19`（显式固定） | 含分页插件，配 `mysql-connector-j`（Boot BOM） |
 | `common-redis`（按需） | `spring-boot-starter-data-redis` | Boot BOM | 按需启用 |
+| `common-oss`（scaffold-app） | `software.amazon.awssdk:s3`、`software.amazon.awssdk:apache5-client` | `2.46.17`（显式固定） | S3 同步访问与受限 DNS 解析，Apache HttpClient 5 由 Boot BOM 管理 |
 | 测试（各模块） | `spring-boot-starter-test`、`org.springframework.security:spring-security-test` | Boot BOM | `test` 作用域 |
 
 ## 4. Vue 前端（认证中心与业务系统共用）

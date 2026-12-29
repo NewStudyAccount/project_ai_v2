@@ -100,6 +100,7 @@ public class RoutePolicy implements WebMvcConfigurer, HandlerInterceptor, SmartI
                 String target=params instanceof Map<?,?> vars && vars.get("id") instanceof String id
                     && id.matches("[1-9][0-9]{17}") ? id : "unspecified";
                 String action=guard.value().length==1 ? guard.value()[0] : "request.rejected";
+                if (req.getRequestURI().startsWith("/api/scaffold-app/v1/oss/")) action="oss.request.rejected";
                 try {
                     audit.failure(new Audit.Event(member==null?null:member.id(),"MEMBER",
                         action.length()<=64?action:"request.rejected","request",target,
