@@ -1,13 +1,16 @@
 import { beforeEach,afterEach,it,expect,vi } from 'vitest'
 import { mount,flushPromises,enableAutoUnmount } from '@vue/test-utils'
-import { type Context, context, allowed, canWrite, routeAccess, tabs } from '../stores/workspace'
-import { api, refresh } from '../api/client'
-import { format } from '../utils/format'
-import { type Head,type Option,type Detail,type View,root,lookup,loadFields,useDictionary,fields,invalidate } from '../api/dictionary'
-import DictionaryPage from '../views/dictionary/DictionaryPage.vue'
-import DictionaryEditor from '../views/dictionary/components/DictionaryEditor.vue'
-import DictChoice from '../components/DictChoice.vue'
-import DictTag from '../components/DictTag.vue'
+import { context, allowed, canWrite, routeAccess, tabs } from '../stores/workspace'
+import type { Context } from '../types/workspace'
+import { refresh } from '../api/client'
+import { format } from '../utils/system/display'
+import { getDictionary } from '../api/system/dictionary'
+import { lookup, loadFields, useDictionary, fields, invalidate } from '../stores/system/dictionary'
+import type { Head, Option, Detail, View } from '../types/system/dictionary'
+import DictionaryPage from '../views/system/dictionary/DictionaryPage.vue'
+import DictionaryEditor from '../views/system/dictionary/DictionaryEditor.vue'
+import DictChoice from '../components/dictionary/DictChoice.vue'
+import DictTag from '../components/dictionary/DictTag.vue'
 
 vi.mock('../stores/session',async()=>({epoch:(await import('vue')).ref(0),token:async()=>'test',clearSession:vi.fn()}))
 enableAutoUnmount(afterEach)
@@ -44,7 +47,7 @@ it('合并批读，账号变化和失效通知使迟到结果作废',async()=>{
   context.value={...member,memberId:itemId}
   expect(lookup(view.field,'01')).toBeUndefined()
   fetcher.mockResolvedValueOnce(response({head:{...head,defaultItemId:Number(itemId)}}))
-  await expect(api(root+'/'+id)).rejects.toThrow('记录标识无效')
+  await expect(getDictionary(id)).rejects.toThrow('记录标识无效')
 })
 
 it('重新聚焦与跨标签通知复核最新版本，依赖失败不清空原值',async()=>{

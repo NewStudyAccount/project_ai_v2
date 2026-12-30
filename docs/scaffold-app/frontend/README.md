@@ -1,26 +1,160 @@
 # scaffold-app 管理端
 
-[系统说明](../README.md) · [交互规则](../../scaffold/frontend/README.md) · [视觉规范](../../standards/frontend-ui.md)
+[系统说明](../README.md) · [前端开发规范](../../standards/frontend.md) · [交互规则](../../scaffold/frontend/README.md)
 
 在 `systems/scaffold-app/frontend/` 维护单一 Vue 工程。提供首页、个人信息、成员、角色、权限目录、菜单、操作审计、数据字典、文件管理和存储配置十页。授权码回调核验后访问本人上下文，令牌只留内存。前端仅控制展示。按[接口](../contracts/README.md)处理权限失效与编辑冲突。
 
+## 页面与路由
+
+路由文件位于 [router/modules/](../../../systems/scaffold-app/frontend/src/router/modules/)，页面路径相对于 [views/](../../../systems/scaffold-app/frontend/src/views/)。成员、角色、权限、菜单和审计五页接收 `page` 参数，其余页面独立加载。
+
+| 功能 | 路由文件 | 页面键 | 地址 | 页面组件 |
+| --- | --- | --- | --- | --- |
+| 首页 | `home.ts` | `home` | `/home` | `home/HomePage.vue` |
+| 个人信息 | `profile.ts` | `profile` | `/profile` | `profile/ProfilePage.vue` |
+| 成员管理 | `system.ts` | `member` | `/system/members` | `system/member/MemberPage.vue` |
+| 角色管理 | `system.ts` | `role` | `/system/roles` | `system/role/RolePage.vue` |
+| 权限目录 | `system.ts` | `permission` | `/system/permissions` | `system/permission/PermissionPage.vue` |
+| 菜单管理 | `system.ts` | `menu` | `/system/menus` | `system/menu/MenuPage.vue` |
+| 数据字典 | `system.ts` | `dictionary` | `/system/dictionaries` | `system/dictionary/DictionaryPage.vue` |
+| 操作审计 | `system.ts` | `audit` | `/system/audit` | `system/audit/AuditPage.vue` |
+| 文件管理 | `oss.ts` | `ossFile` | `/oss/files` | `oss/file/FilePage.vue` |
+| 存储配置 | `oss.ts` | `ossStorage` | `/oss/storages` | `oss/storage/StoragePage.vue` |
+
 ## 源码目录
 
-[`src/`](../../../systems/scaffold-app/frontend/src/) 根目录保留应用入口 `main.ts` 和根组件 `App.vue`。查找页面时，先在 `router/pages.ts` 按地址定位页面键，再到 `router/index.ts` 查看对应组件。
+[前端工程](../../../systems/scaffold-app/frontend/)遵循[通用目录模板](../../standards/frontend.md#通用目录模板)。首页和个人信息共用会话、`/me` 上下文和角色展示组件 `AccountRoles.vue`。系统管理和对象存储按功能分别维护接口与类型，业务字段以 [OpenAPI 契约](../contracts/openapi.yaml) 为准。本地 ID 和版本号均按字符串处理。
 
-| 目录 | 内容 |
+| 功能 | 本系统的文件与职责 |
 | --- | --- |
-| `router/` | 页面清单、路由注册和访问守卫接入 |
-| `stores/` | Pinia 实例、登录会话、工作区状态和权限判断 |
-| `api/` | 请求与权限刷新、系统管理、数据字典和对象存储客户端 |
-| `views/home/` | 首页和个人信息 |
-| `views/system/` | 成员、角色、权限目录、菜单和操作审计共用的管理页及表单 |
-| `views/dictionary/` | 数据字典管理页和编辑器 |
-| `views/oss/` | 文件管理、存储配置和上传对话框 |
-| `components/` | 多个业务共用的字典选择器和标签。各业务专用组件放在对应的 `views/<业务>/components/` 下 |
-| `utils/` | 跨页面复用的显示文案和值格式化函数 |
-| `assets/` | 全局主题和对象存储样式 |
-| `tests/` | 会话、工作区和数据字典的现有测试 |
+| 系统管理 | `views/system/components/` 提供列表、详情弹窗和提交确认。成员管理使用 [api/system/member.ts](../../../systems/scaffold-app/frontend/src/api/system/member.ts) 和 [types/system/member.ts](../../../systems/scaffold-app/frontend/src/types/system/member.ts)，其余五个功能按同名路径对应 |
+| 数据字典 | `views/system/dictionary/` 维护字典，`components/dictionary/` 提供跨模块选择器与标签。`stores/system/dictionary.ts` 管理批量加载、缓存、跨标签页失效和权限变更清理 |
+| 对象存储 | `views/oss/components/` 提供浮层与分页。`api/oss/common.ts` 和 `types/oss/common.ts` 维护共用请求处理、分页与版本类型。`stores/oss/storage.ts` 管理顶栏和两个存储相关页面共用的默认存储，切换账号时清空 |
+| 业务工具 | `utils/system/` 维护字段展示、字典选项、菜单树和权限差异计算。`utils/oss/error.ts` 处理对象存储错误提示与冲突判断 |
+
+<details>
+<summary>查看完整目录（省略依赖目录和构建产物）</summary>
+
+```text
+frontend/
+├── public/
+│   └── mark.svg
+├── src/
+│   ├── api/
+│   │   ├── oss/
+│   │   │   ├── common.ts
+│   │   │   ├── file.ts
+│   │   │   └── storage.ts
+│   │   ├── system/
+│   │   │   ├── audit.ts
+│   │   │   ├── dictionary.ts
+│   │   │   ├── member.ts
+│   │   │   ├── menu.ts
+│   │   │   ├── permission.ts
+│   │   │   └── role.ts
+│   │   └── client.ts
+│   ├── assets/
+│   │   ├── oss.css
+│   │   └── theme.css
+│   ├── components/
+│   │   ├── account/
+│   │   │   └── AccountRoles.vue
+│   │   └── dictionary/
+│   │       ├── DictChoice.vue
+│   │       └── DictTag.vue
+│   ├── router/
+│   │   ├── modules/
+│   │   │   ├── home.ts
+│   │   │   ├── oss.ts
+│   │   │   ├── profile.ts
+│   │   │   └── system.ts
+│   │   ├── index.ts
+│   │   └── pages.ts
+│   ├── stores/
+│   │   ├── oss/
+│   │   │   └── storage.ts
+│   │   ├── system/
+│   │   │   └── dictionary.ts
+│   │   ├── pinia.ts
+│   │   ├── session.ts
+│   │   └── workspace.ts
+│   ├── tests/
+│   │   ├── dictionary.spec.ts
+│   │   ├── session.spec.ts
+│   │   └── workspace.spec.ts
+│   ├── types/
+│   │   ├── oss/
+│   │   │   ├── common.ts
+│   │   │   ├── file.ts
+│   │   │   └── storage.ts
+│   │   ├── system/
+│   │   │   ├── audit.ts
+│   │   │   ├── dictionary.ts
+│   │   │   ├── member.ts
+│   │   │   ├── menu.ts
+│   │   │   ├── permission.ts
+│   │   │   └── role.ts
+│   │   ├── common.ts
+│   │   └── workspace.ts
+│   ├── utils/
+│   │   ├── oss/
+│   │   │   └── error.ts
+│   │   ├── system/
+│   │   │   ├── dictionary.ts
+│   │   │   ├── display.ts
+│   │   │   ├── menu.ts
+│   │   │   └── permission.ts
+│   │   ├── date.ts
+│   │   ├── file.ts
+│   │   └── format.ts
+│   ├── views/
+│   │   ├── home/
+│   │   │   └── HomePage.vue
+│   │   ├── oss/
+│   │   │   ├── components/
+│   │   │   │   ├── Overlay.vue
+│   │   │   │   └── Pager.vue
+│   │   │   ├── file/
+│   │   │   │   ├── FilePage.vue
+│   │   │   │   └── UploadDialog.vue
+│   │   │   └── storage/
+│   │   │       └── StoragePage.vue
+│   │   ├── profile/
+│   │   │   └── ProfilePage.vue
+│   │   └── system/
+│   │       ├── audit/
+│   │       │   └── AuditPage.vue
+│   │       ├── components/
+│   │       │   ├── EditorDialog.vue
+│   │       │   └── SystemList.vue
+│   │       ├── dictionary/
+│   │       │   ├── DictionaryEditor.vue
+│   │       │   └── DictionaryPage.vue
+│   │       ├── member/
+│   │       │   ├── MemberEditor.vue
+│   │       │   └── MemberPage.vue
+│   │       ├── menu/
+│   │       │   ├── MenuEditor.vue
+│   │       │   ├── MenuForm.vue
+│   │       │   └── MenuPage.vue
+│   │       ├── permission/
+│   │       │   └── PermissionPage.vue
+│   │       └── role/
+│   │           ├── GrantTree.vue
+│   │           ├── RoleEditor.vue
+│   │           └── RolePage.vue
+│   ├── App.vue
+│   └── main.ts
+├── .npmrc
+├── .nvmrc
+├── index.html
+├── package-lock.json
+├── package.json
+├── tsconfig.json
+└── vite.config.ts
+```
+
+</details>
 
 ## 开发与验证
 
@@ -44,14 +178,14 @@
 
 路由 `/system/dictionaries`。查看需要 `sys.dictionary.read`，编辑业务字典须同时具备 ADMIN 和 `sys.dictionary.write`。查看变更记录另需 `sys.audit.read`。系统内置值仅能查看、导出或复制为业务字典。管理页只读展示字段绑定及引用数，新增消费方见[模块接入](../backend/README.md#字典模块接入)。
 
-业务页面按逻辑字段调用 `useDictionary`，跨字段可用 `loadFields` 批量读取。字段以服务端登记为准，获取选项只要求所属页面权限。示例从 `src/views/system/` 引入成员状态字段，筛选值为字符串，写入成员接口仍须转换为布尔值。
+业务页面按逻辑字段调用 `useDictionary`，跨字段可用 `loadFields` 批量读取。字段以服务端登记为准，获取选项只要求所属页面权限。示例从 `src/views/system/member/` 引入成员状态字段，筛选值为字符串，写入成员接口仍须转换为布尔值。
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import DictChoice from '../../components/DictChoice.vue'
-import DictTag from '../../components/DictTag.vue'
-import { fields, useDictionary, lookup } from '../../api/dictionary'
+import DictChoice from '../../../components/dictionary/DictChoice.vue'
+import DictTag from '../../../components/dictionary/DictTag.vue'
+import { fields, useDictionary, lookup } from '../../../stores/system/dictionary'
 const status = ref('')
 const { view, error, refresh } = useDictionary(fields.member)
 </script>

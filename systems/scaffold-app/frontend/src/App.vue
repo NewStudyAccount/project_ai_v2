@@ -2,9 +2,11 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElSkeleton } from 'element-plus'
-import { defaultStorage } from './api/oss'
+import { defaultStorage } from './stores/oss/storage'
 import { accessDenied, complete, ended, login, logout, profile, restoring } from './stores/session'
-import { context, tabs, allowed, emptyMessage, navigation, notice, flatten, type Node } from './stores/workspace'
+import { context, tabs, allowed, emptyMessage, navigation, notice } from './stores/workspace'
+import { flatten } from './utils/system/menu'
+import type { Node } from './types/system/menu'
 import { pages, pathFor, type Key } from './router/pages'
 import { refresh } from './api/client'
 

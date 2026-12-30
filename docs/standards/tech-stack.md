@@ -28,7 +28,7 @@
 
 ## 3. 业务系统后端（`systems/<系统标识>/backend/`，微服务）
 
-Maven 聚合父工程，由 **`gateway/`（WebFlux 网关）+ `server/`（启动装配层）+ `common/`（通用技术组件）+ `module/`（业务模块）** 组成，均注册 Nacos；**不引入 Flyway、Spring Authorization Server 与 Spring Session**。模块边界见 [backend-architecture.md](backend-architecture.md)。
+Maven 聚合父工程由网关、主服务、通用技术组件与业务模块组成。网关和主服务分别注册 Nacos，组件与业务模块由主服务装配。**不引入 Flyway、Spring Authorization Server 与 Spring Session**。本节按模块后缀列示依赖，实际目录和 `artifactId` 均带系统标识前缀，详见[后端开发规范](backend-architecture.md)。
 
 ### 3.1 父 POM 基准与 BOM
 
@@ -38,9 +38,9 @@ Maven 聚合父工程，由 **`gateway/`（WebFlux 网关）+ `server/`（启动
 | Spring Cloud BOM | `org.springframework.cloud:spring-cloud-dependencies` | `2025.0.3` |
 | Spring Cloud Alibaba BOM | `com.alibaba.cloud:spring-cloud-alibaba-dependencies` | `2025.0.0.0` |
 
-### 3.2 专属网关（`gateway/`）
+### 3.2 专属网关（`gateway`）
 
-采用 WebFlux/Netty，**严禁引入 `spring-boot-starter-web`**，不依赖 `module/*`。
+采用 WebFlux/Netty，**严禁引入 `spring-boot-starter-web`**，不依赖业务模块。
 
 | 类别 | Maven 坐标 | 版本管理 |
 | --- | --- | --- |
@@ -49,13 +49,13 @@ Maven 聚合父工程，由 **`gateway/`（WebFlux 网关）+ `server/`（启动
 | 响应式限流 | `spring-boot-starter-data-redis-reactive` | Boot BOM |
 | 测试 | `spring-boot-starter-test` | Boot BOM |
 
-### 3.3 主业务服务依赖（由 `common/*` 封装、`module-*-biz` 引用、`server/` 聚合启动）
+### 3.3 主业务服务依赖（由 `common-*` 封装、`module-*-biz` 引用、`server` 聚合启动）
 
-`server/` 仅聚合各 `module-*-biz` 与 Nacos/环境配置；`module-*-api` 仅允许依赖 `common-core` 等纯基础模型；下表基础依赖按职责归口封装在对应 `common-*` 模块中。
+`server` 仅聚合各 `module-*-biz` 与 Nacos/环境配置。`module-*-api` 仅允许依赖 `common-core` 等纯基础模型。下表基础依赖按职责归口封装在对应 `common-*` 模块中。
 
 | 归属模块 | Maven 坐标 | 版本管理 | 说明 |
 | --- | --- | --- | --- |
-| `server/` | `spring-cloud-starter-alibaba-nacos-discovery`、`spring-cloud-starter-alibaba-nacos-config` | Alibaba BOM | 服务注册与集中配置 |
+| `server` | `spring-cloud-starter-alibaba-nacos-discovery`、`spring-cloud-starter-alibaba-nacos-config` | Alibaba BOM | 服务注册与集中配置 |
 | `common-web` | `spring-boot-starter-web`、`spring-boot-starter-validation` | Boot BOM | MVC、入参校验、统一异常与 ID 字符串序列化 |
 | `common-security` | `spring-boot-starter-security`、`spring-boot-starter-oauth2-resource-server` | Boot BOM | JWT 本地验签与敏感操作内省 |
 | `common-mybatis` | `com.baomidou:mybatis-plus-spring-boot3-starter`、`com.baomidou:mybatis-plus-jsqlparser` | `3.5.19`（显式固定） | 含分页插件，配 `mysql-connector-j`（Boot BOM） |

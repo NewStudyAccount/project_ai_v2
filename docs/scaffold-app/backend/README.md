@@ -1,6 +1,6 @@
 # scaffold-app 后端
 
-[系统说明](../README.md) · [业务后端架构](../../standards/backend-architecture.md) · [鉴权与并发](../../scaffold/backend/README.md)
+[系统说明](../README.md) · [后端开发规范](../../standards/backend-architecture.md) · [鉴权与并发](../../scaffold/backend/README.md)
 
 [内省凭据热更新与双客户端轮换](introspection-rotation.md)
 
@@ -17,7 +17,17 @@
 
 [对象存储模块设计](../oss/README.md)与[事务和清理规则](../oss/database.md)说明默认存储、历史归属及业务接入。业务方通过 OssFiles 暂存，保存时在同一事务内串行化业务记录，再维护引用。清理每 10 分钟执行，每批 100 条。远端请求上限 90 秒，超时 10 分钟的未完成操作由后续扫描按版本接管。排障按文件 ID、存储 ID 和追踪号检查对象、配置与审计，禁止手动提前标记删除。
 
-[后端父工程](../../../systems/scaffold-app/backend/) 统一管理依赖版本，Java 根包为 `com.projectai.scaffoldapp`。运行时只启动网关和主服务两个进程。
+[后端父工程](../../../systems/scaffold-app/backend/)按[通用目录模板](../../standards/backend-architecture.md#通用目录模板)组织，Java 根包为 `com.projectai.scaffoldapp`。父工程下共有 18 个子模块，运行时只启动网关和主服务两个进程。
+
+| 聚合目录（相对于 `backend/`） | 直属子模块 |
+| --- | --- |
+| `scaffold-app-common/` | 核心、Web、安全、MyBatis 和对象存储五个技术组件 |
+| `scaffold-app-module/` | 系统管理、审计和对象存储三个业务域 |
+| `scaffold-app-module/scaffold-app-module-system/` | `scaffold-app-module-system-api`、`scaffold-app-module-system-biz` |
+| `scaffold-app-module/scaffold-app-module-audit/` | `scaffold-app-module-audit-api`、`scaffold-app-module-audit-biz` |
+| `scaffold-app-module/scaffold-app-module-oss/` | `scaffold-app-module-oss-api`、`scaffold-app-module-oss-biz` |
+
+其余 13 个模块的职责和表归属如下。
 
 | 路径 | 职责与边界 |
 | --- | --- |

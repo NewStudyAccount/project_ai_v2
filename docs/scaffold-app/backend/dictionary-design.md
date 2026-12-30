@@ -6,7 +6,7 @@
 
 ## 1. 先接入哪些地方
 
-管理端在 [model.ts](../../../systems/scaffold-app/frontend/src/views/system/model.ts) 维护字段名称，在 [format.ts](../../../systems/scaffold-app/frontend/src/utils/format.ts) 维护通用显示文案。[ManagementPage.vue](../../../systems/scaffold-app/frontend/src/views/system/ManagementPage.vue) 和 [MenuForm.vue](../../../systems/scaffold-app/frontend/src/views/system/components/MenuForm.vue) 通过[字典客户端](../../../systems/scaffold-app/frontend/src/api/dictionary.ts)读取选项。第一批按下表统一展示和筛选。**内置选项由程序定义，管理员只读**，业务逻辑和后端校验继续使用原字段。
+管理端在 [display.ts](../../../systems/scaffold-app/frontend/src/utils/system/display.ts) 维护字段名称和状态文案，在 [dictionary.ts](../../../systems/scaffold-app/frontend/src/utils/system/dictionary.ts) 处理选项排序、层级和可选状态。[SystemList.vue](../../../systems/scaffold-app/frontend/src/views/system/components/SystemList.vue) 和 [MenuForm.vue](../../../systems/scaffold-app/frontend/src/views/system/menu/MenuForm.vue) 通过[字典状态模块](../../../systems/scaffold-app/frontend/src/stores/system/dictionary.ts)读取共享选项，由[字典客户端](../../../systems/scaffold-app/frontend/src/api/system/dictionary.ts)批量请求并校验响应。第一批按下表统一展示和筛选。**内置选项由程序定义，管理员只读**，业务逻辑和后端校验继续使用原字段。
 
 | 现有页面 | 原字段与返回属性 | 内置字典编码 | 选项与用途 |
 | --- | --- | --- | --- |

@@ -102,7 +102,7 @@
 
 ### Requirement: 管理工作区与操作反馈
 
-管理页 SHALL 按[已确认原型](../../../../../../docs/scaffold-app/prototype/dictionary.html)与[前端规范](../../../../../../docs/standards/frontend-ui.md)支持字典选择、选项维护、引用、预览及历史核对。
+管理页 SHALL 按[已确认原型](../../../../../../docs/scaffold-app/prototype/dictionary.html)与[前端规范](../../../../../../docs/standards/frontend.md)支持字典选择、选项维护、引用、预览及历史核对。
 
 #### Scenario: 查找与提交
 

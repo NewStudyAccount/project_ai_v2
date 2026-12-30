@@ -25,7 +25,7 @@
 - 不变更 MySQL 表结构、`schema.sql`、`init.sql` 或 18 位主键发号算法。
 - 不创建当前未使用的空模块（例如 `common-redis`、`module-oss`）。
 - 不引入无多实现需求的 `Service/ServiceImpl` 空转发层。
-- 不新增运行时第三方依赖，不调整前端 UI 视觉样式与业务页面组件（继续遵循 `docs/standards/frontend-ui.md`，仅补齐工具链文件并执行回归验证）。
+- 不新增运行时第三方依赖，不调整前端 UI 视觉样式与业务页面组件（继续遵循 `docs/standards/frontend.md`，仅补齐工具链文件并执行回归验证）。
 
 ## Decisions
 

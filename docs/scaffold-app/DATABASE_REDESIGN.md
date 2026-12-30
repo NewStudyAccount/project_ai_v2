@@ -93,7 +93,7 @@ if (!wanted.isEmpty()) {
 
 为本地 ID 增加独立校验入口，按 18 位十进制字符串检查后再转 `long`。现有 `Problem.number` 同时服务版本号等字段，不得统一收紧为 18 位。请求体在反序列化时检查字符串类型，禁止先把 JSON 数字自动转成字符串。列表、树、批量角色 ID、审计详情及冲突响应均按字符串输出。
 
-检查 [管理模型](../../systems/scaffold-app/frontend/src/views/system/model.ts)、[响应标识校验](../../systems/scaffold-app/frontend/src/api/client.ts)、[工作区状态](../../systems/scaffold-app/frontend/src/stores/workspace.ts) 和[管理组件](../../systems/scaffold-app/frontend/src/views/system/components/)中的 `ManagementEditor.vue`、`MenuForm.vue`、`GrantTree.vue`。路由、表单、勾选集合与树节点键全程使用字符串。角色码、权限码、版本、中心返回的 `sub` 均按各自契约处理。
+检查 [系统管理类型](../../systems/scaffold-app/frontend/src/types/system/)、[响应标识校验](../../systems/scaffold-app/frontend/src/api/client.ts)、[工作区状态](../../systems/scaffold-app/frontend/src/stores/workspace.ts)、[成员编辑](../../systems/scaffold-app/frontend/src/views/system/member/MemberEditor.vue)、[菜单表单](../../systems/scaffold-app/frontend/src/views/system/menu/MenuForm.vue)和[角色授权树](../../systems/scaffold-app/frontend/src/views/system/role/GrantTree.vue)。路由、表单、勾选集合与树节点键全程使用字符串。角色码、权限码、版本、中心返回的 `sub` 均按各自契约处理。
 
 ## 4. 无外键并发校验
 

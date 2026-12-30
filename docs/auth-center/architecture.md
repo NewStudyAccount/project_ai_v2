@@ -69,7 +69,7 @@ auth-center/
 
 ## 4. 页面路由与交互
 
-严格遵循 [frontend-ui.md](../standards/frontend-ui.md) 与 [prototype/index.html](prototype/index.html)。已移除 `/activate` 与激活/重置码交互；登录与退出确认用 416px 居中单栏，工作台/个人区用 56px 顶栏，管理区加 224px 侧栏（普通员工不可见）。
+严格遵循 [frontend.md](../standards/frontend.md) 与 [prototype/index.html](prototype/index.html)。已移除 `/activate` 与激活/重置码交互；登录与退出确认用 416px 居中单栏，工作台/个人区用 56px 顶栏，管理区加 224px 侧栏（普通员工不可见）。
 
 | 路由 | 权限 | 职责与关键交互 |
 | --- | --- | --- |

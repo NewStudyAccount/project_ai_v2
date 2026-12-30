@@ -1,6 +1,6 @@
 # 脚手架后端
 
-[设计导航](../README.md) · [业务后端架构](../../standards/backend-architecture.md) · [技术栈](../../standards/tech-stack.md) · [建表草案](schema.sql)
+[设计导航](../README.md) · [后端开发规范](../../standards/backend-architecture.md) · [技术栈](../../standards/tech-stack.md) · [建表草案](schema.sql)
 
 ## 部署单元
 
@@ -8,17 +8,17 @@
 
 | 服务 | Nacos 登记 | 职责 |
 | --- | --- | --- |
-| `gateway/` | `<system>-gateway`，Data ID `<system>-gateway.yaml` | WebFlux 网关将 `/api/<system>/**` 原样转至 `lb://<system>-server`，透传 Bearer 与请求标识，限流和日志脱敏 |
-| `server/` | `<system>-server`，Data ID `<system>-server.yaml` | 主服务启动装配入口，聚合 `common/*` 与各业务 `module-*-biz` |
+| `<system>-gateway/` | `<system>-gateway`，Data ID `<system>-gateway.yaml` | WebFlux 网关将 `/api/<system>/**` 原样转至 `lb://<system>-server`，透传 Bearer 与请求标识，限流和日志脱敏 |
+| `<system>-server/` | `<system>-server`，Data ID `<system>-server.yaml` | 主服务启动装配入口，聚合业务实现与技术组件 |
 
 两服务使用同一环境命名空间和系统专属 Group。Nacos 配置路由、限流阈值、超时、允许来源和日志级别。Redis 限流键按 `<env>:<system>:gw:rate:<route>:<key>` 隔离，授权以本系统 MySQL 为准。实际发行方、JWKS 地址、受众、客户端和作用域按系统登记。凭据遵循仓库本地与部署环境配置约定。未选定具体系统前不分配端口、库名或客户端。
 
 ## 代码边界
 
-- `common/common-security` 负责 JWT 验签、认证中心客户端与实时内省，`common/common-web` 统一请求标识、异常、分页与 ID 字符串序列化，`common/common-mybatis` 负责持久化配置。网关不代替资源服务器，`server/` 仅保留启动类与主配置。
-- `module/module-system`（统一拆 `module-system-api` + `module-system-biz`）独占成员、角色、权限目录、授权规则、菜单和策略版本；通过 `-api` 暴露成员标识、权限判断、数据范围接口及删前引用核查 SPI。
-- `module/module-audit`（`module-audit-api` + `module-audit-biz`）独占审计记录，提供追加和受控查询。各业务模块严格遵守 `*-biz` 仅依赖他模块 `*-api`、不跨模块 SQL JOIN、不直接依赖他模块 `*-biz` 的物理隔离规则。
-- 依赖顺序为认证中心、基础组件、主服务、网关、前端。脚手架不要求额外的离线准入接口、存储桶或业务任务运行。
+技术组件、业务域的 `-api` 与 `-biz` 拆分及启动顺序遵循[后端开发规范](../../standards/backend-architecture.md)。脚手架不要求额外的离线准入接口、存储桶或业务任务运行。
+
+- `<system>-module-system` 独占成员、角色、权限目录、授权规则、菜单和策略版本。通过契约模块暴露成员标识、权限判断、数据范围接口及删前引用核查 SPI。
+- `<system>-module-audit` 独占审计记录，提供追加和受控查询。
 
 ## 身份核验边界
 

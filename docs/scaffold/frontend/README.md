@@ -1,6 +1,6 @@
 # 通用管理端
 
-[设计导航](../README.md) · [视觉与交互规范](../../standards/frontend-ui.md) · [接口契约](../contracts/README.md)
+[设计导航](../README.md) · [前端开发规范](../../standards/frontend.md) · [接口契约](../contracts/README.md)
 
 系统只有一个 Vue 3 + Vite 工程。使用统一主题、侧栏、面包屑、多标签页和个人菜单。根路径进入首页（`/home`）。管理端包含首页、个人信息及 **6 个管理页面**。每个页面按[对应查询权限](../RBAC.md#权限目录与角色分配)开放，只有中心分配本站有效 `ADMIN` 且具有对应操作权限时才显示管理写入按钮。
 

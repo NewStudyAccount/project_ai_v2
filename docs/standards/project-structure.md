@@ -21,11 +21,13 @@ project_ai_v2/
 └── systems/
     ├── README.md                    业务系统与模块清单
     └── scaffold-app/                脚手架独立业务系统实例
-        ├── frontend/                Vue 前端源码
+        ├── frontend/                Vue 前端源码（结构见 frontend.md）
         └── backend/                 Java 后端源码（结构见 backend-architecture.md）
 ```
 
 ## 归属与边界
+
+业务系统的工程布局分别见[前端开发规范](frontend.md)和[后端开发规范](backend-architecture.md)。
 
 - **根目录约束**：仅保留 [AGENTS.md](../../AGENTS.md) 与仓库级配置，不建统一的 `frontend/`、`backend/` 或 `contracts/`。
 - **源码与文档分离**：`auth-center/` 与 `systems/<系统标识>/` 只存放构建与运行所需代码；各系统说明、设计、原型、受控 SQL（`backend/`）及接口契约（`contracts/`）统一维护在 `docs/<系统标识>/`。

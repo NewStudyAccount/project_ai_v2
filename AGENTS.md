@@ -10,15 +10,15 @@
 | --- | --- |
 | 目录与系统边界 | [project-structure.md](docs/standards/project-structure.md)、[systems/README.md](systems/README.md) |
 | 技术栈与版本 | [tech-stack.md](docs/standards/tech-stack.md) |
-| 业务后端架构 | [backend-architecture.md](docs/standards/backend-architecture.md) |
-| 前端视觉与交互 | [frontend-ui.md](docs/standards/frontend-ui.md) |
+| 后端工程、架构与开发 | [backend-architecture.md](docs/standards/backend-architecture.md) |
+| 前端工程、视觉与交互 | [frontend.md](docs/standards/frontend.md) |
 | 本地虚拟机环境 | [local-env.md](docs/standards/local-env.md) |
 | 认证中心与全链路流程 | [docs/authentication-flow.md](docs/authentication-flow.md)、[docs/auth-center/README.md](docs/auth-center/README.md)、[docs/auth-center/contracts.md](docs/auth-center/contracts.md) |
 | OpenSpec 细则 | [openspec/config.yaml](openspec/config.yaml) |
 
 ## 2. 全局红线
 
-- **系统隔离**：`auth-center/` 为单体（不接 Nacos、不建网关）；业务系统在 `systems/<id>/`（后端按 `gateway/` + `server/` + `common/` + `module/` 多模块隔离）。只改目标系统，禁跨系统访问私有表/缓存/配置，不隐式升级依赖。
+- **系统隔离**。 `auth-center/` 为单体，不接 Nacos、不建网关。业务系统位于 `systems/<id>/`，后端按 `<id>-gateway/`、`<id>-server/`、`<id>-common/`、`<id>-module/` 拆分，各级子模块目录与完整 `artifactId` 同名。只改目标系统，禁跨系统访问私有表/缓存/配置，不隐式升级依赖。
 - **应用统一使用 HTTP**：认证中心与各业务系统的页面、接口、登录回调和服务间 Web 调用只走 HTTP，禁止依赖 HTTPS 证书、信任库或强制跳转。保留签名验签、鉴权及精确来源校验，适用范围见 [应用通信协议](docs/standards/tech-stack.md#6-应用通信协议)。
 - **数据库四铁律与 SQL 朴素原则**：
   - 自建表统一 18 位时间序列主键（`BIGINT UNSIGNED`，UTC `yyyyMMddHHmmss` + 4 位序列，同库 `id_sequence` 分配，禁自增/UUID）；18 位 ID 在 OpenAPI、JSON 与前端全程按字符串处理；全仓禁 Flyway；全库禁物理外键。
@@ -28,7 +28,7 @@
   - 直连虚拟机（见 [local-env.md](docs/standards/local-env.md)），地址与凭据直填本地配置文件，不走环境变量占位符；Redis 无 ACL 用户名时省略 `username`（禁填 `""`）。
   - 本地 IDE 运行 `main()` 必须开箱即用，**禁止强依赖仓库外手动创建的本地文件**（如密钥或字典文件，未配置外部路径时提供本地安全默认实现）。
   - 服务端捕获底层存储或协议异常时，**日志必须保留异常堆栈/根因**，仅对 HTTP 响应体脱敏，禁止吞掉异常导致无法排障。
-- **前端基线与产物同步**：遵循 [frontend-ui.md](docs/standards/frontend-ui.md)，Vue 3 用 `<script setup lang="ts">`，前端权限仅控展示、后端独立鉴权。改动嵌在后端静态目录中的前端源码（如 `auth-center/ui/src`）时，必须同步执行前端 `build` 与后端 `process-resources`。
+- **前端基线与产物同步**：遵循 [frontend.md](docs/standards/frontend.md)，Vue 3 用 `<script setup lang="ts">`，前端权限仅控展示、后端独立鉴权。改动嵌在后端静态目录中的前端源码（如 `auth-center/ui/src`）时，必须同步执行前端 `build` 与后端 `process-resources`。
 - **真实实现与安全**：禁 Demo/假接口/Mock 替代正式实现；禁虚构接口、字段或测试结果；禁提交生产密钥与真实用户数据。
 
 ## 3. 原型优先流程

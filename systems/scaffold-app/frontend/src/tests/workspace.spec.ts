@@ -1,14 +1,22 @@
 import { beforeEach,afterEach,describe,expect,it,vi } from 'vitest'
 import { mount,flushPromises,enableAutoUnmount } from '@vue/test-utils'
 import { nextTick,ref } from 'vue'
-import GrantTree from '../views/system/components/GrantTree.vue'
-import MenuForm from '../views/system/components/MenuForm.vue'
-import Management from '../views/system/ManagementPage.vue'
-import Editor from '../views/system/components/ManagementEditor.vue'
+import GrantTree from '../views/system/role/GrantTree.vue'
+import MenuForm from '../views/system/menu/MenuForm.vue'
+import MemberPage from '../views/system/member/MemberPage.vue'
+import PermissionPage from '../views/system/permission/PermissionPage.vue'
+import AuditPage from '../views/system/audit/AuditPage.vue'
+import MemberEditor from '../views/system/member/MemberEditor.vue'
+import MenuEditor from '../views/system/menu/MenuEditor.vue'
+import RoleEditor from '../views/system/role/RoleEditor.vue'
 import HomePage from '../views/home/HomePage.vue'
-import { difference, scoped, type Rule } from '../views/system/model'
+import ProfilePage from '../views/profile/ProfilePage.vue'
+import type { Rule } from '../types/system/role'
+import { difference, scoped } from '../utils/system/permission'
 import { api, refresh, policyNotice } from '../api/client'
-import { context, emptyMessage, tabs, allowed, canWrite, routeAccess, type Context, type Node } from '../stores/workspace'
+import { context, emptyMessage, tabs, allowed, canWrite, routeAccess } from '../stores/workspace'
+import type { Context } from '../types/workspace'
+import type { Node } from '../types/system/menu'
 import { pages } from '../router/pages'
 
 vi.mock('../stores/session',async()=>({epoch:(await import('vue')).ref(0),profile:(await import('vue')).ref('张三'),token:async()=>'synthetic',clearSession:vi.fn()}))
@@ -125,14 +133,14 @@ describe('配置权限',()=>{
   it('目录关闭时不允许添加',async()=>{
     fetcher.mockImplementation(async(url:string)=>url.endsWith('/dictionaries/options')
       ?response([{field:'sys.member.enabled',code:'system.member_status',version:'1',items:[]}]):response({items:[]}))
-    const w=mount(Management,{props:{page:pages[0]}})
+    const w=mount(MemberPage,{props:{page:pages[0]}})
     await flushPromises()
     expect(w.text()).toContain('未开通目录')
     expect(w.get('.heading button').attributes('disabled')).toBeDefined()
   })
   it('删除冲突可定位角色，不重放，保留原因',async()=>{
     context.value={...me,permissions:[...me.permissions,'sys.role.grant','sys.menu.write']}
-    const w=mount(Editor,{props:{kind:'menu',nodes:[group],pages:[],version:'3'}})
+    const w=mount(MenuEditor,{props:{nodes:[group],pages:[],version:'3'}})
     await w.vm.open({...button},'delete')
     await nextTick()
     await w.get('textarea').setValue('移除打印')
@@ -160,7 +168,7 @@ it.each(['permission','audit'] as const)('只读列表 %s 查询与筛选',async
     ?response([{field:JSON.parse(String(init.body)).fields[0],code:'system.test',version:'1',items:[]}])
     :response({items:[]}))
   const page=pages.filter(p=>p.key==='permission'||p.key==='audit').find(p=>p.key===key)!
-  const w=mount(Management,{props:{page}})
+  const w=mount(key==='permission' ? PermissionPage : AuditPage,{props:{page}})
   await flushPromises()
   await w.get('.filters input').setValue('report')
   await w.get('.filters').trigger('submit')
@@ -170,7 +178,7 @@ it.each(['permission','audit'] as const)('只读列表 %s 查询与筛选',async
   expect(w.text()).toContain('没有符合条件')
 })
 it('冲突需重读，重复点击只提交一次，保留草稿再确认',async()=>{
-  const w=mount(Editor,{props:{kind:'menu',nodes:[group],pages:[],version:'3'}})
+  const w=mount(MenuEditor,{props:{nodes:[group],pages:[],version:'3'}})
   await w.vm.open({...button},'delete')
   await nextTick()
   await w.get('textarea').setValue('已核实')
@@ -213,7 +221,7 @@ describe('18 位相邻本地 ID 精度保护',()=>{
     fetcher
       .mockResolvedValueOnce(response(member))
       .mockResolvedValueOnce(response({items:roles}))
-    const w=mount(Editor,{props:{kind:'member',nodes:[],pages:[],version:'1'}})
+    const w=mount(MemberEditor)
     await w.vm.open(member,'binding')
     expect(w.text()).toContain('初始角色')
     expect(w.text()).not.toContain('内置管理员')
@@ -266,12 +274,10 @@ describe('内置角色与未决故障界面',()=>{
   it('首页和个人信息展示中心角色、附加角色与有效权限，无原型切换入口',()=>{
     const profileNode:Node={id:'202612270905030021',name:'个人信息',nodeType:'PAGE',routeKey:'profile',sortNo:2,visible:true,permissionCode:'sys.profile.read',children:[]}
     context.value={...me,roles:['DEFAULT','AUDITOR'],permissions:['sys.home.read','sys.profile.read'],menus:[profileNode]}
-    const homePage=pages.find(p=>p.key==='home')!
-    const profilePage=pages.find(p=>p.key==='profile')!
-    const home=mount(HomePage,{props:{page:homePage},global:{stubs:{RouterLink:{template:'<a><slot/></a>'}}}})
+    const home=mount(HomePage,{global:{stubs:{RouterLink:{template:'<a><slot/></a>'}}}})
     expect(home.text()).toContain('个人信息')
     expect(home.text()).not.toContain('切换身份')
-    const personal=mount(HomePage,{props:{page:profilePage},global:{stubs:{RouterLink:{template:'<a><slot/></a>'}}}})
+    const personal=mount(ProfilePage)
     expect(personal.text()).toContain('初始角色')
     expect(personal.text()).toContain('AUDITOR')
     expect(personal.text()).toContain('sys.home.read')
@@ -279,7 +285,7 @@ describe('内置角色与未决故障界面',()=>{
 
   it('成员详情重读 503 失败时不展示旧缓存中的 ADMIN 角色，未决态冻结附加角色并提供核对继续',async()=>{
     context.value={...me,permissions:[...me.permissions,'sys.member.status','sys.member.grant']}
-    const w=mount(Editor,{props:{kind:'member',nodes:[],pages:[],version:'1'}})
+    const w=mount(MemberEditor)
     fetcher.mockResolvedValueOnce(response({message:'服务暂不可用'},503))
     await w.vm.open({id:'202612270905030042',enabled:true,version:'1',systemRole:'ADMIN',roles:[]},'detail')
     await flushPromises()
@@ -301,7 +307,7 @@ describe('内置角色与未决故障界面',()=>{
       id:'202612270905030020',name:'首页',nodeType:'PAGE',routeKey:'home',sortNo:1,visible:true,
       permissionCode:'sys.home.read',selectable:false,lockedReason:'基础功能',children:[],
     }]
-    const w=mount(Editor,{props:{kind:'role',nodes:[],pages:[],version:'1'}})
+    const w=mount(RoleEditor)
     fetcher.mockResolvedValueOnce(response({id:'202612270905030002',code:'DEFAULT',name:'初始角色',roleType:'SYSTEM',enabled:true,version:'1',rules:[scoped('sys.home.read')],tree:baseTree}))
     await w.vm.open({id:'202612270905030002'},'rules')
     await flushPromises()

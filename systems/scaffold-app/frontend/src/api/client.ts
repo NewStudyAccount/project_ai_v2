@@ -1,14 +1,22 @@
 import { clearSession, epoch, token } from '../stores/session'
-import { allowed, context, notice, tabs, type Context } from '../stores/workspace'
+import type { Context } from '../types/workspace'
+import type { ErrorResponse } from '../types/common'
+import { allowed, context, notice, tabs } from '../stores/workspace'
 
-export interface List<T> {items:T[]; nextCursor?:string}
+export function queryString(query: Record<string, string | boolean | number | undefined>) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  return params.toString()
+}
 
 const notifications = typeof BroadcastChannel === 'function' ? new BroadcastChannel('scaffold-app.policy') : null
 let sequence = 0
 let delayUntil = 0
 
 export class ApiError extends Error {
-  constructor(public status:number,message:string,public conflicts: {id:string;name:string;roleType:string;enabled:boolean}[] = []) {
+  constructor(public status:number,message:string,public conflicts: NonNullable<ErrorResponse['conflicts']> = []) {
     super(message)
   }
 }
@@ -46,8 +54,9 @@ export async function api<T>(path:string,method='GET',data?:unknown,version?:str
     if (res.status===403 && path!=='/me') void refresh()
     const wait = Number(res.headers.get('Retry-After')) || 60
     if (res.status===429) delayUntil = Date.now()+wait*1000
-    const text = res.status===429 ? '请在 '+wait+' 秒后重试' : body?.message || '请求失败，请核实状态后重试'
-    throw new ApiError(res.status,text+(body?.traceId?' · '+body.traceId:''),body?.conflicts)
+    const error: ErrorResponse | null = body
+    const text = res.status===429 ? '请在 '+wait+' 秒后重试' : error?.message || '请求失败，请核实状态后重试'
+    throw new ApiError(res.status,text+(error?.traceId?' · '+error.traceId:''),error?.conflicts)
   }
   if (domain==='oss' && res.status===204) return undefined as T
   if (!body) throw new ApiError(503,'响应不完整，请核实结果')

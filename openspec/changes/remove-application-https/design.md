@@ -7,7 +7,7 @@
 ## Goals / Non-Goals
 
 - 两个系统在没有证书、信任库和 HTTPS 代理的环境中完成登录、授权及业务访问。验收依据为[中心规格](specs/auth-center/http-transport/spec.md)和[业务规格](specs/scaffold-app/http-transport/spec.md)。
-- 保留协议路径、客户端 ID、业务受众、数据库结构、现有权限及前端布局。只调整协议相关校验、提示和按钮状态，沿用[界面规范](../../../docs/standards/frontend-ui.md)的错误可读性、键盘操作与响应式布局。
+- 保留协议路径、客户端 ID、业务受众、数据库结构、现有权限及前端布局。只调整协议相关校验、提示和按钮状态，沿用[界面规范](../../../docs/standards/frontend.md)的错误可读性、键盘操作与响应式布局。
 - 不引入双协议兼容、证书生成器、跳过验签的客户端或新依赖。该方案不提供公网明文认证部署。
 
 ## Decisions
