@@ -19,6 +19,8 @@
 
 采用 Maven 聚合父工程，默认根包 `com.projectai.<system>`（`<system>` 为系统标识小写去连字符）。按需创建具体子模块，不留空模块或空目录。
 
+下文用 `gateway/`、`common-core/` 等简称表示模块。以 `scaffold-app` 为例，`backend/` 下各级模块目录与 Maven `artifactId` 同名，均保留系统标识及其连字符，如 `scaffold-app-gateway/` 和 `scaffold-app-common/scaffold-app-common-core/`。Java 包名仍使用去掉连字符的系统标识。
+
 ```text
 systems/<系统标识>/backend/
 ├── pom.xml                                # 聚合父 POM（Boot 父工程 + Cloud / Alibaba BOM）

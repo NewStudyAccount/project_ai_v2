@@ -171,4 +171,4 @@ sequenceDiagram
 - **本地联调注意**：
   1. 浏览器统一用 **`http://localhost:8443`**（认证中心）和 **`http://localhost:5174`**（业务前端），不要混用 `127.0.0.1`（精确回调 URI 与 Web Crypto 均依赖 `localhost`）。
   2. 本地开发无需外部 `jwks.json` / `blocklist.txt`：`auth-center` 启动自动在内存生成带唯一启动后缀 `kid` 的 RSA 密钥（重启后下游 `AccessTokens` 看到新 `kid` 自动刷新 JWKS，只需浏览器重新登录即可）并使用内置默认弱口令清单。
-  3. 认证中心建库后，需按 [接入配置 5 步](auth-center/contracts.md#1-业务系统接入配置后台-5-步) 登记 `scaffold-app` 的系统、`SYSTEM_SPA`、`RESOURCE_SERVER` 并将一次性密钥填入 `systems/scaffold-app/backend/server/src/main/resources/application.yaml` 的 `app.introspection-secret`。
+  3. 认证中心建库后，按[接入配置 5 步](auth-center/contracts.md#1-业务系统接入配置后台-5-步)登记 `scaffold-app` 的系统、`SYSTEM_SPA`、`RESOURCE_SERVER`。按[主服务部署说明](scaffold-app/backend/introspection-rotation.md)将资源服务器客户端 ID 和一次性密钥一起发布到 Nacos，本地 `application.yaml` 不保留内省凭据。

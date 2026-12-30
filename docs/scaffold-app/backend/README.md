@@ -2,6 +2,8 @@
 
 [系统说明](../README.md) · [业务后端架构](../../standards/backend-architecture.md) · [鉴权与并发](../../scaffold/backend/README.md)
 
+[内省凭据热更新与双客户端轮换](introspection-rotation.md)
+
 本地环境使用 `192.168.99.100`。Nacos HTTP 8848、gRPC 9848，命名空间 local，Group 为 SCAFFOLD_APP_GROUP。两服务使用独立 discovery 与 config 登记。
 
 | 服务 | 端口 | Data ID | 配置项 |
@@ -19,19 +21,19 @@
 
 | 路径 | 职责与边界 |
 | --- | --- |
-| `gateway/` | 独立 WebFlux 网关，透传 Bearer 和请求追踪号，不连接 MySQL，不加载业务模块 |
-| `server/` | `ScaffoldAppServerApplication` 扫描根包及 `module.*.dal` 的 Mapper，聚合三个业务实现与 Nacos 配置 |
-| `common/common-oss` | S3 客户端、连接限制、凭据加密 |
-| `module/module-oss/module-oss-api` | 本地业务附件门面 OssFiles |
-| `module/module-oss/module-oss-biz` | 独占 `oss_storage`、`oss_file` 和 `oss_file_reference` |
-| `common/common-core` | 纯 Java 的 `Problem`、发号接口与异常、不可变 `TokenClaims` |
-| `common/common-web` | MVC 错误体、追踪、禁止缓存、分页和严格字符串 ID 反序列化 |
-| `common/common-security` | JWT 验签、声明转换、认证中心内省与目录访问，认证依赖故障返回 503 |
-| `common/common-mybatis` | 分页插件、持久化异常映射、发号器和 `id_sequence`、启动守护 `DatabaseGuard` |
-| `module/module-system/module-system-api` | 暴露 `Access`、`Actor`、`Guard`、`DisplayNames`、`Extension`、`ResourceAccess` |
-| `module/module-system/module-system-biz` | 成员、角色、授权及菜单，独占 `sys_dict_type`、`sys_dict_item`、`sys_dict_binding`、`sys_member`、`sys_role`、`sys_permission`、`sys_menu`、`sys_member_role`、`sys_role_rule`、`sys_policy` |
-| `module/module-audit/module-audit-api` | 暴露 `Audit` 与 `Audit.Event` |
-| `module/module-audit/module-audit-biz` | 审计存储和查询，独占 `sys_audit` |
+| `scaffold-app-gateway/` | 独立 WebFlux 网关，透传 Bearer 和请求追踪号，不连接 MySQL，不加载业务模块 |
+| `scaffold-app-server/` | `ScaffoldAppServerApplication` 扫描根包及 `module.*.dal` 的 Mapper，聚合三个业务实现与 Nacos 配置 |
+| `scaffold-app-common/scaffold-app-common-oss` | S3 客户端、连接限制、凭据加密 |
+| `scaffold-app-module/scaffold-app-module-oss/scaffold-app-module-oss-api` | 本地业务附件门面 OssFiles |
+| `scaffold-app-module/scaffold-app-module-oss/scaffold-app-module-oss-biz` | 独占 `oss_storage`、`oss_file` 和 `oss_file_reference` |
+| `scaffold-app-common/scaffold-app-common-core` | 纯 Java 的 `Problem`、发号接口与异常、不可变 `TokenClaims` |
+| `scaffold-app-common/scaffold-app-common-web` | MVC 错误体、追踪、禁止缓存、分页和严格字符串 ID 反序列化 |
+| `scaffold-app-common/scaffold-app-common-security` | JWT 验签、声明转换、认证中心内省与目录访问，认证依赖故障返回 503 |
+| `scaffold-app-common/scaffold-app-common-mybatis` | 分页插件、持久化异常映射、发号器和 `id_sequence`、启动守护 `DatabaseGuard` |
+| `scaffold-app-module/scaffold-app-module-system/scaffold-app-module-system-api` | 暴露 `Access`、`Actor`、`Guard`、`DisplayNames`、`Extension`、`ResourceAccess` |
+| `scaffold-app-module/scaffold-app-module-system/scaffold-app-module-system-biz` | 成员、角色、授权及菜单，独占 `sys_dict_type`、`sys_dict_item`、`sys_dict_binding`、`sys_member`、`sys_role`、`sys_permission`、`sys_menu`、`sys_member_role`、`sys_role_rule`、`sys_policy` |
+| `scaffold-app-module/scaffold-app-module-audit/scaffold-app-module-audit-api` | 暴露 `Audit` 与 `Audit.Event` |
+| `scaffold-app-module/scaffold-app-module-audit/scaffold-app-module-audit-biz` | 审计存储和查询，独占 `sys_audit` |
 
 各 `-api` 只依赖 `common-core`。各 `-biz` 按 `controller/`、`service/`、`dal/` 分层。系统管理与 OSS 经 `Audit` 写审计，审计经 `DisplayNames` 解析操作人，禁止互相依赖实现模块或跨域查表。新增业务表时在归属模块实现并注册 `SchemaRequirement`，声明表、唯一索引列序与初始化约束。启动守护检查全库零外键、发号状态及各模块声明，校验失败即停止启动。
 
@@ -43,18 +45,20 @@
 .\mvnw.cmd -v
 .\mvnw.cmd help:effective-pom
 .\mvnw.cmd verify dependency:tree
-.\mvnw.cmd -pl gateway,server -am test "-Dtest=ArchitectureTest" "-Dsurefire.failIfNoSpecifiedTests=false"
+.\mvnw.cmd -pl scaffold-app-gateway,scaffold-app-server -am test "-Dtest=ArchitectureTest" "-Dsurefire.failIfNoSpecifiedTests=false"
 ```
 
 未设置 `SCAFFOLD_TEST_DB` 时跳过发号、管理和字典三组真实 MySQL 测试。启用前按[隔离库复验方式](../ACCEPTANCE.md#复验方式)准备一次性数据库，发号测试会重建该库全部十五张表。请串行执行聚合验证。
 
-按[数据库说明](../DATABASE.md)完成专属库初始化，检查 MySQL、Redis、Nacos 并启动认证中心。两服务通过 `application.yaml` 的 `spring.config.import` 加载对应的 `optional:nacos:` 配置。先在主服务私有配置中填写 `app.introspection-secret`，留空时需要内省的请求返回 503。核对上表两份 Nacos 配置，网关 `app.allowed-origin` 为 `http://localhost:5174`，主服务 `app.issuer` 为 `http://localhost:8443`，`app.jwks` 为该地址加 `/oauth2/jwks`，移除旧信任库配置。本机两个进程以 127.0.0.1 监听和注册。私有值不入库。
+按[数据库说明](../DATABASE.md)完成专属库初始化，检查 MySQL、Redis、Nacos 并启动认证中心。两服务通过 `application.yaml` 的 `spring.config.import` 加载对应的 `optional:nacos:` 配置。核对上表两份 Nacos 配置，网关 `app.allowed-origin` 为 `http://localhost:5174`，主服务 `app.issuer` 为 `http://localhost:8443`，`app.jwks` 为该地址加 `/oauth2/jwks`，移除旧信任库配置。本机两个进程以 127.0.0.1 监听和注册。私有值不入库。
+
+主服务的内省凭据只在 Nacos 的 `scaffold-app-server.yaml` 中维护。`app.introspection-client` 和 `app.introspection-secret` 必须一起发布。首次切换时先核对远端配置，再移除本地两项并重新部署。启动时无可用凭据会导致受保护请求返回 503。详见[首次部署与日常轮换](introspection-rotation.md#4-首次部署与日常轮换)。
 
 聚合构建成功后，分别在两个终端启动主服务和网关，再按[管理端说明](../frontend/README.md)启动前端。
 
 ```powershell
-java -jar server/target/scaffold-app-server-0.1.0.jar
-java -jar gateway/target/scaffold-app-gateway-0.1.0.jar
+java -jar scaffold-app-server/target/scaffold-app-server-0.1.0.jar
+java -jar scaffold-app-gateway/target/scaffold-app-gateway-0.1.0.jar
 ```
 
 ## 网关检查

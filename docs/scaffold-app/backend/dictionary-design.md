@@ -6,7 +6,7 @@
 
 ## 1. 先接入哪些地方
 
-管理端当前在 [model.ts](../../../systems/scaffold-app/frontend/src/model.ts) 维护显示文案，在 [Management.vue](../../../systems/scaffold-app/frontend/src/Management.vue) 和 [MenuForm.vue](../../../systems/scaffold-app/frontend/src/MenuForm.vue) 分别列出部分选项。第一批按下表统一展示和筛选。**内置选项由程序定义，管理员只读**，业务逻辑和后端校验继续使用原字段。
+管理端在 [model.ts](../../../systems/scaffold-app/frontend/src/views/system/model.ts) 维护字段名称，在 [format.ts](../../../systems/scaffold-app/frontend/src/utils/format.ts) 维护通用显示文案。[ManagementPage.vue](../../../systems/scaffold-app/frontend/src/views/system/ManagementPage.vue) 和 [MenuForm.vue](../../../systems/scaffold-app/frontend/src/views/system/components/MenuForm.vue) 通过[字典客户端](../../../systems/scaffold-app/frontend/src/api/dictionary.ts)读取选项。第一批按下表统一展示和筛选。**内置选项由程序定义，管理员只读**，业务逻辑和后端校验继续使用原字段。
 
 | 现有页面 | 原字段与返回属性 | 内置字典编码 | 选项与用途 |
 | --- | --- | --- | --- |

@@ -1,0 +1,49 @@
+server:
+  address: 127.0.0.1
+  port: 18101
+  error:
+    include-message: never
+spring:
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 51MB
+      resolve-lazily: true
+  application:
+    name: scaffold-app-server
+  config:
+    import: optional:nacos:scaffold-app-server.yaml?group=SCAFFOLD_APP_GROUP&refreshEnabled=true
+  cloud:
+    nacos:
+      server-addr: 192.168.99.100:8848
+      username: nacos
+      password: nacos
+      discovery:
+        ip: 127.0.0.1
+        namespace: local
+        group: SCAFFOLD_APP_GROUP
+      config:
+        namespace: local
+        group: SCAFFOLD_APP_GROUP
+  datasource:
+    url: jdbc:mysql://192.168.99.100:3306/scaffold_app?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=UTF-8
+    username: root
+    password: "123456"
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+    parser:
+      strict-duplicate-detection: true
+app:
+  oss:
+    trusted-endpoints: http://192.168.99.100:9000
+    trusted-public-origins: http://192.168.99.100:9000
+    master-key: ""
+  issuer: http://localhost:8443
+  jwks: http://localhost:8443/oauth2/jwks
+  audience: scaffold-app-api
+  spa: scaffold-app-web
+  introspection-client: scaffold-app-introspection
+#    introspection-secret: "xXcu4axH3IMYwZUT53G1LKX6Q9QGF6XgJF58jcOq4tw" # 在私有配置填写认证中心分配的内省密钥，留空时需内省的请求返回 503
+  introspection-secret: "7J5Ib6B_P-0hWL_lMpHZKWO4Io_R-oPCILjMOAsI74g" # 在私有配置填写认证中心分配的内省密钥，留空时需内省的请求返回 503
+  directory: false

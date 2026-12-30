@@ -32,7 +32,7 @@
 
 ### 3.1 DateTimeIdGenerator 在主服务内的实现
 
-在 `systems/scaffold-app/backend/common/common-mybatis/src/main/java/com/projectai/scaffoldapp/common/mybatis/id/` 实现统一发号器。`gateway` 不引入发号器。RBAC 和审计模块通过构造器注入主服务同一个 `DateTimeIdGenerator`，后续业务模块也走该入口。每个主服务实例都连接 `scaffold_app` 的同一写主库，禁止调用认证中心取号。
+在 `systems/scaffold-app/backend/scaffold-app-common/scaffold-app-common-mybatis/src/main/java/com/projectai/scaffoldapp/common/mybatis/id/` 实现统一发号器。`gateway` 不引入发号器。RBAC 和审计模块通过构造器注入主服务同一个 `DateTimeIdGenerator`，后续业务模块也走该入口。每个主服务实例都连接 `scaffold_app` 的同一写主库，禁止调用认证中心取号。
 
 | 新增类型 | 实施要求 |
 | --- | --- |
@@ -63,7 +63,7 @@
 
 ### 3.3 逐条接入写入路径
 
-当前 [业务模块](../../systems/scaffold-app/backend/module/) 的写入以 `JdbcTemplate` 为主。各条 INSERT 显式传入主键。将 `MemberMapper.Member` 的 `@TableId` 标为 `IdType.INPUT`，防止今后通过 `BaseMapper` 新增时绕回默认算法。不要依赖 MyBatis-Plus 自动填充 JDBC 参数。
+当前 [业务模块](../../systems/scaffold-app/backend/scaffold-app-module/) 的写入以 `JdbcTemplate` 为主。各条 INSERT 显式传入主键。将 `MemberMapper.Member` 的 `@TableId` 标为 `IdType.INPUT`，防止今后通过 `BaseMapper` 新增时绕回默认算法。不要依赖 MyBatis-Plus 自动填充 JDBC 参数。
 
 | 写入路径 | 取号时机与处理 |
 | --- | --- |
@@ -93,7 +93,7 @@ if (!wanted.isEmpty()) {
 
 为本地 ID 增加独立校验入口，按 18 位十进制字符串检查后再转 `long`。现有 `Problem.number` 同时服务版本号等字段，不得统一收紧为 18 位。请求体在反序列化时检查字符串类型，禁止先把 JSON 数字自动转成字符串。列表、树、批量角色 ID、审计详情及冲突响应均按字符串输出。
 
-检查 [model.ts](../../systems/scaffold-app/frontend/src/model.ts)、[workspace.ts](../../systems/scaffold-app/frontend/src/workspace.ts)、`Editor.vue`、`MenuForm.vue` 和 `GrantTree.vue`。路由、表单、勾选集合与树节点键全程使用字符串。角色码、权限码、版本、中心返回的 `sub` 均按各自契约处理。
+检查 [管理模型](../../systems/scaffold-app/frontend/src/views/system/model.ts)、[响应标识校验](../../systems/scaffold-app/frontend/src/api/client.ts)、[工作区状态](../../systems/scaffold-app/frontend/src/stores/workspace.ts) 和[管理组件](../../systems/scaffold-app/frontend/src/views/system/components/)中的 `ManagementEditor.vue`、`MenuForm.vue`、`GrantTree.vue`。路由、表单、勾选集合与树节点键全程使用字符串。角色码、权限码、版本、中心返回的 `sub` 均按各自契约处理。
 
 ## 4. 无外键并发校验
 

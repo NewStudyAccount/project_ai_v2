@@ -4,6 +4,24 @@
 
 在 `systems/scaffold-app/frontend/` 维护单一 Vue 工程。提供首页、个人信息、成员、角色、权限目录、菜单、操作审计、数据字典、文件管理和存储配置十页。授权码回调核验后访问本人上下文，令牌只留内存。前端仅控制展示。按[接口](../contracts/README.md)处理权限失效与编辑冲突。
 
+## 源码目录
+
+[`src/`](../../../systems/scaffold-app/frontend/src/) 根目录保留应用入口 `main.ts` 和根组件 `App.vue`。查找页面时，先在 `router/pages.ts` 按地址定位页面键，再到 `router/index.ts` 查看对应组件。
+
+| 目录 | 内容 |
+| --- | --- |
+| `router/` | 页面清单、路由注册和访问守卫接入 |
+| `stores/` | Pinia 实例、登录会话、工作区状态和权限判断 |
+| `api/` | 请求与权限刷新、系统管理、数据字典和对象存储客户端 |
+| `views/home/` | 首页和个人信息 |
+| `views/system/` | 成员、角色、权限目录、菜单和操作审计共用的管理页及表单 |
+| `views/dictionary/` | 数据字典管理页和编辑器 |
+| `views/oss/` | 文件管理、存储配置和上传对话框 |
+| `components/` | 多个业务共用的字典选择器和标签。各业务专用组件放在对应的 `views/<业务>/components/` 下 |
+| `utils/` | 跨页面复用的显示文案和值格式化函数 |
+| `assets/` | 全局主题和对象存储样式 |
+| `tests/` | 会话、工作区和数据字典的现有测试 |
+
 ## 开发与验证
 
 按 `.nvmrc` 和 `packageManager` 选择 Node 与 npm，项目 `.npmrc` 启用 `save-exact=true`。在 `systems/scaffold-app/frontend/` 运行 `npm ci`、`npm ls --depth=0`、`npm run type-check`、`npm test` 和 `npm run build`。当前基线未配置独立 lint 脚本。主题集中在 src/assets/theme.css 并统一映射 Element Plus。
@@ -26,14 +44,14 @@
 
 路由 `/system/dictionaries`。查看需要 `sys.dictionary.read`，编辑业务字典须同时具备 ADMIN 和 `sys.dictionary.write`。查看变更记录另需 `sys.audit.read`。系统内置值仅能查看、导出或复制为业务字典。管理页只读展示字段绑定及引用数，新增消费方见[模块接入](../backend/README.md#字典模块接入)。
 
-业务页面按逻辑字段调用 `useDictionary`，跨字段可用 `loadFields` 批量读取。字段以服务端登记为准，获取选项只要求所属页面权限。示例使用真实成员状态字段，筛选值为字符串，写入成员接口仍须转换为布尔值。
+业务页面按逻辑字段调用 `useDictionary`，跨字段可用 `loadFields` 批量读取。字段以服务端登记为准，获取选项只要求所属页面权限。示例从 `src/views/system/` 引入成员状态字段，筛选值为字符串，写入成员接口仍须转换为布尔值。
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import DictChoice from './dictionary/DictChoice.vue'
-import DictTag from './dictionary/DictTag.vue'
-import { fields, useDictionary, lookup } from './dictionary/client'
+import DictChoice from '../../components/DictChoice.vue'
+import DictTag from '../../components/DictTag.vue'
+import { fields, useDictionary, lookup } from '../../api/dictionary'
 const status = ref('')
 const { view, error, refresh } = useDictionary(fields.member)
 </script>
