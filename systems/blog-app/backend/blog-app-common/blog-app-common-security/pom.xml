@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.projectai</groupId>
+        <artifactId>blog-app-common</artifactId>
+        <version>0.1.0</version>
+    </parent>
+    <artifactId>blog-app-common-security</artifactId>
+    <dependencies>
+        <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>blog-app-common-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.projectai</groupId>
+            <artifactId>blog-app-common-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

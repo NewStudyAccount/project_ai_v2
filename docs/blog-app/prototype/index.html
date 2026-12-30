@@ -1,0 +1,2412 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'">
+<title>blog-app · 博客系统交互原型</title>
+<style>
+:root{
+  --ui-nav:#11172E;--ui-nav-text:#B5C0DD;--ui-nav-hover:#212B50;
+  --ui-canvas:#F4F6FC;--ui-surface:#FFFFFF;
+  --ui-text:#171E36;--ui-secondary:#46516C;--ui-muted:#5C6680;
+  --ui-divider:#DFE4F1;--ui-outline:#7A85A0;
+  --ui-primary:#4055DF;--ui-violet:#7141D9;--ui-hover:#3946CD;--ui-pressed:#303DAF;
+  --ui-selected:#3946CD;--ui-selected-bg:#EBEEFF;
+  --ui-success:#217143;--ui-success-bg:#EAF7EF;
+  --ui-warning:#8A510A;--ui-warning-bg:#FFF4DE;
+  --ui-danger:#B52E35;--ui-danger-bg:#FFF0F0;
+  --ui-info:#355D9D;--ui-info-bg:#EDF3FF;
+  --ui-neutral:#535F78;--ui-neutral-bg:#EDF0F6;
+  --grad:linear-gradient(110deg,var(--ui-primary),var(--ui-violet));
+  --side:224px;--gap:32px;--line:1px solid var(--ui-divider);
+  --shadow:0 12px 32px rgb(17 23 46 / 18%);
+  font:14px/22px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ui-text);background:var(--ui-canvas);font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,h4,p,dl,dd,ul,ol,pre,blockquote{margin:0}
+h1{font-size:24px;line-height:32px;font-weight:600}
+h2{font-size:18px;line-height:26px;font-weight:600}
+h3{font-size:16px;line-height:24px;font-weight:600}
+b,strong,th{font-weight:600}
+small,.small{font-size:12px;line-height:18px}
+p,small,.muted,dt{color:var(--ui-muted)}
+code,.mono{font:13px/20px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+a{color:var(--ui-primary);text-decoration:underline;text-underline-offset:3px}
+svg{width:16px;height:16px;flex:none;vertical-align:middle;stroke-linejoin:round;stroke-linecap:round;fill:none;stroke:currentColor;stroke-width:1.75}
+button,input,select,textarea{
+  font:inherit;color:inherit;background:#fff;border:1px solid var(--ui-outline);
+  border-radius:8px;min-width:0;max-width:100%;min-height:36px;padding:6px 12px;
+}
+input,select,textarea{width:100%}
+textarea{resize:vertical}
+button{
+  border-color:#CBD2E4;display:inline-flex;align-items:center;justify-content:center;
+  gap:8px;cursor:pointer;font-weight:500;padding:6px 16px;white-space:nowrap;
+  transition:background-color .16s ease-out,color .16s ease-out,border-color .16s ease-out,box-shadow .16s ease-out;
+}
+button:hover:enabled{color:var(--ui-hover);background:var(--ui-selected-bg);border-color:var(--ui-primary)}
+button:active:enabled{color:var(--ui-pressed)}
+button:disabled{cursor:not-allowed;opacity:.5}
+:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}
+header :focus-visible,aside :focus-visible{outline-color:#fff}
+button.primary{background:var(--grad);color:#fff;border-color:transparent}
+button.primary:hover:enabled{color:#fff;background:var(--grad);box-shadow:0 4px 12px rgb(64 85 223 / 30%);filter:brightness(.96)}
+button.destructive{background:var(--ui-danger);color:#fff;border-color:transparent}
+button.destructive:hover:enabled{color:#fff;background:#972229;border-color:transparent}
+button.link,button.icon,button.bare{background:transparent;border-color:transparent;padding:4px 8px;color:var(--ui-primary);min-height:32px}
+button.link:hover:enabled{background:var(--ui-selected-bg);border-color:transparent}
+button.icon{width:34px;padding:4px;color:var(--ui-secondary);flex:none}
+button.danger-text{color:var(--ui-danger)}
+button.danger-text:hover:enabled{color:var(--ui-danger);background:var(--ui-danger-bg);border-color:transparent}
+button.sm{min-height:30px;padding:3px 10px;font-size:13px}
+[hidden]{display:none!important}
+
+/* Layout helpers */
+.flex,.split,.wrap,.actions{display:flex;align-items:center;gap:10px;min-width:0}
+.split{justify-content:space-between;gap:12px}
+.wrap{flex-wrap:wrap}
+.actions{gap:6px;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.stack{display:grid;gap:16px;min-width:0}
+.stack>*{min-width:0}
+.cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.break{overflow-wrap:anywhere}
+
+/* Shell: Topbar + Sidebar */
+header,aside{background:var(--ui-nav);color:#fff;position:fixed;z-index:20}
+header{
+  inset:0 0 auto;height:56px;padding:0 24px;display:flex;align-items:center;gap:12px;
+  border-bottom:1px solid rgb(255 255 255 / 8%);
+}
+.brand{font-size:16px;font-weight:600;letter-spacing:.3px;display:flex;align-items:center;gap:10px}
+.logo{
+  width:32px;height:32px;border-radius:9px;background:var(--grad);
+  display:grid;place-items:center;flex:none;color:#fff;
+}
+.logo svg{width:19px;height:19px}
+.proto-tag{border:1px solid #606A8D;color:#DBE3FF;font-size:12px;padding:1px 8px;border-radius:4px}
+header button,aside button{border:0;color:var(--ui-nav-text);background:transparent}
+header button:hover:enabled,aside button:hover:enabled{color:#fff;background:var(--ui-nav-hover)}
+#menuBtn{display:none}
+.role-switch{
+  display:flex;align-items:center;gap:8px;background:rgb(255 255 255 / 8%);
+  padding:4px 10px;border-radius:8px;font-size:12px;color:#DBE3FF;
+}
+.role-switch select{
+  width:auto;min-height:28px;padding:2px 8px;background:#1A2342;color:#fff;
+  border:1px solid #48547C;font-size:12px;border-radius:6px;
+}
+.avatar{
+  width:30px;height:30px;border-radius:50%;background:#DCE2FF;color:#344393;
+  display:grid;place-items:center;font-weight:600;font-size:13px;flex:none;
+}
+.sep{height:18px;border-left:1px solid #48516D}
+
+aside{
+  top:56px;bottom:0;left:0;width:var(--side);padding:20px 12px 16px;
+  display:flex;flex-direction:column;overflow:auto;
+}
+.nav-group{margin-bottom:18px}
+.nav-group h3{
+  font-size:12px;font-weight:500;color:#8E9BC2;padding:0 14px 8px;letter-spacing:.6px;
+}
+aside button.nav-item{
+  width:100%;justify-content:flex-start;gap:12px;min-height:42px;padding:9px 14px;
+  margin-bottom:4px;position:relative;border-radius:8px;font-size:14px;
+}
+aside button.nav-item svg{width:19px;height:19px}
+aside button.nav-item[aria-current="page"]{
+  background:var(--grad);color:#fff;box-shadow:0 4px 14px rgb(64 85 223 / 35%);
+}
+aside button.nav-item[aria-current="page"]:before{
+  content:'';position:absolute;left:0;top:11px;bottom:11px;width:3px;border-radius:2px;background:#fff;
+}
+.nav-badge{
+  margin-left:auto;font-size:11px;line-height:18px;padding:0 6px;border-radius:4px;
+  background:rgb(255 255 255 / 12%);color:#DBE3FF;
+}
+aside button.nav-item[aria-current="page"] .nav-badge{background:rgb(255 255 255 / 22%);color:#fff}
+.nav-inherited{
+  opacity:.72;font-size:13px;
+}
+aside .nav-foot{
+  margin-top:auto;padding:14px 12px 2px;border-top:1px solid #2A355A;
+  color:#8E9BC2;font-size:12px;line-height:18px;
+}
+#navBackdrop{
+  display:none;position:fixed;inset:56px 0 0;background:rgb(17 23 46 / 44%);z-index:18;
+}
+
+/* Main workspace */
+main{
+  margin-left:var(--side);padding:calc(56px + 24px) var(--gap) 40px;min-width:0;
+}
+.view-enter{animation:fadeUp .24s cubic-bezier(.22,1,.36,1)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.crumb{font-size:13px;color:var(--ui-muted);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.crumb svg{width:13px;height:13px}
+.heading{margin-bottom:20px}
+.panel{background:var(--ui-surface);border:var(--line);border-radius:12px;min-width:0}
+
+/* Filters */
+.filters{display:flex;gap:14px;align-items:end;flex-wrap:wrap;padding:18px 22px;margin-bottom:18px}
+.field{display:grid;gap:6px;min-width:0;color:var(--ui-secondary);font-weight:500;font-size:13px}
+.field input,.field select,.field textarea{font-weight:400;color:var(--ui-text);font-size:14px}
+.field .err{color:var(--ui-danger);font-size:12px;font-weight:400}
+.field.invalid input,.field.invalid select,.field.invalid textarea{border-color:var(--ui-danger)}
+.filters .field{flex:1 1 150px}
+.filters .field.search-field{flex:1.8 1 220px}
+.search-wrap{position:relative}
+.search-wrap svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ui-muted)}
+.search-wrap input{padding-left:34px}
+
+/* Tabs */
+.bar{padding:0 22px;min-height:54px;border-bottom:var(--line);gap:12px;flex-wrap:wrap}
+.tabs{display:flex;gap:24px;overflow:auto;max-width:100%}
+.tabs button{
+  border:0;background:transparent;border-radius:0;padding:0 2px;min-height:52px;
+  color:var(--ui-secondary);position:relative;gap:7px;
+}
+.tabs button:hover:enabled{background:transparent;color:var(--ui-primary)}
+.tabs button[aria-pressed="true"]{color:var(--ui-primary);font-weight:600}
+.tabs button[aria-pressed="true"]:after{
+  content:'';position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px;background:var(--grad);
+}
+.count-pill{
+  font-size:12px;line-height:19px;padding:0 7px;border-radius:4px;
+  background:var(--ui-neutral-bg);color:var(--ui-muted);font-weight:500;
+}
+.tabs button[aria-pressed="true"] .count-pill{background:var(--ui-selected-bg);color:var(--ui-selected)}
+
+/* Tables */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:12px 14px;border-bottom:var(--line);vertical-align:middle}
+th:first-child,td:first-child{padding-left:22px}
+th:last-child,td:last-child{padding-right:22px}
+th{background:#F8F9FD;color:var(--ui-secondary);font-size:13px;font-weight:500;height:40px;white-space:nowrap}
+td{min-height:56px;color:var(--ui-secondary)}
+tbody tr{transition:background-color .16s ease-out}
+tbody tr:hover{background:var(--ui-canvas)}
+.num{text-align:right}
+.post-cell{display:flex;align-items:center;gap:12px;min-width:260px}
+.cover-thumb{
+  width:56px;height:38px;border-radius:6px;object-fit:cover;flex:none;
+  border:1px solid var(--ui-divider);background:var(--ui-canvas);
+}
+.cover-placeholder{
+  width:56px;height:38px;border-radius:6px;flex:none;border:1px dashed #CBD2E4;
+  background:#F8F9FD;color:var(--ui-muted);display:grid;place-items:center;
+}
+.post-title-btn{
+  background:transparent;border:0;padding:0;min-height:auto;color:var(--ui-text);
+  font-weight:600;text-align:left;justify-content:flex-start;white-space:normal;line-height:20px;
+}
+.post-title-btn:hover:enabled{background:transparent;color:var(--ui-primary);text-decoration:underline}
+
+/* Badges & Tags */
+.badge{
+  display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:4px;
+  font-size:12px;line-height:18px;font-weight:500;white-space:nowrap;
+}
+.badge.dot:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.b-success{color:var(--ui-success);background:var(--ui-success-bg)}
+.b-warning{color:var(--ui-warning);background:var(--ui-warning-bg)}
+.b-danger{color:var(--ui-danger);background:var(--ui-danger-bg)}
+.b-info{color:var(--ui-info);background:var(--ui-info-bg)}
+.b-neutral{color:var(--ui-neutral);background:var(--ui-neutral-bg)}
+.b-primary{color:var(--ui-selected);background:var(--ui-selected-bg)}
+.pin-badge{
+  display:inline-flex;align-items:center;gap:3px;font-size:11px;line-height:16px;
+  padding:1px 6px;border-radius:4px;background:var(--ui-selected-bg);color:var(--ui-selected);font-weight:600;
+}
+.tag-list{display:flex;flex-wrap:wrap;gap:5px}
+
+/* Pagination & Empty */
+.pager{padding:14px 22px;color:var(--ui-muted);font-size:13px}
+.pager button{min-width:32px;min-height:32px;padding:4px 9px;border-color:var(--ui-divider)}
+.pager button[aria-current="page"]{background:var(--ui-primary);color:#fff;border-color:var(--ui-primary)}
+.empty{text-align:center;padding:52px 20px}
+.empty svg{width:40px;height:40px;color:var(--ui-muted);margin-bottom:8px}
+.empty h3{margin-bottom:6px}
+
+/* Status banner / Toast */
+.notice{
+  padding:12px 16px;border-radius:8px;font-size:13px;display:flex;align-items:flex-start;gap:10px;
+  border:1px solid transparent;
+}
+.notice.info{background:var(--ui-info-bg);color:var(--ui-info);border-color:#CFDFF8}
+.notice.warn{background:var(--ui-warning-bg);color:var(--ui-warning);border-color:#F3DCAA}
+.notice.good{background:var(--ui-success-bg);color:var(--ui-success);border-color:#C2E6D0}
+.notice.bad{background:var(--ui-danger-bg);color:var(--ui-danger);border-color:#F3C2C5}
+#toast{
+  position:fixed;right:24px;bottom:24px;z-index:50;max-width:380px;
+  padding:12px 16px;border-radius:10px;background:var(--ui-nav);color:#fff;
+  box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;font-size:13px;
+}
+
+/* Editor Page (md-editor-v3 simulation) */
+.editor-bar{
+  position:sticky;top:56px;z-index:10;background:var(--ui-surface);border:var(--line);
+  border-radius:12px;padding:12px 18px;margin-bottom:16px;
+}
+.meta-card{padding:18px 22px;margin-bottom:16px}
+.meta-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.meta-span-2{grid-column:span 2}
+.meta-span-3{grid-column:1/-1}
+.tag-picker{
+  display:flex;flex-wrap:wrap;gap:6px;padding:7px 10px;border:1px solid var(--ui-outline);
+  border-radius:8px;background:#fff;min-height:38px;align-items:center;
+}
+.tag-chip{
+  display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:4px;
+  font-size:12px;cursor:pointer;border:1px solid transparent;transition:background-color .16s;
+}
+.tag-chip.picked{background:var(--ui-selected-bg);color:var(--ui-selected);border-color:#BCC5F5;font-weight:500}
+.tag-chip.unpicked{background:var(--ui-neutral-bg);color:var(--ui-secondary)}
+.tag-chip.unpicked:hover{background:#E2E6F2}
+.cover-box{
+  display:flex;align-items:center;gap:14px;padding:10px 12px;border:1px dashed #BAC3DA;
+  border-radius:8px;background:#FAFBFD;
+}
+.cover-box img{width:112px;height:66px;object-fit:cover;border-radius:6px;border:var(--line)}
+.switch-row{
+  display:flex;align-items:center;gap:10px;min-height:36px;padding:0 2px;
+}
+.switch-row input[type="checkbox"]{width:18px;height:18px;min-height:auto;accent-color:var(--ui-primary);cursor:pointer}
+
+/* md-editor-v3 Shell */
+.md-shell{border:var(--line);border-radius:12px;background:#fff;overflow:hidden}
+.md-toolbar{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;
+  padding:8px 12px;background:#F8F9FD;border-bottom:var(--line);
+}
+.md-tools{display:flex;align-items:center;flex-wrap:wrap;gap:3px}
+.md-tools button{
+  min-height:30px;padding:4px 8px;border:0;background:transparent;color:var(--ui-secondary);
+  font-size:13px;border-radius:6px;
+}
+.md-tools button:hover:enabled{background:var(--ui-selected-bg);color:var(--ui-primary)}
+.md-tools button[aria-pressed="true"]{background:var(--ui-selected-bg);color:var(--ui-selected);font-weight:600}
+.md-sep{width:1px;height:18px;background:var(--ui-divider);margin:0 4px}
+.md-body{display:grid;grid-template-columns:1fr 1fr;min-height:520px}
+.md-body.mode-edit{grid-template-columns:1fr}
+.md-body.mode-preview{grid-template-columns:1fr}
+.md-body.with-toc{grid-template-columns:1fr 1fr 220px}
+.md-body.mode-edit.with-toc{grid-template-columns:1fr 220px}
+.md-body.mode-preview.with-toc{grid-template-columns:1fr 220px}
+.md-input-pane{border-right:var(--line);display:flex;flex-direction:column}
+.md-input-pane textarea{
+  flex:1;width:100%;min-height:520px;border:0;border-radius:0;padding:18px 20px;
+  font:14px/24px ui-monospace,Consolas,"Courier New",monospace;resize:none;outline:none;
+}
+.md-preview-pane{padding:20px 26px;overflow:auto;max-height:680px;background:#fff}
+.md-toc-pane{
+  border-left:var(--line);background:#FAFBFD;padding:16px 14px;overflow:auto;max-height:680px;
+}
+.md-toc-pane h4{font-size:12px;color:var(--ui-muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px}
+.toc-list{list-style:none;padding:0;display:grid;gap:4px}
+.toc-list button{
+  width:100%;justify-content:flex-start;border:0;background:transparent;padding:4px 8px;
+  min-height:28px;font-size:13px;color:var(--ui-secondary);text-align:left;white-space:normal;line-height:19px;
+}
+.toc-list button:hover:enabled{background:var(--ui-selected-bg);color:var(--ui-primary)}
+.toc-h2{padding-left:16px!important}
+.toc-h3{padding-left:28px!important;font-size:12px!important}
+.md-footer{
+  padding:8px 16px;background:#F8F9FD;border-top:var(--line);font-size:12px;color:var(--ui-muted);
+}
+
+/* Rendered Markdown Typography */
+.md-prose{color:var(--ui-text);font-size:15px;line-height:1.78;overflow-wrap:anywhere}
+.md-prose h1{font-size:24px;line-height:34px;margin:0 0 14px;padding-bottom:8px;border-bottom:var(--line)}
+.md-prose h2{font-size:19px;line-height:28px;margin:24px 0 10px}
+.md-prose h3{font-size:16px;line-height:24px;margin:18px 0 8px}
+.md-prose p{color:var(--ui-text);margin:0 0 12px}
+.md-prose ul,.md-prose ol{padding-left:22px;margin:0 0 12px}
+.md-prose li{margin:4px 0}
+.md-prose blockquote{
+  margin:12px 0;padding:10px 14px;border-left:3px solid var(--ui-primary);
+  background:#F6F8FE;color:var(--ui-secondary);border-radius:0 8px 8px 0;
+}
+.md-prose code{
+  background:#EFF2FA;color:#2E3B8F;padding:1px 5px;border-radius:4px;font-size:13px;
+}
+.md-prose pre{
+  background:#161C34;color:#E7ECFA;padding:14px 16px;border-radius:8px;
+  overflow:auto;margin:12px 0;line-height:1.6;
+}
+.md-prose pre code{background:transparent;color:inherit;padding:0;font-size:13px}
+.md-prose hr{border:0;border-top:var(--line);margin:20px 0}
+.md-prose img{max-width:100%;border-radius:8px;border:var(--line);margin:10px 0;display:block}
+.md-prose table{margin:14px 0;border:var(--line);border-radius:8px;overflow:hidden}
+.md-prose th,.md-prose td{padding:8px 12px;border:var(--line);height:auto}
+
+/* Reader Page */
+.reader-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
+.reader-article{padding:28px 34px}
+.reader-cover{width:100%;max-height:280px;object-fit:cover;border-radius:10px;border:var(--line);margin-bottom:20px}
+.reader-meta{
+  display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 0 20px;
+  margin-bottom:22px;border-bottom:var(--line);color:var(--ui-muted);font-size:13px;
+}
+.reader-side{position:sticky;top:76px;display:grid;gap:16px}
+.side-card{padding:16px 18px}
+.side-card h3{font-size:14px;margin-bottom:10px}
+.oss-ref-item{
+  padding:8px 0;border-bottom:var(--line);font-size:12px;display:grid;gap:2px;
+}
+.oss-ref-item:last-child{border-bottom:0}
+
+/* Dialogs & Drawers */
+dialog{
+  padding:0;border:0;border-radius:12px;color:var(--ui-text);
+  width:min(540px,calc(100% - 32px));max-height:90dvh;box-shadow:var(--shadow);
+}
+dialog::backdrop{background:rgb(17 23 46 / 44%)}
+dialog[open]{display:flex;flex-direction:column;animation:dlgOpen .22s cubic-bezier(.22,1,.36,1)}
+dialog.confirm{width:min(420px,calc(100% - 32px))}
+dialog.wide{width:min(680px,calc(100% - 32px))}
+@keyframes dlgOpen{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+.dlg-head,.dlg-foot{padding:16px 22px;border-bottom:var(--line);flex:none}
+.dlg-foot{border-bottom:0;border-top:var(--line);justify-content:flex-end}
+.dlg-body{padding:20px 22px;overflow:auto;flex:1}
+.oss-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.oss-card{
+  border:1px solid var(--ui-divider);border-radius:8px;overflow:hidden;cursor:pointer;
+  transition:border-color .16s,box-shadow .16s;background:#fff;text-align:left;padding:0;display:block;
+}
+.oss-card:hover{border-color:var(--ui-primary);box-shadow:0 4px 12px rgb(64 85 223 / 12%)}
+.oss-card img{width:100%;height:88px;object-fit:cover;display:block;border-bottom:var(--line)}
+.oss-card .info{padding:8px 10px}
+.color-opts{display:flex;gap:8px;flex-wrap:wrap}
+.color-opt{
+  border:2px solid transparent;border-radius:6px;padding:3px 10px;min-height:30px;font-size:12px;
+}
+.color-opt[aria-pressed="true"]{border-color:var(--ui-text)}
+
+/* Category Tree Table */
+.tree-cell{display:flex;align-items:center;gap:6px;min-width:220px}
+.tree-toggle{
+  width:24px;height:24px;min-height:24px;padding:0;border:0;border-radius:6px;
+  background:transparent;color:var(--ui-secondary);flex:none;
+}
+.tree-toggle:hover:enabled{background:var(--ui-selected-bg);color:var(--ui-primary)}
+.tree-toggle svg{width:14px;height:14px;transition:transform .16s ease-out}
+.tree-toggle.collapsed svg{transform:rotate(-90deg)}
+.tree-spacer{width:24px;height:24px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:#B8C2DA}
+.lvl-badge{
+  font-size:11px;line-height:16px;padding:1px 6px;border-radius:4px;font-weight:500;flex:none;
+  background:#EFF2FA;color:var(--ui-secondary);
+}
+.lvl-1{background:var(--ui-selected-bg);color:var(--ui-selected)}
+.lvl-2{background:var(--ui-info-bg);color:var(--ui-info)}
+.lvl-3{background:var(--ui-neutral-bg);color:var(--ui-neutral)}
+
+/* Responsive */
+@media (max-width:1199px){
+  :root{--side:192px;--gap:24px}
+  .meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .meta-span-2{grid-column:span 2}
+  .reader-layout{grid-template-columns:1fr}
+  .reader-side{position:static}
+}
+@media (max-width:960px){
+  .md-body,.md-body.with-toc{grid-template-columns:1fr}
+  .md-input-pane{border-right:0;border-bottom:var(--line)}
+  .md-toc-pane{border-left:0;border-top:var(--line)}
+}
+@media (max-width:767px){
+  :root{--gap:16px}
+  header{padding:0 14px}
+  #menuBtn{display:inline-flex}
+  .role-switch span,.proto-tag{display:none}
+  aside{transform:translateX(-100%);transition:transform .24s cubic-bezier(.22,1,.36,1);width:236px}
+  aside.open{transform:none}
+  #navBackdrop.open{display:block}
+  main{margin-left:0;padding:72px 16px 28px}
+  h1{font-size:20px;line-height:28px}
+  .meta-grid{grid-template-columns:1fr}
+  .meta-span-2,.meta-span-3{grid-column:auto}
+  .reader-article{padding:18px}
+  .oss-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<header>
+  <button id="menuBtn" class="icon" aria-label="打开导航菜单" onclick="toggleNav()">
+    <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8M8 11h6"/></svg>
+    </span>
+    <span>blog-app</span>
+  </div>
+  <span class="proto-tag">交互原型 · Mock 数据</span>
+  <div class="grow"></div>
+  <div class="role-switch" title="切换角色视角验证前端权限展示">
+    <span>模拟视角</span>
+    <select id="roleSelect" aria-label="切换当前模拟角色" onchange="switchRole(this.value)">
+      <option value="ADMIN">ADMIN（全部权限）</option>
+      <option value="EDITOR">编辑者（文章/分类/标签读写）</option>
+      <option value="READER">只读成员（仅查看与阅读）</option>
+    </select>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="flex" style="gap:8px">
+    <span class="avatar" id="userAvatar">林</span>
+    <span id="userName" style="font-size:13px;font-weight:500">林默</span>
+  </div>
+</header>
+
+<div id="navBackdrop" onclick="toggleNav(false)"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar" aria-label="主导航">
+  <div class="nav-group">
+    <h3>博客内容管理</h3>
+    <button class="nav-item" data-view="posts" onclick="go('posts')">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5M8 9h2"/></svg>
+      <span>文章管理</span>
+      <span class="nav-badge" id="navPostCount">0</span>
+    </button>
+    <button class="nav-item" data-view="categories" onclick="go('categories')">
+      <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      <span>分类管理</span>
+      <span class="nav-badge" id="navCatCount">0</span>
+    </button>
+    <button class="nav-item" data-view="tags" onclick="go('tags')">
+      <svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>
+      <span>标签管理</span>
+      <span class="nav-badge" id="navTagCount">0</span>
+    </button>
+  </div>
+
+  <div class="nav-group">
+    <h3>基础底座（复用脚手架）</h3>
+    <button class="nav-item nav-inherited" data-view="scaffoldInfo" onclick="go('scaffoldInfo','oss')">
+      <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+      <span>对象存储（OSS）</span>
+    </button>
+    <button class="nav-item nav-inherited" data-view="scaffoldRbac" onclick="go('scaffoldInfo','rbac')">
+      <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <span>系统与权限（RBAC）</span>
+    </button>
+  </div>
+
+  <div class="nav-foot">
+    <div>前端 <code>5175</code> · 网关 <code>18200</code> · 服务 <code>18201</code></div>
+    <div style="margin-top:4px">独立库 <code>blog_app</code> · 编辑器 <code>md-editor-v3</code></div>
+  </div>
+</aside>
+
+<!-- Main Content -->
+<main id="app" tabindex="-1"></main>
+
+<!-- Category Dialog -->
+<dialog id="catDialog" aria-labelledby="catDlgTitle">
+  <div class="dlg-head split">
+    <h2 id="catDlgTitle">新建分类</h2>
+    <button class="icon" aria-label="关闭" onclick="closeDialog('catDialog')">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body stack">
+    <input type="hidden" id="catId">
+    <label class="field" id="catParentField">
+      <span>上级分类 <small class="muted">（留空表示顶级一级分类，编辑时自动排除自身及子级以防循环）</small></span>
+      <select id="catParent"></select>
+      <span class="err" hidden>上级分类选择不合法</span>
+    </label>
+    <label class="field" id="catNameField">
+      <span>分类名称 *</span>
+      <input id="catName" maxlength="40" placeholder="例如：后端架构">
+      <span class="err" hidden>请输入分类名称</span>
+    </label>
+    <label class="field" id="catCodeField">
+      <span>分类编码 * <small class="muted">（小写英文、数字或连字符，全库唯一）</small></span>
+      <input id="catCode" maxlength="40" placeholder="例如：backend-arch">
+      <span class="err" hidden>请输入合法且唯一的分类编码</span>
+    </label>
+    <div class="flex" style="gap:16px">
+      <label class="field grow">
+        <span>排序号（越小越靠前）</span>
+        <input id="catSort" type="number" min="0" max="9999" value="10">
+      </label>
+      <label class="field grow">
+        <span>状态</span>
+        <select id="catEnabled">
+          <option value="true">启用（允许新文章选择）</option>
+          <option value="false">停用（仅保留历史关联回显）</option>
+        </select>
+      </label>
+    </div>
+    <label class="field">
+      <span>分类说明</span>
+      <textarea id="catDesc" rows="3" maxlength="200" placeholder="简要说明该分类收录的文章主题"></textarea>
+    </label>
+  </div>
+  <div class="dlg-foot actions">
+    <button onclick="closeDialog('catDialog')">取消</button>
+    <button class="primary" onclick="saveCategory()">保存分类</button>
+  </div>
+</dialog>
+
+<!-- Tag Dialog -->
+<dialog id="tagDialog" aria-labelledby="tagDlgTitle">
+  <div class="dlg-head split">
+    <h2 id="tagDlgTitle">新建标签</h2>
+    <button class="icon" aria-label="关闭" onclick="closeDialog('tagDialog')">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body stack">
+    <input type="hidden" id="tagId">
+    <label class="field" id="tagNameField">
+      <span>标签名称 *</span>
+      <input id="tagName" maxlength="24" placeholder="例如：Spring Boot">
+      <span class="err" hidden>请输入标签名称</span>
+    </label>
+    <label class="field" id="tagCodeField">
+      <span>标签编码 * <small class="muted">（小写英文、数字或连字符，全库唯一）</small></span>
+      <input id="tagCode" maxlength="32" placeholder="例如：spring-boot">
+      <span class="err" hidden>请输入合法且唯一的标签编码</span>
+    </label>
+    <div class="field">
+      <span>标签色标</span>
+      <div class="color-opts" id="tagColorOpts"></div>
+    </div>
+  </div>
+  <div class="dlg-foot actions">
+    <button onclick="closeDialog('tagDialog')">取消</button>
+    <button class="primary" onclick="saveTag()">保存标签</button>
+  </div>
+</dialog>
+
+<!-- OSS Picker Dialog -->
+<dialog id="ossDialog" class="wide" aria-labelledby="ossDlgTitle">
+  <div class="dlg-head split">
+    <div>
+      <h2 id="ossDlgTitle">选择或上传图片（对接 OSS 模块）</h2>
+      <small>本地上传将先进入 OSS 临时暂存区，保存文章时在同一事务内绑定 <code>oss_file_reference</code> 引用</small>
+    </div>
+    <button class="icon" aria-label="关闭" onclick="closeDialog('ossDialog')">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body stack">
+    <div class="notice info">
+      <svg viewBox="0 0 24 24" style="margin-top:2px"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <div>通过后端 <code>OssFiles</code> 本地门面暂存与绑定引用：若放弃编辑未保存文章，OSS 清理任务会按到期策略自动回收未引用对象。</div>
+    </div>
+    <div class="split wrap" style="padding:14px 16px;border:1px dashed var(--ui-outline);border-radius:10px;background:#FAFBFD">
+      <div>
+        <div style="font-weight:500">上传新图片到默认存储（MinIO · local-public）</div>
+        <small>支持 PNG / JPG / WebP，单文件上限 50 MiB</small>
+      </div>
+      <div class="actions">
+        <label class="bare" style="display:inline-flex">
+          <input id="localImgInput" type="file" accept="image/*" hidden onchange="handleLocalImageUpload(event)">
+          <button type="button" onclick="document.getElementById('localImgInput').click()">选择本地图片</button>
+        </label>
+        <button type="button" class="primary" onclick="simulateMockUpload()">模拟上传示例图</button>
+      </div>
+    </div>
+    <div>
+      <div class="split" style="margin-bottom:10px">
+        <strong style="font-size:13px">已有 OSS 图片资源（点击直接选用）</strong>
+        <small id="ossCountLabel"></small>
+      </div>
+      <div class="oss-grid" id="ossGrid"></div>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <button onclick="closeDialog('ossDialog')">关闭</button>
+  </div>
+</dialog>
+
+<!-- Confirm / Alert Dialog -->
+<dialog id="confirmDialog" class="confirm" aria-labelledby="confirmTitle">
+  <div class="dlg-head split">
+    <h2 id="confirmTitle">确认操作</h2>
+    <button class="icon" aria-label="关闭" onclick="closeDialog('confirmDialog')">
+      <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div class="dlg-body stack">
+    <div id="confirmBody"></div>
+  </div>
+  <div class="dlg-foot actions" id="confirmActions"></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+// ========== Mock SVG Assets (Zero External Network) ==========
+function makeSvgCover(title, subtitle, c1, c2) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs>
+    <rect width="800" height="420" fill="url(#g)"/>
+    <circle cx="690" cy="70" r="150" fill="#ffffff" fill-opacity="0.09"/>
+    <circle cx="120" cy="360" r="190" fill="#ffffff" fill-opacity="0.06"/>
+    <rect x="52" y="54" width="108" height="28" rx="6" fill="#ffffff" fill-opacity="0.18"/>
+    <text x="106" y="73" text-anchor="middle" fill="#ffffff" font-family="system-ui,sans-serif" font-size="13" font-weight="600">BLOG-APP OSS</text>
+    <text x="52" y="210" fill="#ffffff" font-family="system-ui,sans-serif" font-size="36" font-weight="700">${title}</text>
+    <text x="52" y="256" fill="#E8EEFF" font-family="system-ui,sans-serif" font-size="18">${subtitle}</text>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+// ========== Initial Mock Data (18-digit string IDs per project standard) ==========
+let idSeq = 1040;
+function nextId() {
+  idSeq += 1;
+  return '202612300905' + String(idSeq).padStart(6, '0');
+}
+function nowStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+const OSS_FILES = [
+  {
+    id: '202612300810000001',
+    name: 'gateway-arch-cover.png',
+    size: '148 KB',
+    state: 'BOUND',
+    url: makeSvgCover('Spring Cloud 网关实践', 'WebFlux 限流 · JWT 验签 · 内省链路', '#1E2D7D', '#5F3AD4')
+  },
+  {
+    id: '202612300810000002',
+    name: 'vue3-markdown-editor.png',
+    size: '112 KB',
+    state: 'BOUND',
+    url: makeSvgCover('Vue 3 Markdown 工作台', 'md-editor-v3 · 实时分栏 · OSS 图床', '#2745B8', '#1F8A70')
+  },
+  {
+    id: '202612300810000003',
+    name: 'mysql-id-sequence.png',
+    size: '96 KB',
+    state: 'BOUND',
+    url: makeSvgCover('18 位时间序列主键设计', '无外键 · 独立连接池 · 有界退避', '#1A2447', '#3946CD')
+  },
+  {
+    id: '202612300810000004',
+    name: 'diagram-oss-flow.png',
+    size: '84 KB',
+    state: 'TEMPORARY',
+    url: makeSvgCover('OSS 暂存与事务绑定流程', '上传暂存 → 业务落库 → 绑定引用', '#3B2F7E', '#7141D9')
+  }
+];
+
+const TAG_COLORS = [
+  { code: 'primary', label: '靛蓝', cls: 'b-primary' },
+  { code: 'info', label: '信息蓝', cls: 'b-info' },
+  { code: 'success', label: '青绿', cls: 'b-success' },
+  { code: 'warning', label: '琥珀', cls: 'b-warning' },
+  { code: 'neutral', label: '中性灰', cls: 'b-neutral' }
+];
+
+const state = {
+  role: 'ADMIN', // ADMIN | EDITOR | READER
+  view: 'posts', // posts | editor | reader | categories | tags | scaffoldInfo
+  scaffoldTab: 'oss',
+  filters: { keyword: '', status: 'ALL', categoryId: '', tagId: '', pinnedOnly: false, page: 1 },
+  catFilter: { keyword: '', status: 'ALL' },
+  collapsedCats: new Set(),
+  tagFilter: { keyword: '' },
+  editingPostId: null,
+  readingPostId: null,
+  editorDraft: null,
+  editorDirty: false,
+  editorMode: 'split', // split | edit | preview
+  showToc: true,
+  ossPickerTarget: null, // 'cover' | 'markdown'
+
+  categories: [
+    { id: '202612300800000010', parentId: null, name: '技术专栏', code: 'tech', sortOrder: 10, enabled: true, description: '技术架构、工程实践与核心组件沉淀（一级目录）', updatedAt: '2026-12-28 10:00', version: 1 },
+    { id: '202612300800000001', parentId: '202612300800000010', name: '后端架构', code: 'backend-arch', sortOrder: 10, enabled: true, description: 'Java 21、Spring Boot / Cloud 微服务与持久化实践', updatedAt: '2026-12-28 14:20', version: 2 },
+    { id: '202612300800000011', parentId: '202612300800000001', name: 'Spring 微服务', code: 'spring-cloud-arch', sortOrder: 10, enabled: true, description: '网关路由、Nacos 配置、统一认证与限流实践', updatedAt: '2026-12-29 14:00', version: 1 },
+    { id: '202612300800000012', parentId: '202612300800000001', name: '数据库与存储', code: 'database-storage', sortOrder: 20, enabled: true, description: 'MySQL 主键发号、事务锁顺序与对象存储协同', updatedAt: '2026-12-29 16:30', version: 1 },
+    { id: '202612300800000002', parentId: '202612300800000010', name: '前端工程', code: 'frontend-eng', sortOrder: 20, enabled: true, description: 'Vue 3、TypeScript、组件设计与交互规范', updatedAt: '2026-12-29 10:05', version: 1 },
+    { id: '202612300800000013', parentId: '202612300800000002', name: 'Vue 3 生态', code: 'vue3-ecosystem', sortOrder: 10, enabled: true, description: 'Pinia、Vue Router、md-editor-v3 与主题适配', updatedAt: '2026-12-29 11:10', version: 1 },
+    { id: '202612300800000003', parentId: null, name: '研发效能', code: 'dev-efficiency', sortOrder: 20, enabled: true, description: '构建流水线、规范治理与排障复盘', updatedAt: '2026-12-26 16:40', version: 1 },
+    { id: '202612300800000005', parentId: '202612300800000003', name: '未关联子分类示例', code: 'empty-demo', sortOrder: 10, enabled: true, description: '无子分类且无文章引用，可用于体验直接删除分类', updatedAt: '2026-12-30 08:30', version: 1 },
+    { id: '202612300800000004', parentId: null, name: '历史归档', code: 'legacy-archive', sortOrder: 90, enabled: false, description: '已停用分类示例（仅保留历史文章回显，新建不可选）', updatedAt: '2026-12-20 09:00', version: 1 }
+  ],
+
+  tags: [
+    { id: '202612300801000001', name: 'Spring Cloud', code: 'spring-cloud', color: 'primary', createdAt: '2026-12-24 10:00' },
+    { id: '202612300801000002', name: 'Vue 3', code: 'vue-3', color: 'success', createdAt: '2026-12-24 10:05' },
+    { id: '202612300801000003', name: 'MySQL', code: 'mysql', color: 'info', createdAt: '2026-12-25 11:20' },
+    { id: '202612300801000004', name: 'Markdown', code: 'markdown', color: 'warning', createdAt: '2026-12-27 15:10' },
+    { id: '202612300801000005', name: 'OSS', code: 'oss', color: 'primary', createdAt: '2026-12-28 09:30' },
+    { id: '202612300801000006', name: '闲置标签示例', code: 'unused-tag', color: 'neutral', createdAt: '2026-12-30 08:15' }
+  ],
+
+  posts: [
+    {
+      id: '202612300802000001',
+      title: '基于 scaffold-app 构建独立业务系统的架构实践',
+      summary: '介绍如何复制脚手架并完成系统隔离、网关转发、Nacos 分组隔离与统一认证接入，避免修改原脚手架代码。',
+      categoryId: '202612300800000011',
+      tagIds: ['202612300801000001', '202612300801000003'],
+      status: 'PUBLISHED',
+      pinned: true,
+      coverFileId: '202612300810000001',
+      contentFileIds: ['202612300810000004'],
+      authorName: '林默',
+      publishedAt: '2026-12-29 18:10',
+      updatedAt: '2026-12-30 09:12',
+      version: 3,
+      content: `# 基于 scaffold-app 构建独立业务系统的架构实践
+
+本文记录 \`blog-app\` 从脚手架独立演进的核心约束与模块边界设计。
+
+## 1. 系统隔离原则
+
+- 源码独立维护在 \`systems/blog-app/\`，绝不修改 \`systems/scaffold-app/\`。
+- 独立数据库 \`blog_app\`、独立 Nacos 分组 \`BLOG_APP_GROUP\`、独立端口（前端 \`5175\` / 网关 \`18200\` / 主服务 \`18201\`）。
+- 认证中心独立登记 \`blog-app-web\`、受众 \`blog-app-api\` 与内省客户端 \`blog-app-introspection\`。
+
+## 2. 业务域模块划分
+
+在复用脚手架 \`system\`、\`audit\`、\`oss\` 三个既有业务域的基础上，新增 \`blog-app-module-blog\`：
+
+| 模块 | 职责说明 | 独占数据表 |
+| --- | --- | --- |
+| \`blog-app-module-blog-api\` | 对外 Java 契约、枚举与只读查询接口 | 无 |
+| \`blog-app-module-blog-biz\` | 文章、分类、标签控制器、事务服务与持久化 | \`blog_category\`、\`blog_tag\`、\`blog_post\`、\`blog_post_tag\` |
+
+## 3. OSS 附件与图文协同
+
+封面图与 Markdown 文内插图均复用 \`blog-app-module-oss-api\` 提供的 \`OssFiles\` 门面：
+
+![OSS 暂存与事务绑定流程](${OSS_FILES[3].url})
+
+> 提示：前端上传图片先落入 OSS 临时态；点击「保存草稿」或「发布」时，服务端在同一事务内写入文章并更新引用关系，删除或替换图片后自动释放旧引用。
+
+### 关键代码示例
+
+\`\`\`java
+@Transactional(rollbackFor = Exception.class)
+public PostDetail savePost(Actor actor, SavePostCommand cmd) {
+    // 1. 校验分类启用态与标签存在性
+    // 2. 写入 blog_post 与 blog_post_tag（18位时间序列主键）
+    // 3. 同步封面图与正文引用的 oss_file_reference
+    return loadDetail(postId);
+}
+\`\`\`
+`
+    },
+    {
+      id: '202612300802000002',
+      title: 'Vue 3 集成 md-editor-v3 打造沉浸式 Markdown 编辑体验',
+      summary: '结合本仓视觉规范与 Element Plus 主题变量，封装分栏实时预览、目录大纲与 OSS 图片上传钩子。',
+      categoryId: '202612300800000013',
+      tagIds: ['202612300801000002', '202612300801000004', '202612300801000005'],
+      status: 'PUBLISHED',
+      pinned: false,
+      coverFileId: '202612300810000002',
+      contentFileIds: [],
+      authorName: '苏禾',
+      publishedAt: '2026-12-28 15:30',
+      updatedAt: '2026-12-29 11:20',
+      version: 2,
+      content: `# Vue 3 集成 md-editor-v3 打造沉浸式 Markdown 编辑体验
+
+## 选型理由
+
+1. 原生 Vue 3 + TypeScript 编写，契合 \`<script setup lang="ts">\` 严格类型检查。
+2. 开箱支持 **分栏实时预览**、**目录大纲（MdCatalog）**、代码块高亮与图片上传钩子。
+3. 支持自定义主题变量，可与 \`src/assets/theme.css\` 中的 \`--ui-*\` 配色体系保持一致。
+
+## 图片上传接入 OSS
+
+在 \`onUploadImg\` 回调中调用后端 \`POST /api/blog-app/v1/oss/files\` 上传图片，拿到公共访问链接与 18 位文件 ID：
+
+- 将公共访问链接插入 Markdown 光标处；
+- 将文件 ID 记录到当前文章的附件集合，提交保存时随正文一并交由服务端核对绑定。
+`
+    },
+    {
+      id: '202612300802000003',
+      title: '18 位时间序列主键与并发发号机制避坑指南',
+      summary: '梳理 id_sequence 独立连接池、UTC 时钟校验以及文章并发编辑时乐观锁版本号处理的最佳实践。',
+      categoryId: '202612300800000012',
+      tagIds: ['202612300801000003'],
+      status: 'DRAFT',
+      pinned: false,
+      coverFileId: '202612300810000003',
+      contentFileIds: [],
+      authorName: '林默',
+      publishedAt: null,
+      updatedAt: '2026-12-30 10:45',
+      version: 1,
+      content: `# 18 位时间序列主键与并发发号机制避坑指南
+
+## 草稿待补充清单
+
+- 补充高并发下的 \`id_sequence\` 锁等待监控指标
+- 说明 OpenAPI 与前端全程使用 \`string\` 传递 18 位 ID 的必要性（避免 JS \`Number.MAX_SAFE_INTEGER\` 精度丢失）
+
+## 并发版本冲突（409）
+
+文章编辑采用乐观锁 \`version\` 字段。双窗口同时编辑同一篇文章时，后提交的一方会收到 \`409 CONFLICT\`，提示刷新最新内容后再合并保存。
+`
+    },
+    {
+      id: '202612300802000004',
+      title: '旧版接口联调说明（已下架示例）',
+      summary: '演示文章从已发布下架后的状态流转，以及关联停用分类时的只读回显表现。',
+      categoryId: '202612300800000004',
+      tagIds: ['202612300801000001'],
+      status: 'OFFLINE',
+      pinned: false,
+      coverFileId: null,
+      contentFileIds: [],
+      authorName: '周行',
+      publishedAt: '2026-12-21 13:00',
+      updatedAt: '2026-12-27 17:00',
+      version: 4,
+      content: `# 旧版接口联调说明
+
+该文档已标记为 **已下架**，可随时编辑修订后重新发布，或彻底删除。
+
+> 注意：本文所属分类「历史归档」当前已停用，编辑页面会提示保留原分类或改选其他启用分类。
+`
+    }
+  ]
+};
+
+// ========== Permission Helpers ==========
+function canWritePost() { return state.role === 'ADMIN' || state.role === 'EDITOR'; }
+function canWriteTaxonomy() { return state.role === 'ADMIN' || state.role === 'EDITOR'; }
+
+function switchRole(role) {
+  state.role = role;
+  const users = { ADMIN: ['林默', '林'], EDITOR: ['苏禾', '苏'], READER: ['陈阅', '陈'] };
+  document.getElementById('userName').textContent = users[role][0];
+  document.getElementById('userAvatar').textContent = users[role][1];
+  if (state.view === 'editor' && !canWritePost()) {
+    state.view = 'posts';
+    showToast('当前角色仅具备只读权限，已返回文章列表');
+  } else {
+    showToast(`已切换为「${role}」视角`);
+  }
+  render();
+}
+
+// ========== Utilities ==========
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+}
+function getCategory(id) { return state.categories.find(c => c.id === id); }
+function getTag(id) { return state.tags.find(t => t.id === id); }
+function getOssFile(id) { return OSS_FILES.find(f => f.id === id); }
+function tagColorCls(code) { return (TAG_COLORS.find(c => c.code === code) || TAG_COLORS[0]).cls; }
+function countPostsByCategory(catId) { return state.posts.filter(p => p.categoryId === catId).length; }
+function countPostsByTag(tagId) { return state.posts.filter(p => p.tagIds.includes(tagId)).length; }
+
+// ========== Category Tree Helpers ==========
+function getChildCategories(parentId) {
+  return state.categories
+    .filter(c => (c.parentId || null) === (parentId || null))
+    .sort((a, b) => (a.sortOrder - b.sortOrder) || a.id.localeCompare(b.id));
+}
+function getDescendantIds(catId) {
+  const out = [];
+  const stack = getChildCategories(catId).map(c => c.id);
+  while (stack.length) {
+    const cur = stack.pop();
+    out.push(cur);
+    getChildCategories(cur).forEach(ch => stack.push(ch.id));
+  }
+  return out;
+}
+function getAncestorIds(catId) {
+  const out = [];
+  let cur = getCategory(catId);
+  const seen = new Set();
+  while (cur && cur.parentId && !seen.has(cur.parentId)) {
+    seen.add(cur.parentId);
+    out.unshift(cur.parentId);
+    cur = getCategory(cur.parentId);
+  }
+  return out;
+}
+function getCategoryPath(catId) {
+  const c = getCategory(catId);
+  if (!c) return '未分类';
+  return [...getAncestorIds(catId).map(id => getCategory(id)?.name || ''), c.name].filter(Boolean).join(' / ');
+}
+function getCategoryDepth(catId) {
+  return getAncestorIds(catId).length + 1;
+}
+function countPostsInSubtree(catId) {
+  const ids = new Set([catId, ...getDescendantIds(catId)]);
+  return state.posts.filter(p => ids.has(p.categoryId)).length;
+}
+function getCategoryTreeFlat() {
+  const rows = [];
+  function walk(parentId, depth) {
+    for (const cat of getChildCategories(parentId)) {
+      const children = getChildCategories(cat.id);
+      rows.push({
+        cat,
+        depth,
+        hasChildren: children.length > 0,
+        childCount: children.length,
+        directCount: countPostsByCategory(cat.id),
+        totalCount: countPostsInSubtree(cat.id)
+      });
+      walk(cat.id, depth + 1);
+    }
+  }
+  walk(null, 1);
+  return rows;
+}
+function renderCategoryOptions(selectedId, { excludeIds = [], onlyEnabledOrId = null, emptyLabel = null } = {}) {
+  const excluded = new Set(excludeIds);
+  const flat = getCategoryTreeFlat();
+  let html = emptyLabel !== null ? `<option value="" ${!selectedId ? 'selected' : ''}>${esc(emptyLabel)}</option>` : '';
+  for (const node of flat) {
+    const c = node.cat;
+    if (excluded.has(c.id)) continue;
+    if (onlyEnabledOrId !== null && !c.enabled && c.id !== onlyEnabledOrId) continue;
+    const prefix = node.depth > 1 ? '\u3000'.repeat(node.depth - 1) + '└ ' : '';
+    const suffix = c.enabled ? '' : (onlyEnabledOrId ? '（已停用·仅历史回显）' : '（已停用）');
+    html += `<option value="${c.id}" ${selectedId === c.id ? 'selected' : ''}>${prefix}${esc(c.name)}${suffix}</option>`;
+  }
+  return html;
+}
+
+function statusBadge(status) {
+  if (status === 'PUBLISHED') return '<span class="badge dot b-success">已发布</span>';
+  if (status === 'DRAFT') return '<span class="badge dot b-neutral">草稿</span>';
+  return '<span class="badge dot b-warning">已下架</span>';
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+}
+
+function toggleNav(force) {
+  const side = document.getElementById('sidebar');
+  const bd = document.getElementById('navBackdrop');
+  const open = typeof force === 'boolean' ? force : !side.classList.contains('open');
+  side.classList.toggle('open', open);
+  bd.classList.toggle('open', open);
+}
+
+function openDialog(id) {
+  const d = document.getElementById(id);
+  if (!d.open) d.showModal();
+}
+function closeDialog(id) {
+  const d = document.getElementById(id);
+  if (d.open) d.close();
+}
+
+function showConfirm({ title, bodyHtml, confirmText = '确认', destructive = false, infoOnly = false, onConfirm }) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmBody').innerHTML = bodyHtml;
+  const actions = document.getElementById('confirmActions');
+  actions.innerHTML = '';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = infoOnly ? '我知道了' : '取消';
+  cancelBtn.onclick = () => closeDialog('confirmDialog');
+  actions.appendChild(cancelBtn);
+  if (!infoOnly) {
+    const okBtn = document.createElement('button');
+    okBtn.textContent = confirmText;
+    okBtn.className = destructive ? 'destructive' : 'primary';
+    okBtn.onclick = () => { closeDialog('confirmDialog'); onConfirm && onConfirm(); };
+    actions.appendChild(okBtn);
+  }
+  openDialog('confirmDialog');
+  // Per frontend.md: destructive dialogs focus Cancel by default
+  cancelBtn.focus();
+}
+
+// ========== Lightweight Safe Markdown Parser + TOC Extractor ==========
+function parseMarkdown(md) {
+  const text = String(md || '').replace(/\r\n/g, '\n');
+  const lines = text.split('\n');
+  const toc = [];
+  let html = '';
+  let inCode = false;
+  let codeLang = '';
+  let codeBuf = [];
+  let listType = null;
+  let tableRows = [];
+
+  function flushList() {
+    if (listType) { html += `</${listType}>`; listType = null; }
+  }
+  function flushTable() {
+    if (!tableRows.length) return;
+    const head = tableRows[0];
+    const body = tableRows.slice(2);
+    html += '<table><thead><tr>' + head.map(c => `<th>${inlineMd(c)}</th>`).join('') + '</tr></thead><tbody>';
+    for (const row of body) {
+      html += '<tr>' + row.map(c => `<td>${inlineMd(c)}</td>`).join('') + '</tr>';
+    }
+    html += '</tbody></table>';
+    tableRows = [];
+  }
+  function inlineMd(raw) {
+    let s = esc(raw);
+    // Images: ![alt](url) — allow data:image/, blob:, http://, https://
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+      const safe = /^(data:image\/|blob:|https?:\/\/)/i.test(url) ? url : '';
+      return safe ? `<img src="${safe}" alt="${alt}">` : `<code>[图片链接已拦截]</code>`;
+    });
+    // Links: [text](url)
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    return s;
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim().startsWith('```')) {
+      flushList(); flushTable();
+      if (!inCode) {
+        inCode = true; codeLang = line.trim().slice(3).trim(); codeBuf = [];
+      } else {
+        html += `<pre><code data-lang="${esc(codeLang)}">${esc(codeBuf.join('\n'))}</code></pre>`;
+        inCode = false; codeLang = ''; codeBuf = [];
+      }
+      continue;
+    }
+    if (inCode) { codeBuf.push(line); continue; }
+
+    // Table detection
+    if (/^\|.+\|$/.test(line.trim())) {
+      flushList();
+      const cells = line.trim().slice(1, -1).split('|').map(c => c.trim());
+      tableRows.push(cells);
+      continue;
+    } else {
+      flushTable();
+    }
+
+    const trimmed = line.trim();
+    if (!trimmed) { flushList(); continue; }
+
+    const hMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    if (hMatch) {
+      flushList();
+      const lvl = hMatch[1].length;
+      const title = hMatch[2].trim();
+      const hid = 'md-h-' + (toc.length + 1);
+      toc.push({ id: hid, level: lvl, text: title });
+      html += `<h${lvl} id="${hid}">${inlineMd(title)}</h${lvl}>`;
+      continue;
+    }
+
+    if (/^---+$/.test(trimmed)) { flushList(); html += '<hr>'; continue; }
+
+    if (trimmed.startsWith('> ')) {
+      flushList();
+      html += `<blockquote>${inlineMd(trimmed.slice(2))}</blockquote>`;
+      continue;
+    }
+
+    const ulMatch = /^[-*]\s+(.+)$/.exec(trimmed);
+    if (ulMatch) {
+      if (listType !== 'ul') { flushList(); listType = 'ul'; html += '<ul>'; }
+      html += `<li>${inlineMd(ulMatch[1])}</li>`;
+      continue;
+    }
+
+    const olMatch = /^\d+\.\s+(.+)$/.exec(trimmed);
+    if (olMatch) {
+      if (listType !== 'ol') { flushList(); listType = 'ol'; html += '<ol>'; }
+      html += `<li>${inlineMd(olMatch[1])}</li>`;
+      continue;
+    }
+
+    flushList();
+    html += `<p>${inlineMd(trimmed)}</p>`;
+  }
+  if (inCode) {
+    html += `<pre><code>${esc(codeBuf.join('\n'))}</code></pre>`;
+  }
+  flushList(); flushTable();
+  return { html: html || '<p class="muted">暂无正文内容，请在左侧开始编写 Markdown…</p>', toc };
+}
+
+function calcReadingStats(md) {
+  const plain = String(md || '').replace(/```[\s\S]*?```/g, ' ').replace(/[#>*`~\-\[\]()]/g, ' ').trim();
+  const count = plain.replace(/\s+/g, '').length;
+  const mins = Math.max(1, Math.ceil(count / 380));
+  return { count, mins };
+}
+
+// ========== Navigation ==========
+function go(view, extra) {
+  if (state.view === 'editor' && state.editorDirty && view !== 'editor') {
+    showConfirm({
+      title: '放弃未保存的修改？',
+      bodyHtml: '<p>当前文章编辑器中有尚未保存的改动，离开页面将丢失草稿变更。</p>',
+      confirmText: '放弃并离开',
+      destructive: true,
+      onConfirm: () => { state.editorDirty = false; doGo(view, extra); }
+    });
+    return;
+  }
+  doGo(view, extra);
+}
+
+function doGo(view, extra) {
+  state.view = view;
+  if (view === 'scaffoldInfo' && extra) state.scaffoldTab = extra;
+  toggleNav(false);
+  render();
+  document.getElementById('app').focus({ preventScroll: true });
+}
+
+function updateNavMeta() {
+  document.getElementById('navPostCount').textContent = state.posts.length;
+  document.getElementById('navCatCount').textContent = state.categories.length;
+  document.getElementById('navTagCount').textContent = state.tags.length;
+  const activeKey = (state.view === 'editor' || state.view === 'reader') ? 'posts' :
+                    (state.view === 'scaffoldInfo' ? (state.scaffoldTab === 'oss' ? 'scaffoldInfo' : 'scaffoldRbac') : state.view);
+  document.querySelectorAll('aside .nav-item').forEach(btn => {
+    if (btn.dataset.view === activeKey) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+}
+
+// ========== Render Dispatcher ==========
+function render() {
+  updateNavMeta();
+  const app = document.getElementById('app');
+  if (state.view === 'posts') app.innerHTML = renderPostsPage();
+  else if (state.view === 'editor') app.innerHTML = renderEditorPage();
+  else if (state.view === 'reader') app.innerHTML = renderReaderPage();
+  else if (state.view === 'categories') app.innerHTML = renderCategoriesPage();
+  else if (state.view === 'tags') app.innerHTML = renderTagsPage();
+  else if (state.view === 'scaffoldInfo') app.innerHTML = renderScaffoldInfoPage();
+}
+
+// ========== View 1: Posts Management ==========
+function getFilteredPosts() {
+  const f = state.filters;
+  const kw = f.keyword.trim().toLowerCase();
+  const catScope = f.categoryId ? new Set([f.categoryId, ...getDescendantIds(f.categoryId)]) : null;
+  return state.posts
+    .filter(p => {
+      if (f.status !== 'ALL' && p.status !== f.status) return false;
+      if (catScope && !catScope.has(p.categoryId)) return false;
+      if (f.tagId && !p.tagIds.includes(f.tagId)) return false;
+      if (f.pinnedOnly && !p.pinned) return false;
+      if (kw && !(p.title.toLowerCase().includes(kw) || p.summary.toLowerCase().includes(kw))) return false;
+      return true;
+    })
+    .sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || b.updatedAt.localeCompare(a.updatedAt));
+}
+
+function renderPostsPage() {
+  const counts = {
+    ALL: state.posts.length,
+    PUBLISHED: state.posts.filter(p => p.status === 'PUBLISHED').length,
+    DRAFT: state.posts.filter(p => p.status === 'DRAFT').length,
+    OFFLINE: state.posts.filter(p => p.status === 'OFFLINE').length
+  };
+  const filtered = getFilteredPosts();
+  const f = state.filters;
+  const hasFilter = f.keyword || f.categoryId || f.tagId || f.pinnedOnly || f.status !== 'ALL';
+
+  const catOptions = renderCategoryOptions(f.categoryId, { emptyLabel: '全部分类（选父级自动含子分类）' });
+  const tagOptions = state.tags.map(t =>
+    `<option value="${t.id}" ${f.tagId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`
+  ).join('');
+
+  const rows = filtered.map(p => {
+    const cat = getCategory(p.categoryId);
+    const catPath = cat ? getCategoryPath(cat.id) : '';
+    const parentTrail = cat && cat.parentId ? getAncestorIds(cat.id).map(id => getCategory(id)?.name || '').filter(Boolean).join(' / ') : '';
+    const cover = p.coverFileId ? getOssFile(p.coverFileId) : null;
+    const tagBadges = p.tagIds.slice(0, 3).map(tid => {
+      const t = getTag(tid);
+      return t ? `<span class="badge ${tagColorCls(t.color)}">${esc(t.name)}</span>` : '';
+    }).join('') + (p.tagIds.length > 3 ? `<span class="badge b-neutral">+${p.tagIds.length - 3}</span>` : '');
+
+    return `<tr>
+      <td>
+        <div class="post-cell">
+          ${cover
+            ? `<img class="cover-thumb" src="${cover.url}" alt="封面">`
+            : `<div class="cover-placeholder" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></div>`}
+          <div class="grow">
+            <div class="flex" style="gap:6px;align-items:baseline">
+              ${p.pinned ? '<span class="pin-badge">置顶</span>' : ''}
+              <button class="post-title-btn" onclick="openReader('${p.id}')">${esc(p.title)}</button>
+            </div>
+            <small class="cut" style="max-width:340px;margin-top:2px" title="${esc(p.summary)}">${esc(p.summary || '暂无摘要')}</small>
+          </div>
+        </div>
+      </td>
+      <td>${cat
+        ? `<div title="${esc(catPath)}">
+             <span class="badge b-neutral">${esc(cat.name)}${cat.enabled ? '' : '·停用'}</span>
+             ${parentTrail ? `<small class="cut" style="max-width:150px;margin-top:2px">${esc(parentTrail)}</small>` : ''}
+           </div>`
+        : '<span class="muted">未分类</span>'}</td>
+      <td><div class="tag-list">${tagBadges || '<span class="muted">—</span>'}</div></td>
+      <td>${statusBadge(p.status)}</td>
+      <td>
+        <div style="color:var(--ui-text)">${esc(p.authorName)}</div>
+        <small>${esc(p.updatedAt)}</small>
+      </td>
+      <td>
+        <div class="actions">
+          <button class="link sm" onclick="openReader('${p.id}')">阅读</button>
+          ${canWritePost() ? `
+            <button class="link sm" onclick="openEditor('${p.id}')">编辑</button>
+            ${p.status === 'PUBLISHED'
+              ? `<button class="link sm" onclick="changePostStatus('${p.id}','OFFLINE')">下架</button>`
+              : `<button class="link sm" onclick="changePostStatus('${p.id}','PUBLISHED')">发布</button>`}
+            <button class="link sm" onclick="togglePin('${p.id}')">${p.pinned ? '取消置顶' : '置顶'}</button>
+            <button class="link sm danger-text" onclick="confirmDeletePost('${p.id}')">删除</button>
+          ` : ''}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="view-enter">
+    <div class="crumb"><span>博客内容管理</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg><span>文章管理</span></div>
+    <div class="heading split wrap">
+      <div>
+        <h1>文章管理</h1>
+        <p style="margin-top:4px">管理 Markdown 博客文章的撰写、发布流转、置顶推荐与分类标签关联</p>
+      </div>
+      ${canWritePost()
+        ? `<button class="primary" onclick="openEditor(null)">
+             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建文章
+           </button>`
+        : '<span class="badge b-neutral">当前为只读权限</span>'}
+    </div>
+
+    <div class="panel filters">
+      <label class="field search-field">
+        <span>关键词</span>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input value="${esc(f.keyword)}" placeholder="按文章标题或摘要搜索" oninput="setPostFilter('keyword',this.value)">
+        </div>
+      </label>
+      <label class="field">
+        <span>所属分类</span>
+        <select onchange="setPostFilter('categoryId',this.value)">
+          ${catOptions}
+        </select>
+      </label>
+      <label class="field">
+        <span>标签</span>
+        <select onchange="setPostFilter('tagId',this.value)">
+          <option value="">全部标签</option>
+          ${tagOptions}
+        </select>
+      </label>
+      <label class="field" style="flex:0 0 auto">
+        <span>推荐筛选</span>
+        <select onchange="setPostFilter('pinnedOnly',this.value==='true')" style="width:130px">
+          <option value="false" ${!f.pinnedOnly ? 'selected' : ''}>全部文章</option>
+          <option value="true" ${f.pinnedOnly ? 'selected' : ''}>仅看置顶</option>
+        </select>
+      </label>
+      <button onclick="resetPostFilters()" ${hasFilter ? '' : 'disabled'}>重置</button>
+    </div>
+
+    <div class="panel">
+      <div class="bar split">
+        <div class="tabs" role="tablist" aria-label="文章状态筛选">
+          ${[
+            ['ALL','全部'],
+            ['PUBLISHED','已发布'],
+            ['DRAFT','草稿'],
+            ['OFFLINE','已下架']
+          ].map(([k, lbl]) => `
+            <button role="tab" aria-pressed="${f.status === k}" onclick="setPostFilter('status','${k}')">
+              <span>${lbl}</span><span class="count-pill">${counts[k]}</span>
+            </button>
+          `).join('')}
+        </div>
+        <small>置顶文章自动排在列表前部 · 18 位 ID 按字符串传递</small>
+      </div>
+
+      ${filtered.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>文章信息</th>
+                <th style="width:168px">分类</th>
+                <th style="width:190px">标签</th>
+                <th style="width:104px">状态</th>
+                <th style="width:152px">作者 / 更新</th>
+                <th style="width:248px">操作</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <div class="pager split wrap">
+          <span>共 ${filtered.length} 篇文章（当前显示第 1–${filtered.length} 条）</span>
+          <div class="actions">
+            <button disabled>上一页</button>
+            <button aria-current="page">1</button>
+            <button disabled>下一页</button>
+          </div>
+        </div>
+      ` : `
+        <div class="empty">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          <h3>${state.posts.length ? '没有匹配当前筛选条件的文章' : '还没有任何博客文章'}</h3>
+          <p style="margin-bottom:16px">${state.posts.length ? '可以调整关键词、分类或状态页签后重试。' : '点击右上角“新建文章”开始使用 Markdown 撰写第一篇博客。'}</p>
+          ${state.posts.length ? '<button onclick="resetPostFilters()">清空筛选条件</button>' : ''}
+        </div>
+      `}
+    </div>
+  </div>`;
+}
+
+function setPostFilter(key, val) {
+  state.filters[key] = val;
+  render();
+}
+function resetPostFilters() {
+  state.filters = { keyword: '', status: 'ALL', categoryId: '', tagId: '', pinnedOnly: false, page: 1 };
+  render();
+}
+
+function changePostStatus(id, targetStatus) {
+  const p = state.posts.find(x => x.id === id);
+  if (!p) return;
+  const actionName = targetStatus === 'PUBLISHED' ? '发布' : '下架';
+  showConfirm({
+    title: `确认${actionName}文章？`,
+    bodyHtml: `<p>文章《<strong>${esc(p.title)}</strong>》状态将变更为 ${statusBadge(targetStatus)}。</p>`,
+    confirmText: `确认${actionName}`,
+    onConfirm: () => {
+      p.status = targetStatus;
+      p.version += 1;
+      p.updatedAt = nowStr();
+      if (targetStatus === 'PUBLISHED' && !p.publishedAt) p.publishedAt = p.updatedAt;
+      showToast(`已${actionName}《${p.title}》（版本 v${p.version}）`);
+      render();
+    }
+  });
+}
+
+function togglePin(id) {
+  const p = state.posts.find(x => x.id === id);
+  if (!p) return;
+  p.pinned = !p.pinned;
+  p.version += 1;
+  p.updatedAt = nowStr();
+  showToast(p.pinned ? `已置顶《${p.title}》` : `已取消置顶《${p.title}》`);
+  render();
+}
+
+function confirmDeletePost(id) {
+  const p = state.posts.find(x => x.id === id);
+  if (!p) return;
+  showConfirm({
+    title: '删除文章',
+    bodyHtml: `
+      <p>确定永久删除《<strong>${esc(p.title)}</strong>》吗？此操作不可撤销。</p>
+      <div class="notice warn" style="margin-top:8px">
+        <span>删除后将同步解除该文章关联的标签关系与 OSS 封面/正文图片引用。</span>
+      </div>`,
+    confirmText: '确认删除',
+    destructive: true,
+    onConfirm: () => {
+      state.posts = state.posts.filter(x => x.id !== id);
+      if (state.readingPostId === id) state.view = 'posts';
+      showToast(`已删除文章《${p.title}》`);
+      render();
+    }
+  });
+}
+
+// ========== View 2: Markdown Article Editor ==========
+function openEditor(postId) {
+  if (!canWritePost()) { showToast('当前角色无权编辑文章'); return; }
+  state.editingPostId = postId;
+  if (postId) {
+    const p = state.posts.find(x => x.id === postId);
+    state.editorDraft = JSON.parse(JSON.stringify(p));
+  } else {
+    const defaultCat = state.categories.find(c => c.enabled);
+    state.editorDraft = {
+      id: null,
+      title: '',
+      summary: '',
+      categoryId: defaultCat ? defaultCat.id : '',
+      tagIds: [],
+      status: 'DRAFT',
+      pinned: false,
+      coverFileId: null,
+      contentFileIds: [],
+      authorName: document.getElementById('userName').textContent,
+      publishedAt: null,
+      updatedAt: null,
+      version: 0,
+      content: `# 新文章标题\n\n在这里使用 Markdown 撰写正文内容。\n\n## 背景与目标\n\n- 支持分栏实时预览与目录大纲\n- 支持点击工具栏「插入图片」对接 OSS 模块\n`
+    };
+  }
+  state.editorDirty = false;
+  state.view = 'editor';
+  render();
+}
+
+function renderEditorPage() {
+  const d = state.editorDraft;
+  const parsed = parseMarkdown(d.content);
+  const stats = calcReadingStats(d.content);
+  const cover = d.coverFileId ? getOssFile(d.coverFileId) : null;
+  const currentCat = getCategory(d.categoryId);
+  const catOptions = renderCategoryOptions(d.categoryId, { onlyEnabledOrId: d.categoryId || '', emptyLabel: '请选择所属分类' });
+
+  const modeCls = state.editorMode === 'edit' ? 'mode-edit' : (state.editorMode === 'preview' ? 'mode-preview' : '');
+  const tocCls = state.showToc ? 'with-toc' : '';
+
+  return `<div class="view-enter">
+    <div class="editor-bar split wrap">
+      <div class="flex wrap" style="gap:12px">
+        <button class="sm" onclick="go('posts')">
+          <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>返回列表
+        </button>
+        <strong style="font-size:16px">${d.id ? '编辑文章' : '新建文章'}</strong>
+        ${statusBadge(d.status)}
+        ${d.version ? `<span class="badge b-neutral mono">v${d.version}</span>` : '<span class="badge b-info">未保存草稿</span>'}
+        <small id="editorStats">${stats.count} 字 · 预计阅读 ${stats.mins} 分钟</small>
+      </div>
+      <div class="actions">
+        ${d.id ? `<button onclick="previewCurrentFromEditor()">阅读视图</button>` : ''}
+        <button onclick="savePost('KEEP')">${d.id ? '保存修改' : '存为草稿'}</button>
+        <button class="primary" onclick="savePost('PUBLISHED')">${d.status === 'PUBLISHED' ? '保存并更新发布' : '保存并发布'}</button>
+      </div>
+    </div>
+
+    ${currentCat && !currentCat.enabled ? `
+      <div class="notice warn" style="margin-bottom:14px">
+        <svg viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <div>当前关联分类「<strong>${esc(currentCat.name)}</strong>」已停用。保留原分类仍可保存；若需调整请改选其他启用状态分类。</div>
+      </div>` : ''}
+
+    <div class="panel meta-card">
+      <div class="meta-grid">
+        <label class="field meta-span-2" id="edTitleField">
+          <span>文章标题 *</span>
+          <input id="edTitle" maxlength="120" value="${esc(d.title)}" placeholder="请输入清晰的文章标题" oninput="updateDraft('title',this.value)">
+          <span class="err" hidden>文章标题不能为空</span>
+        </label>
+        <label class="field" id="edCatField">
+          <span>所属分类 *</span>
+          <select id="edCat" onchange="updateDraft('categoryId',this.value)">
+            ${catOptions}
+          </select>
+          <span class="err" hidden>请选择所属分类</span>
+        </label>
+
+        <div class="field meta-span-2">
+          <div class="split">
+            <span>文章标签（点击选中/取消，最多 5 个）</span>
+            <button type="button" class="link sm" onclick="openQuickTagDialog()">+ 快速新建标签</button>
+          </div>
+          <div class="tag-picker" id="edTagPicker">
+            ${state.tags.map(t => {
+              const picked = d.tagIds.includes(t.id);
+              return `<button type="button" class="tag-chip ${picked ? 'picked' : 'unpicked'}" onclick="toggleDraftTag('${t.id}')">
+                ${picked ? '✓ ' : '+ '}${esc(t.name)}
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="field">
+          <span>推荐展示</span>
+          <label class="switch-row">
+            <input type="checkbox" ${d.pinned ? 'checked' : ''} onchange="updateDraft('pinned',this.checked)">
+            <span>设为置顶文章</span>
+          </label>
+        </div>
+
+        <label class="field meta-span-2">
+          <span>文章摘要 <small class="muted">（可选，留空将在保存时自动提取正文前 120 字）</small></span>
+          <input id="edSummary" maxlength="240" value="${esc(d.summary)}" placeholder="用于文章列表快速预览" oninput="updateDraft('summary',this.value)">
+        </label>
+
+        <div class="field">
+          <span>封面图（对接 OSS）</span>
+          <div class="cover-box">
+            ${cover
+              ? `<img src="${cover.url}" alt="封面预览">
+                 <div class="grow">
+                   <div class="cut" style="font-size:13px;font-weight:500">${esc(cover.name)}</div>
+                   <small class="mono cut">ID: ${cover.id}</small>
+                   <div class="actions" style="margin-top:6px">
+                     <button type="button" class="sm" onclick="openOssPicker('cover')">更换</button>
+                     <button type="button" class="sm danger-text" onclick="removeCover()">移除</button>
+                   </div>
+                 </div>`
+              : `<div class="grow">
+                   <div style="font-size:13px;color:var(--ui-secondary)">未设置封面图</div>
+                   <small>从 OSS 上传或选用图片</small>
+                 </div>
+                 <button type="button" class="sm" onclick="openOssPicker('cover')">选择图片</button>`}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Simulated md-editor-v3 component -->
+    <div class="md-shell" aria-label="Markdown 编辑器（md-editor-v3 交互模拟）">
+      <div class="md-toolbar">
+        <div class="md-tools">
+          <button type="button" title="一级标题" onclick="insertMd('# ','')">H1</button>
+          <button type="button" title="二级标题" onclick="insertMd('## ','')">H2</button>
+          <button type="button" title="三级标题" onclick="insertMd('### ','')">H3</button>
+          <span class="md-sep"></span>
+          <button type="button" title="加粗" onclick="insertMd('**','**')"><b>B</b></button>
+          <button type="button" title="斜体" onclick="insertMd('*','*')"><em>I</em></button>
+          <button type="button" title="删除线" onclick="insertMd('~~','~~')"><del>S</del></button>
+          <button type="button" title="行内代码" onclick="insertMd('\`','\`')"><code>&lt;/&gt;</code></button>
+          <span class="md-sep"></span>
+          <button type="button" title="引用" onclick="insertMd('> ','')">引用</button>
+          <button type="button" title="无序列表" onclick="insertMd('- ','')">列表</button>
+          <button type="button" title="代码块" onclick="insertMd('\`\`\`java\n','\n\`\`\`')">代码块</button>
+          <button type="button" title="表格" onclick="insertMd('| 列1 | 列2 |\n| --- | --- |\n| 内容 | 内容 |\n','')">表格</button>
+          <span class="md-sep"></span>
+          <button type="button" style="color:var(--ui-primary);font-weight:600" onclick="openOssPicker('markdown')">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            插入 OSS 图片
+          </button>
+        </div>
+        <div class="md-tools">
+          <button type="button" aria-pressed="${state.editorMode==='split'}" onclick="setEditorMode('split')">分栏预览</button>
+          <button type="button" aria-pressed="${state.editorMode==='edit'}" onclick="setEditorMode('edit')">仅编辑</button>
+          <button type="button" aria-pressed="${state.editorMode==='preview'}" onclick="setEditorMode('preview')">仅预览</button>
+          <span class="md-sep"></span>
+          <button type="button" aria-pressed="${state.showToc}" onclick="toggleToc()">目录大纲</button>
+        </div>
+      </div>
+
+      <div class="md-body ${modeCls} ${tocCls}">
+        <div class="md-input-pane" ${state.editorMode==='preview' ? 'hidden' : ''}>
+          <textarea id="mdInput" aria-label="Markdown 正文编辑区" placeholder="开始撰写 Markdown 文档..." oninput="onMdInput(this.value)" onkeydown="onMdKeydown(event)">${esc(d.content)}</textarea>
+        </div>
+        <div class="md-preview-pane" id="mdPreview" ${state.editorMode==='edit' ? 'hidden' : ''}>
+          <article class="md-prose">${parsed.html}</article>
+        </div>
+        <div class="md-toc-pane" id="mdToc" ${state.showToc ? '' : 'hidden'}>
+          <h4>目录大纲 (TOC)</h4>
+          ${renderTocHtml(parsed.toc)}
+        </div>
+      </div>
+
+      <div class="md-footer split wrap">
+        <span>组件规划：正式前端接入 <code>md-editor-v3</code>（含 <code>MdEditor</code>、<code>MdPreview</code>、<code>MdCatalog</code>）</span>
+        <span>正文关联 OSS 文件数：<strong>${d.contentFileIds.length}</strong>${d.coverFileId ? ' · 封面已绑定 1 个 OSS 文件' : ''}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderTocHtml(toc) {
+  if (!toc.length) return '<small>添加 # / ## / ### 标题后自动生成目录</small>';
+  return `<ul class="toc-list">${toc.map(item =>
+    `<li><button type="button" class="toc-h${item.level}" onclick="scrollToHeading('${item.id}')">${esc(item.text)}</button></li>`
+  ).join('')}</ul>`;
+}
+
+function scrollToHeading(hid) {
+  const el = document.getElementById(hid);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function updateDraft(field, value) {
+  state.editorDraft[field] = value;
+  state.editorDirty = true;
+}
+
+function toggleDraftTag(tid) {
+  const arr = state.editorDraft.tagIds;
+  const idx = arr.indexOf(tid);
+  if (idx >= 0) arr.splice(idx, 1);
+  else {
+    if (arr.length >= 5) { showToast('每篇文章最多关联 5 个标签'); return; }
+    arr.push(tid);
+  }
+  state.editorDirty = true;
+  render();
+}
+
+function removeCover() {
+  state.editorDraft.coverFileId = null;
+  state.editorDirty = true;
+  render();
+}
+
+function setEditorMode(m) { state.editorMode = m; render(); }
+function toggleToc() { state.showToc = !state.showToc; render(); }
+
+function onMdInput(val) {
+  state.editorDraft.content = val;
+  state.editorDirty = true;
+  const parsed = parseMarkdown(val);
+  const stats = calcReadingStats(val);
+  const prev = document.getElementById('mdPreview');
+  if (prev) prev.innerHTML = `<article class="md-prose">${parsed.html}</article>`;
+  const tocEl = document.getElementById('mdToc');
+  if (tocEl) tocEl.innerHTML = `<h4>目录大纲 (TOC)</h4>${renderTocHtml(parsed.toc)}`;
+  const st = document.getElementById('editorStats');
+  if (st) st.textContent = `${stats.count} 字 · 预计阅读 ${stats.mins} 分钟`;
+}
+
+function onMdKeydown(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const ta = e.target;
+    const s = ta.selectionStart, end = ta.selectionEnd;
+    ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(end);
+    ta.selectionStart = ta.selectionEnd = s + 2;
+    onMdInput(ta.value);
+  }
+}
+
+function insertMd(prefix, suffix) {
+  if (state.editorMode === 'preview') { state.editorMode = 'split'; render(); }
+  const ta = document.getElementById('mdInput');
+  if (!ta) return;
+  const s = ta.selectionStart, end = ta.selectionEnd;
+  const selected = ta.value.slice(s, end) || '文本内容';
+  const inserted = prefix + (suffix ? selected + suffix : '');
+  ta.value = ta.value.slice(0, s) + inserted + ta.value.slice(end);
+  ta.focus();
+  ta.selectionStart = s + prefix.length;
+  ta.selectionEnd = s + prefix.length + (suffix ? selected.length : 0);
+  onMdInput(ta.value);
+}
+
+function savePost(mode) {
+  const d = state.editorDraft;
+  const titleOk = d.title.trim().length > 0;
+  const catOk = Boolean(d.categoryId);
+  const tf = document.getElementById('edTitleField');
+  const cf = document.getElementById('edCatField');
+  if (tf) { tf.classList.toggle('invalid', !titleOk); tf.querySelector('.err').hidden = titleOk; }
+  if (cf) { cf.classList.toggle('invalid', !catOk); cf.querySelector('.err').hidden = catOk; }
+  if (!titleOk) { document.getElementById('edTitle')?.focus(); return; }
+  if (!catOk) { document.getElementById('edCat')?.focus(); return; }
+
+  const now = nowStr();
+  const targetStatus = mode === 'PUBLISHED' ? 'PUBLISHED' : d.status;
+  const autoSummary = d.summary.trim() || d.content.replace(/[#>*`~\-\[\]()]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+
+  if (d.id) {
+    const idx = state.posts.findIndex(x => x.id === d.id);
+    if (idx >= 0) {
+      const updated = {
+        ...d,
+        title: d.title.trim(),
+        summary: autoSummary,
+        status: targetStatus,
+        updatedAt: now,
+        publishedAt: targetStatus === 'PUBLISHED' ? (d.publishedAt || now) : d.publishedAt,
+        version: d.version + 1
+      };
+      state.posts[idx] = updated;
+      state.editorDraft = JSON.parse(JSON.stringify(updated));
+    }
+  } else {
+    const created = {
+      ...d,
+      id: nextId(),
+      title: d.title.trim(),
+      summary: autoSummary,
+      status: targetStatus,
+      updatedAt: now,
+      publishedAt: targetStatus === 'PUBLISHED' ? now : null,
+      version: 1
+    };
+    state.posts.unshift(created);
+    state.editingPostId = created.id;
+    state.editorDraft = JSON.parse(JSON.stringify(created));
+  }
+  state.editorDirty = false;
+  showToast(mode === 'PUBLISHED' ? '文章已保存并发布' : '文章已保存');
+  render();
+}
+
+function previewCurrentFromEditor() {
+  if (state.editorDirty) {
+    showToast('请先保存当前修改后再进入阅读视图');
+    return;
+  }
+  openReader(state.editorDraft.id);
+}
+
+// ========== View 3: Reader Preview ==========
+function openReader(postId) {
+  state.readingPostId = postId;
+  state.view = 'reader';
+  render();
+}
+
+function renderReaderPage() {
+  const p = state.posts.find(x => x.id === state.readingPostId);
+  if (!p) { state.view = 'posts'; return renderPostsPage(); }
+  const cat = getCategory(p.categoryId);
+  const cover = p.coverFileId ? getOssFile(p.coverFileId) : null;
+  const parsed = parseMarkdown(p.content);
+  const stats = calcReadingStats(p.content);
+  const refIds = [...new Set([...(p.coverFileId ? [p.coverFileId] : []), ...(p.contentFileIds || [])])];
+
+  return `<div class="view-enter">
+    <div class="crumb">
+      <button class="link sm" style="padding-left:0" onclick="go('posts')">文章管理</button>
+      <svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+      <span>文章阅读预览</span>
+    </div>
+
+    <div class="heading split wrap">
+      <div class="flex wrap">
+        <button class="sm" onclick="go('posts')">
+          <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>返回列表
+        </button>
+        ${statusBadge(p.status)}
+        ${p.pinned ? '<span class="pin-badge">置顶推荐</span>' : ''}
+      </div>
+      ${canWritePost() ? `
+        <div class="actions">
+          <button onclick="openEditor('${p.id}')">编辑文章</button>
+          ${p.status === 'PUBLISHED'
+            ? `<button onclick="changePostStatus('${p.id}','OFFLINE')">下架文章</button>`
+            : `<button class="primary" onclick="changePostStatus('${p.id}','PUBLISHED')">立即发布</button>`}
+        </div>` : ''}
+    </div>
+
+    <div class="reader-layout">
+      <article class="panel reader-article">
+        ${cover ? `<img class="reader-cover" src="${cover.url}" alt="文章封面">` : ''}
+        <h1 style="font-size:26px;line-height:36px">${esc(p.title)}</h1>
+        <div class="reader-meta">
+          <span>作者：<strong>${esc(p.authorName)}</strong></span>
+          <span>分类：${cat ? `<strong>${esc(getCategoryPath(cat.id))}</strong>` : '未分类'}</span>
+          <span>字数：${stats.count}（约 ${stats.mins} 分钟）</span>
+          <span>更新：${esc(p.updatedAt)}</span>
+          <span class="mono">ID: ${p.id} · v${p.version}</span>
+        </div>
+        <div class="tag-list" style="margin-bottom:22px">
+          ${p.tagIds.map(tid => {
+            const t = getTag(tid);
+            return t ? `<span class="badge ${tagColorCls(t.color)}"># ${esc(t.name)}</span>` : '';
+          }).join('')}
+        </div>
+        <div class="md-prose">${parsed.html}</div>
+      </article>
+
+      <aside class="reader-side" style="position:sticky;background:transparent;color:inherit;padding:0;width:auto;top:76px;bottom:auto;left:auto;z-index:1">
+        <div class="panel side-card">
+          <h3>目录大纲</h3>
+          ${renderTocHtml(parsed.toc)}
+        </div>
+        <div class="panel side-card">
+          <h3>OSS 关联附件（${refIds.length}）</h3>
+          ${refIds.length ? refIds.map(fid => {
+            const f = getOssFile(fid);
+            const role = fid === p.coverFileId ? '封面图' : '文内插图';
+            return `<div class="oss-ref-item">
+              <div class="split">
+                <strong class="cut">${esc(f ? f.name : fid)}</strong>
+                <span class="badge b-info">${role}</span>
+              </div>
+              <small class="mono">${fid}</small>
+            </div>`;
+          }).join('') : '<small>本文暂无关联 OSS 文件</small>'}
+        </div>
+      </aside>
+    </div>
+  </div>`;
+}
+
+// ========== View 4: Categories Management (Hierarchical Tree) ==========
+function toggleCatExpand(id) {
+  if (state.collapsedCats.has(id)) state.collapsedCats.delete(id);
+  else state.collapsedCats.add(id);
+  render();
+}
+function expandAllCats() {
+  state.collapsedCats.clear();
+  render();
+}
+function collapseAllCats() {
+  state.categories.forEach(c => {
+    if (getChildCategories(c.id).length > 0) state.collapsedCats.add(c.id);
+  });
+  render();
+}
+
+function renderCategoriesPage() {
+  const f = state.catFilter;
+  const kw = f.keyword.trim().toLowerCase();
+  const isFiltering = Boolean(kw || f.status !== 'ALL');
+  const flatTree = getCategoryTreeFlat();
+
+  // When filtering, keep matched nodes + their ancestors so tree context stays clear
+  let visibleNodes;
+  if (isFiltering) {
+    const matchedIds = new Set(
+      flatTree
+        .filter(({ cat }) => {
+          if (f.status === 'ENABLED' && !cat.enabled) return false;
+          if (f.status === 'DISABLED' && cat.enabled) return false;
+          if (kw && !(cat.name.toLowerCase().includes(kw) || cat.code.toLowerCase().includes(kw))) return false;
+          return true;
+        })
+        .map(({ cat }) => cat.id)
+    );
+    const keepIds = new Set(matchedIds);
+    matchedIds.forEach(id => getAncestorIds(id).forEach(aid => keepIds.add(aid)));
+    visibleNodes = flatTree.filter(({ cat }) => keepIds.has(cat.id));
+  } else {
+    visibleNodes = flatTree.filter(({ cat }) => {
+      const ancestors = getAncestorIds(cat.id);
+      return !ancestors.some(aid => state.collapsedCats.has(aid));
+    });
+  }
+
+  return `<div class="view-enter">
+    <div class="crumb"><span>博客内容管理</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg><span>分类管理</span></div>
+    <div class="heading split wrap">
+      <div>
+        <h1>分类管理</h1>
+        <p style="margin-top:4px">支持多级树形分类、父级调整（自动防成环）、排序及启停；存在子分类或关联文章时删除将被拦截（409）</p>
+      </div>
+      <div class="actions">
+        <button onclick="expandAllCats()">全部展开</button>
+        <button onclick="collapseAllCats()">全部折叠</button>
+        ${canWriteTaxonomy()
+          ? `<button class="primary" onclick="openCatDialog(null, null)">
+               <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建一级分类
+             </button>`
+          : '<span class="badge b-neutral">当前为只读权限</span>'}
+      </div>
+    </div>
+
+    <div class="panel filters">
+      <label class="field search-field">
+        <span>分类名称 / 编码</span>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input value="${esc(f.keyword)}" placeholder="输入名称或 code 筛选（自动保留上级路径）" oninput="state.catFilter.keyword=this.value;render()">
+        </div>
+      </label>
+      <label class="field" style="flex:0 0 180px">
+        <span>状态</span>
+        <select onchange="state.catFilter.status=this.value;render()">
+          <option value="ALL" ${f.status==='ALL'?'selected':''}>全部状态</option>
+          <option value="ENABLED" ${f.status==='ENABLED'?'selected':''}>启用</option>
+          <option value="DISABLED" ${f.status==='DISABLED'?'selected':''}>停用</option>
+        </select>
+      </label>
+      <button onclick="state.catFilter={keyword:'',status:'ALL'};render()" ${isFiltering ? '' : 'disabled'}>重置</button>
+    </div>
+
+    <div class="panel">
+      ${visibleNodes.length ? `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>分类层级结构</th>
+              <th style="width:168px">编码</th>
+              <th>说明</th>
+              <th class="num" style="width:74px">排序</th>
+              <th class="num" style="width:136px">关联文章</th>
+              <th style="width:92px">状态</th>
+              <th style="width:146px">更新时间</th>
+              <th style="width:246px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${visibleNodes.map(({ cat: c, depth, hasChildren, childCount, directCount, totalCount }) => {
+              const collapsed = !isFiltering && state.collapsedCats.has(c.id);
+              const indentPx = (depth - 1) * 24;
+              const lvlCls = depth === 1 ? 'lvl-1' : (depth === 2 ? 'lvl-2' : 'lvl-3');
+              const lvlLabel = depth <= 3 ? ['一级','二级','三级'][depth - 1] : `${depth}级`;
+              return `<tr>
+                <td>
+                  <div class="tree-cell" style="padding-left:${indentPx}px">
+                    ${hasChildren
+                      ? `<button type="button" class="tree-toggle ${collapsed ? 'collapsed' : ''}" aria-label="${collapsed ? '展开子分类' : '折叠子分类'}" onclick="toggleCatExpand('${c.id}')">
+                           <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                         </button>`
+                      : `<span class="tree-spacer" aria-hidden="true">${depth > 1 ? '└' : '•'}</span>`}
+                    <span class="lvl-badge ${lvlCls}">${lvlLabel}</span>
+                    <strong style="color:var(--ui-text)">${esc(c.name)}</strong>
+                    ${hasChildren ? `<small class="muted">(${childCount})</small>` : ''}
+                  </div>
+                </td>
+                <td><code>${esc(c.code)}</code></td>
+                <td><span class="cut" style="max-width:240px" title="${esc(c.description)}">${esc(c.description || '—')}</span></td>
+                <td class="num">${c.sortOrder}</td>
+                <td class="num">
+                  ${totalCount > 0
+                    ? `<div>
+                         <button class="link sm" onclick="jumpToPostsByCat('${c.id}')" title="点击查看该分类及子分类下的全部文章">
+                           ${hasChildren ? `共 ${totalCount} 篇` : `${directCount} 篇`}
+                         </button>
+                         ${hasChildren && directCount !== totalCount ? `<small class="muted" style="display:block">本级 ${directCount} 篇</small>` : ''}
+                       </div>`
+                    : '<span class="muted">0 篇</span>'}
+                </td>
+                <td>${c.enabled ? '<span class="badge dot b-success">启用</span>' : '<span class="badge dot b-neutral">停用</span>'}</td>
+                <td><small>${esc(c.updatedAt)}</small></td>
+                <td>
+                  <div class="actions">
+                    ${canWriteTaxonomy() ? `
+                      <button class="link sm" onclick="openCatDialog(null,'${c.id}')">+ 子分类</button>
+                      <button class="link sm" onclick="openCatDialog('${c.id}',null)">编辑</button>
+                      <button class="link sm" onclick="toggleCatEnabled('${c.id}')">${c.enabled ? '停用' : '启用'}</button>
+                      <button class="link sm danger-text" onclick="deleteCategory('${c.id}')">删除</button>
+                    ` : '<span class="muted">只读</span>'}
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>` : `
+      <div class="empty">
+        <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+        <h3>没有匹配的分类节点</h3>
+        <p style="margin-bottom:14px">请调整关键词或状态筛选后重试。</p>
+        <button onclick="state.catFilter={keyword:'',status:'ALL'};render()">重置筛选</button>
+      </div>`}
+    </div>
+  </div>`;
+}
+
+function jumpToPostsByCat(catId) {
+  state.filters = { keyword: '', status: 'ALL', categoryId: catId, tagId: '', pinnedOnly: false, page: 1 };
+  go('posts');
+}
+
+function openCatDialog(id, presetParentId = null) {
+  const c = id ? state.categories.find(x => x.id === id) : null;
+  const parentId = c ? (c.parentId || '') : (presetParentId || '');
+  const excludeIds = c ? [c.id, ...getDescendantIds(c.id)] : [];
+
+  document.getElementById('catDlgTitle').textContent = c
+    ? '编辑分类'
+    : (presetParentId ? `新建「${getCategory(presetParentId)?.name || ''}」的子分类` : '新建一级分类');
+  document.getElementById('catId').value = c ? c.id : '';
+  document.getElementById('catParent').innerHTML = renderCategoryOptions(parentId, {
+    excludeIds,
+    emptyLabel: '无（作为顶级一级分类）'
+  });
+  document.getElementById('catName').value = c ? c.name : '';
+  document.getElementById('catCode').value = c ? c.code : '';
+  document.getElementById('catSort').value = c ? c.sortOrder : 10;
+  document.getElementById('catEnabled').value = c ? String(c.enabled) : 'true';
+  document.getElementById('catDesc').value = c ? c.description : '';
+  clearFieldError('catParentField');
+  clearFieldError('catNameField');
+  clearFieldError('catCodeField');
+  openDialog('catDialog');
+}
+
+function clearFieldError(id) {
+  const f = document.getElementById(id);
+  if (f) { f.classList.remove('invalid'); f.querySelector('.err').hidden = true; }
+}
+function setFieldError(id, msg) {
+  const f = document.getElementById(id);
+  if (f) { f.classList.add('invalid'); const e = f.querySelector('.err'); e.textContent = msg; e.hidden = false; }
+}
+
+function saveCategory() {
+  const id = document.getElementById('catId').value;
+  const parentId = document.getElementById('catParent').value || null;
+  const name = document.getElementById('catName').value.trim();
+  const code = document.getElementById('catCode').value.trim().toLowerCase();
+  const sortOrder = Number(document.getElementById('catSort').value) || 0;
+  const enabled = document.getElementById('catEnabled').value === 'true';
+  const description = document.getElementById('catDesc').value.trim();
+
+  clearFieldError('catParentField');
+  clearFieldError('catNameField');
+  clearFieldError('catCodeField');
+  if (id && parentId && (parentId === id || getDescendantIds(id).includes(parentId))) {
+    setFieldError('catParentField', '不能将自身或其子分类设为上级分类');
+    return;
+  }
+  if (!name) { setFieldError('catNameField', '请输入分类名称'); return; }
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(code)) { setFieldError('catCodeField', '编码仅支持小写字母、数字和连字符'); return; }
+  if (state.categories.some(c => c.code === code && c.id !== id)) { setFieldError('catCodeField', '该分类编码已存在，请更换'); return; }
+
+  if (id) {
+    const c = state.categories.find(x => x.id === id);
+    Object.assign(c, { parentId, name, code, sortOrder, enabled, description, updatedAt: nowStr(), version: c.version + 1 });
+    showToast(`已更新分类「${name}」`);
+  } else {
+    state.categories.push({ id: nextId(), parentId, name, code, sortOrder, enabled, description, updatedAt: nowStr(), version: 1 });
+    if (parentId) state.collapsedCats.delete(parentId);
+    showToast(`已新建分类「${name}」`);
+  }
+  closeDialog('catDialog');
+  render();
+}
+
+function toggleCatEnabled(id) {
+  const c = state.categories.find(x => x.id === id);
+  if (!c) return;
+  c.enabled = !c.enabled;
+  c.updatedAt = nowStr();
+  showToast(c.enabled ? `已启用分类「${c.name}」` : `已停用分类「${c.name}」（已有文章保留历史回显）`);
+  render();
+}
+
+function deleteCategory(id) {
+  const c = state.categories.find(x => x.id === id);
+  if (!c) return;
+  const children = getChildCategories(id);
+  if (children.length > 0) {
+    showConfirm({
+      title: '无法删除分类（409 存在子分类）',
+      infoOnly: true,
+      bodyHtml: `<div class="notice bad"><span>分类「<strong>${esc(c.name)}</strong>」下仍包含 <strong>${children.length}</strong> 个直接子分类。请先删除子分类或调整其上级分类后，再执行删除操作。</span></div>`
+    });
+    return;
+  }
+  const cnt = countPostsByCategory(id);
+  if (cnt > 0) {
+    showConfirm({
+      title: '无法删除分类（409 引用冲突）',
+      infoOnly: true,
+      bodyHtml: `<div class="notice bad"><span>分类「<strong>${esc(c.name)}</strong>」当前仍被 <strong>${cnt}</strong> 篇文章引用。请先将这些文章迁移至其他分类或删除后，再执行删除操作。</span></div>`
+    });
+    return;
+  }
+  showConfirm({
+    title: '删除分类',
+    bodyHtml: `<p>确认永久删除空闲叶子分类「<strong>${esc(getCategoryPath(c.id))}</strong>」吗？</p>`,
+    confirmText: '确认删除',
+    destructive: true,
+    onConfirm: () => {
+      state.categories = state.categories.filter(x => x.id !== id);
+      showToast(`已删除分类「${c.name}」`);
+      render();
+    }
+  });
+}
+
+// ========== View 5: Tags Management ==========
+let selectedTagColor = 'primary';
+let quickTagMode = false;
+
+function renderTagsPage() {
+  const kw = state.tagFilter.keyword.trim().toLowerCase();
+  const list = state.tags.filter(t => !kw || t.name.toLowerCase().includes(kw) || t.code.toLowerCase().includes(kw));
+
+  return `<div class="view-enter">
+    <div class="crumb"><span>博客内容管理</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg><span>标签管理</span></div>
+    <div class="heading split wrap">
+      <div>
+        <h1>标签管理</h1>
+        <p style="margin-top:4px">管理文章多维度标签词库与色标样式；被文章引用的标签删除前须先解除关联</p>
+      </div>
+      ${canWriteTaxonomy()
+        ? `<button class="primary" onclick="openTagDialog(null)">
+             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建标签
+           </button>`
+        : '<span class="badge b-neutral">当前为只读权限</span>'}
+    </div>
+
+    <div class="panel filters">
+      <label class="field search-field">
+        <span>标签名称 / 编码</span>
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input value="${esc(state.tagFilter.keyword)}" placeholder="按标签名称或 code 搜索" oninput="state.tagFilter.keyword=this.value;render()">
+        </div>
+      </label>
+      <button onclick="state.tagFilter.keyword='';render()" ${state.tagFilter.keyword ? '' : 'disabled'}>重置</button>
+    </div>
+
+    <div class="panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>标签预览</th>
+              <th>标签名称</th>
+              <th style="width:180px">编码</th>
+              <th class="num" style="width:110px">关联文章</th>
+              <th style="width:160px">创建时间</th>
+              <th style="width:150px">操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(t => {
+              const cnt = countPostsByTag(t.id);
+              return `<tr>
+                <td><span class="badge ${tagColorCls(t.color)}"># ${esc(t.name)}</span></td>
+                <td><strong style="color:var(--ui-text)">${esc(t.name)}</strong></td>
+                <td><code>${esc(t.code)}</code></td>
+                <td class="num">
+                  ${cnt > 0
+                    ? `<button class="link sm" onclick="jumpToPostsByTag('${t.id}')">${cnt} 篇</button>`
+                    : '<span class="muted">0 篇</span>'}
+                </td>
+                <td><small>${esc(t.createdAt)}</small></td>
+                <td>
+                  <div class="actions">
+                    ${canWriteTaxonomy() ? `
+                      <button class="link sm" onclick="openTagDialog('${t.id}')">编辑</button>
+                      <button class="link sm danger-text" onclick="deleteTag('${t.id}')">删除</button>
+                    ` : '<span class="muted">只读</span>'}
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>`;
+}
+
+function jumpToPostsByTag(tagId) {
+  state.filters = { keyword: '', status: 'ALL', categoryId: '', tagId, pinnedOnly: false, page: 1 };
+  go('posts');
+}
+
+function renderTagColorPicker() {
+  document.getElementById('tagColorOpts').innerHTML = TAG_COLORS.map(c =>
+    `<button type="button" class="color-opt ${c.cls}" aria-pressed="${selectedTagColor===c.code}" onclick="selectedTagColor='${c.code}';renderTagColorPicker()">${c.label}</button>`
+  ).join('');
+}
+
+function openTagDialog(id) {
+  quickTagMode = false;
+  const t = id ? state.tags.find(x => x.id === id) : null;
+  document.getElementById('tagDlgTitle').textContent = t ? '编辑标签' : '新建标签';
+  document.getElementById('tagId').value = t ? t.id : '';
+  document.getElementById('tagName').value = t ? t.name : '';
+  document.getElementById('tagCode').value = t ? t.code : '';
+  selectedTagColor = t ? t.color : 'primary';
+  clearFieldError('tagNameField');
+  clearFieldError('tagCodeField');
+  renderTagColorPicker();
+  openDialog('tagDialog');
+}
+
+function openQuickTagDialog() {
+  openTagDialog(null);
+  quickTagMode = true;
+}
+
+function saveTag() {
+  const id = document.getElementById('tagId').value;
+  const name = document.getElementById('tagName').value.trim();
+  const code = document.getElementById('tagCode').value.trim().toLowerCase();
+  clearFieldError('tagNameField');
+  clearFieldError('tagCodeField');
+  if (!name) { setFieldError('tagNameField', '请输入标签名称'); return; }
+  if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(code)) { setFieldError('tagCodeField', '编码仅支持小写字母、数字和连字符'); return; }
+  if (state.tags.some(t => t.code === code && t.id !== id)) { setFieldError('tagCodeField', '该标签编码已存在'); return; }
+
+  if (id) {
+    const t = state.tags.find(x => x.id === id);
+    Object.assign(t, { name, code, color: selectedTagColor });
+    showToast(`已更新标签「${name}」`);
+  } else {
+    const created = { id: nextId(), name, code, color: selectedTagColor, createdAt: nowStr() };
+    state.tags.push(created);
+    if (quickTagMode && state.editorDraft && state.editorDraft.tagIds.length < 5) {
+      state.editorDraft.tagIds.push(created.id);
+      state.editorDirty = true;
+    }
+    showToast(`已新建标签「${name}」`);
+  }
+  closeDialog('tagDialog');
+  render();
+}
+
+function deleteTag(id) {
+  const t = state.tags.find(x => x.id === id);
+  if (!t) return;
+  const cnt = countPostsByTag(id);
+  if (cnt > 0) {
+    showConfirm({
+      title: '无法删除标签（409 引用冲突）',
+      infoOnly: true,
+      bodyHtml: `<div class="notice bad"><span>标签「<strong>${esc(t.name)}</strong>」当前被 <strong>${cnt}</strong> 篇文章引用。请先在对应文章中移除该标签后再删除。</span></div>`
+    });
+    return;
+  }
+  showConfirm({
+    title: '删除标签',
+    bodyHtml: `<p>确认删除空闲标签「<strong>${esc(t.name)}</strong>」吗？</p>`,
+    confirmText: '确认删除',
+    destructive: true,
+    onConfirm: () => {
+      state.tags = state.tags.filter(x => x.id !== id);
+      showToast(`已删除标签「${t.name}」`);
+      render();
+    }
+  });
+}
+
+// ========== OSS Picker Modal ==========
+function openOssPicker(target) {
+  state.ossPickerTarget = target;
+  document.getElementById('ossDlgTitle').textContent = target === 'cover'
+    ? '选择文章封面图（对接 OSS）'
+    : '插入 Markdown 文内图片（对接 OSS）';
+  renderOssGrid();
+  openDialog('ossDialog');
+}
+
+function renderOssGrid() {
+  document.getElementById('ossCountLabel').textContent = `共 ${OSS_FILES.length} 个图片对象`;
+  document.getElementById('ossGrid').innerHTML = OSS_FILES.map(f => `
+    <button type="button" class="oss-card" onclick="pickOssFile('${f.id}')">
+      <img src="${f.url}" alt="${esc(f.name)}">
+      <div class="info">
+        <div class="cut" style="font-weight:500;font-size:13px">${esc(f.name)}</div>
+        <div class="split" style="margin-top:4px">
+          <small>${f.size}</small>
+          <span class="badge ${f.state==='BOUND'?'b-success':'b-warning'}">${f.state==='BOUND'?'已绑定':'暂存'}</span>
+        </div>
+      </div>
+    </button>
+  `).join('');
+}
+
+function pickOssFile(fileId) {
+  const f = getOssFile(fileId);
+  if (!f || !state.editorDraft) return;
+  if (state.ossPickerTarget === 'cover') {
+    state.editorDraft.coverFileId = f.id;
+    state.editorDirty = true;
+    closeDialog('ossDialog');
+    showToast(`已选择封面图：${f.name}（保存文章时绑定引用）`);
+    render();
+  } else {
+    if (!state.editorDraft.contentFileIds.includes(f.id)) {
+      state.editorDraft.contentFileIds.push(f.id);
+    }
+    state.editorDirty = true;
+    closeDialog('ossDialog');
+    insertMd(`\n![${f.name}](${f.url})\n`, '');
+    showToast(`已插入 OSS 图片：${f.name}`);
+    render();
+  }
+}
+
+function handleLocalImageUpload(e) {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const newItem = {
+      id: nextId(),
+      name: file.name,
+      size: Math.max(1, Math.round(file.size / 1024)) + ' KB',
+      state: 'TEMPORARY',
+      url: String(reader.result)
+    };
+    OSS_FILES.unshift(newItem);
+    renderOssGrid();
+    showToast(`已上传至 OSS 临时暂存区（ID: ${newItem.id}）`);
+    pickOssFile(newItem.id);
+  };
+  reader.readAsDataURL(file);
+}
+
+function simulateMockUpload() {
+  const n = OSS_FILES.length + 1;
+  const newItem = {
+    id: nextId(),
+    name: `blog-upload-${n}.png`,
+    size: '124 KB',
+    state: 'TEMPORARY',
+    url: makeSvgCover(`上传示例图 #${n}`, '模拟 OSS 暂存上传 · 保存文章后正式绑定', '#215B63', '#4055DF')
+  };
+  OSS_FILES.unshift(newItem);
+  renderOssGrid();
+  showToast(`模拟上传成功，已暂存至 OSS（ID: ${newItem.id}）`);
+  pickOssFile(newItem.id);
+}
+
+// ========== View 6: Inherited Scaffold Modules Summary ==========
+function renderScaffoldInfoPage() {
+  const isOss = state.scaffoldTab === 'oss';
+  return `<div class="view-enter">
+    <div class="crumb"><span>基础底座（复用脚手架）</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg><span>${isOss ? '对象存储（OSS）' : '系统与权限（RBAC）'}</span></div>
+    <div class="heading">
+      <h1>${isOss ? '对象存储（OSS）复用说明' : '系统与权限底座复用说明'}</h1>
+      <p style="margin-top:4px">以下能力将完整复制自 <code>systems/scaffold-app</code> 并重命名为 <code>blog-app</code> 专属模块，原脚手架保持零改动</p>
+    </div>
+    <div class="panel stack" style="padding:24px">
+      ${isOss ? `
+        <div class="notice info">
+          <div><strong>完整保留原脚手架文件管理与存储配置页面</strong>（<code>/oss/files</code>、<code>/oss/storages</code>），博客模块通过 <code>blog-app-module-oss-api</code> 中的 <code>OssFiles</code> 门面实现封面图与 Markdown 文内插图暂存、事务引用绑定与清理。</div>
+        </div>
+        <ul style="padding-left:20px;display:grid;gap:8px;color:var(--ui-secondary)">
+          <li>独立数据表：<code>oss_storage</code>、<code>oss_file</code>、<code>oss_file_reference</code>（归属 <code>blog_app</code> 独立库）。</li>
+          <li>博客资源引用编码约定：<code>blog.post.cover</code>（封面图）与 <code>blog.post.content</code>（Markdown 正文插图）。</li>
+          <li>文章删除或换图时，同事务释放不再使用的 OSS 引用，由既有定时清理任务回收。</li>
+        </ul>
+      ` : `
+        <div class="notice info">
+          <div><strong>完整保留原脚手架系统管理十页能力</strong>：首页、个人信息、成员、角色、权限目录、菜单、数据字典、操作审计，并在 <code>init.sql</code> 中追加博客专属权限与菜单种子。</div>
+        </div>
+        <ul style="padding-left:20px;display:grid;gap:8px;color:var(--ui-secondary)">
+          <li>新增博客权限码：<code>blog.post.read</code>、<code>blog.post.write</code>、<code>blog.post.publish</code>、<code>blog.category.read</code>、<code>blog.category.write</code>、<code>blog.tag.read</code>、<code>blog.tag.write</code>。</li>
+          <li>文章发布、下架、删除以及分类/标签变更统一通过 <code>Audit</code> 契约写入 <code>sys_audit</code> 操作审计。</li>
+          <li>统一认证中心独立登记 <code>blog-app</code> 系统与客户端，与 <code>scaffold-app</code> 完全隔离。</li>
+        </ul>
+      `}
+      <div>
+        <button class="primary" onclick="go('posts')">返回博客文章管理</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ========== Init ==========
+render();
+</script>
+</body>
+</html>

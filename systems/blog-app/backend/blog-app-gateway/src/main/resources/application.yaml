@@ -1,0 +1,57 @@
+server:
+  address: 127.0.0.1
+  port: 18200
+  error:
+    include-message: never
+spring:
+  application:
+    name: blog-app-gateway
+  config:
+    import: optional:nacos:blog-app-gateway.yaml?group=BLOG_APP_GROUP
+  cloud:
+    nacos:
+      server-addr: 192.168.99.100:8848
+      username: nacos
+      password: nacos
+      discovery:
+        ip: 127.0.0.1
+        namespace: local
+        group: BLOG_APP_GROUP
+      config:
+        namespace: local
+        group: BLOG_APP_GROUP
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 10s
+          routes:
+            - id: oss-upload
+              uri: lb://blog-app-server
+              predicates:
+                - Path=/api/blog-app/v1/oss/files
+                - Method=POST
+              metadata:
+                response-timeout: 180000
+            - id: blog-media-stage
+              uri: lb://blog-app-server
+              predicates:
+                - Path=/api/blog-app/v1/blog/media/stage
+                - Method=POST
+              metadata:
+                response-timeout: 180000
+            - id: system
+              uri: lb://blog-app-server
+              predicates:
+                - Path=/api/blog-app/**
+  data:
+    redis:
+      host: 192.168.99.100
+      port: 6379
+      password: "123456"
+      timeout: 2s
+app:
+  environment: local
+  allowed-origin: http://localhost:5175
+  requests-per-minute: 120

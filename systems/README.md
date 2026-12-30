@@ -6,7 +6,9 @@
 
 ## 已登记系统与可选模块设计
 
-- **独立业务系统**：[scaffold-app 脚手架独立实例](../docs/scaffold-app/README.md)（源码：[scaffold-app/](scaffold-app/)）
+- **独立业务系统**：
+  - [scaffold-app 脚手架独立实例](../docs/scaffold-app/README.md)（源码：[scaffold-app/](scaffold-app/)）
+  - [blog-app 博客业务系统](../docs/blog-app/README.md)（源码：[blog-app/](blog-app/)）
 
 | 设计入口 | 定位 | 接入方式 |
 | --- | --- | --- |

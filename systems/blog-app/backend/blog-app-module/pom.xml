@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.projectai</groupId>
+        <artifactId>blog-app</artifactId>
+        <version>0.1.0</version>
+    </parent>
+    <artifactId>blog-app-module</artifactId>
+    <packaging>pom</packaging>
+    <modules>
+        <module>blog-app-module-system</module>
+        <module>blog-app-module-audit</module>
+        <module>blog-app-module-oss</module>
+        <module>blog-app-module-blog</module>
+    </modules>
+</project>

@@ -73,6 +73,7 @@ Maven 聚合父工程由网关、主服务、通用技术组件与业务模块�
 | `oauth4webapi` | `3.8.9` | 运行 | 浏览器 OIDC / PKCE 客户端 |
 | `vue-router` | `5.7.6` | 按需运行 | 多页路由 |
 | `element-plus` | `2.14.10` | 按需运行 | 桌面端通用组件库 |
+| `md-editor-v3` | `7.2.0` | 按需运行 | Markdown 编辑、预览与目录大纲组件（`blog-app`） |
 | `pinia` / `@vue/devtools-api` | `4.1.1` / `8.2.1` | 按需运行 | 跨页共享状态（不存令牌） |
 | `typescript` | `5.9.3` | 开发 | 严格类型检查 |
 | `vite` / `@vitejs/plugin-vue` | `8.4.6` / `6.1.2` | 开发 | 构建与 SFC 编译 |

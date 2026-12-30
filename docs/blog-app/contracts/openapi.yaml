@@ -1,0 +1,575 @@
+openapi: 3.1.1
+info:
+  title: blog-app 博客业务接口契约
+  version: 1.0.0
+  description: >
+    定义 blog-app 博客业务域（/api/blog-app/v1/blog/**）接口契约；系统管理（/v1/system/**）与对象存储
+    （/v1/oss/**）沿用脚手架契约并切换路径前缀为 /api/blog-app。18 位主键与乐观锁 version 全程使用字符串。
+servers:
+  - url: http://localhost:18200/api/blog-app/v1/blog
+security:
+  - bearer: []
+
+paths:
+  /categories:
+    get:
+      operationId: listCategories
+      summary: 查询分类树（扁平有序树节点列表，含层级深度与子树文章统计）
+      x-permission: blog.category.read
+      parameters:
+        - in: query
+          name: keyword
+          schema: { type: string, maxLength: 64 }
+        - in: query
+          name: enabled
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/CategoryView' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: createCategory
+      summary: 新建分类（支持顶级或子级，最大深度 5 层）
+      x-permission: blog.category.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategorySaveRequest' }
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryView' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /categories/{id}:
+    put:
+      operationId: updateCategory
+      summary: 编辑分类（支持调整上级分类，自动防成环并校验深度 <= 5）
+      x-permission: blog.category.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryUpdateRequest' }
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryView' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteCategory
+      summary: 删除空闲叶子分类（存在子分类或关联文章返回 409）
+      x-permission: blog.category.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/VersionQuery'
+      responses:
+        '204': { description: 删除成功 }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /categories/{id}/enabled:
+    patch:
+      operationId: toggleCategoryEnabled
+      summary: 启用或停用分类
+      x-permission: blog.category.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, version]
+              properties:
+                enabled: { type: boolean }
+                version: { $ref: '#/components/schemas/Version' }
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryView' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /tags:
+    get:
+      operationId: listTags
+      summary: 查询标签列表（含关联文章数）
+      x-permission: blog.tag.read
+      parameters:
+        - in: query
+          name: keyword
+          schema: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/TagView' }
+    post:
+      operationId: createTag
+      summary: 新建标签
+      x-permission: blog.tag.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TagSaveRequest' }
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TagView' }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /tags/{id}:
+    put:
+      operationId: updateTag
+      summary: 编辑标签
+      x-permission: blog.tag.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TagUpdateRequest' }
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TagView' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteTag
+      summary: 删除未被引用的标签（存在文章引用返回 409）
+      x-permission: blog.tag.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/VersionQuery'
+      responses:
+        '204': { description: 删除成功 }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /posts:
+    get:
+      operationId: listPosts
+      summary: 分页查询文章列表（支持多维与父分类子树筛选、状态统计与置顶排序）
+      x-permission: blog.post.read
+      parameters:
+        - in: query
+          name: keyword
+          schema: { type: string, maxLength: 100 }
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/PostStatus' }
+        - in: query
+          name: categoryId
+          schema: { $ref: '#/components/schemas/Id' }
+        - in: query
+          name: tagId
+          schema: { $ref: '#/components/schemas/Id' }
+        - in: query
+          name: pinnedOnly
+          schema: { type: boolean, default: false }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: size
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostPageView' }
+    post:
+      operationId: createPost
+      summary: 新建文章（存草稿需 blog.post.write，直接发布另需 blog.post.publish）
+      x-permission: blog.post.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostSaveRequest' }
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetailView' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /posts/{id}:
+    get:
+      operationId: getPostDetail
+      summary: 查询文章详情（含 Markdown 正文、完整分类路径、标签与 OSS 附件列表）
+      x-permission: blog.post.read
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetailView' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updatePost
+      summary: 更新文章内容、分类、标签与 OSS 引用（校验乐观锁 version）
+      x-permission: blog.post.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostUpdateRequest' }
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetailView' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deletePost
+      summary: 删除文章（同事务清理标签关联与 OSS 附件引用）
+      x-permission: blog.post.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/VersionQuery'
+      responses:
+        '204': { description: 删除成功 }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /posts/{id}/status:
+    patch:
+      operationId: changePostStatus
+      summary: 发布、下架或退回草稿（校验 blog.post.publish 与乐观锁 version）
+      x-permission: blog.post.publish
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, version]
+              properties:
+                status: { $ref: '#/components/schemas/PostStatus' }
+                version: { $ref: '#/components/schemas/Version' }
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetailView' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /posts/{id}/pinned:
+    patch:
+      operationId: togglePostPinned
+      summary: 置顶或取消置顶（校验 blog.post.write 与乐观锁 version）
+      x-permission: blog.post.write
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pinned, version]
+              properties:
+                pinned: { type: boolean }
+                version: { $ref: '#/components/schemas/Version' }
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostDetailView' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /media/stage:
+    post:
+      operationId: stageBlogMedia
+      summary: 上传文章封面或 Markdown 文内图片至 OSS 临时暂存区
+      x-permission: blog.post.write
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: 暂存成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaItem' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdPath:
+      in: path
+      name: id
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    VersionQuery:
+      in: query
+      name: version
+      required: true
+      schema: { $ref: '#/components/schemas/Version' }
+
+  responses:
+    Error:
+      description: 统一错误响应
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, traceId]
+            properties:
+              code: { type: string }
+              message: { type: string }
+              traceId: { type: string }
+
+  schemas:
+    Id:
+      type: string
+      pattern: '^[1-9][0-9]{17}$'
+    Version:
+      type: string
+      pattern: '^[1-9][0-9]{0,18}$'
+    PostStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED, OFFLINE]
+    TagColor:
+      type: string
+      enum: [primary, info, success, warning, neutral]
+
+    CategoryView:
+      type: object
+      required: [id, code, name, sortNo, enabled, depth, path, directPostCount, totalPostCount, childCount, version, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        parentId: { anyOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        code: { type: string }
+        name: { type: string }
+        description: { type: ['string', 'null'] }
+        sortNo: { type: integer }
+        enabled: { type: boolean }
+        depth: { type: integer, minimum: 1, maximum: 5 }
+        path: { type: string }
+        directPostCount: { type: integer }
+        totalPostCount: { type: integer }
+        childCount: { type: integer }
+        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    CategorySaveRequest:
+      type: object
+      required: [code, name]
+      properties:
+        parentId: { anyOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }
+        name: { type: string, minLength: 1, maxLength: 40 }
+        description: { type: ['string', 'null'], maxLength: 200 }
+        sortNo: { type: integer, default: 0 }
+        enabled: { type: boolean, default: true }
+
+    CategoryUpdateRequest:
+      allOf:
+        - $ref: '#/components/schemas/CategorySaveRequest'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    TagView:
+      type: object
+      required: [id, code, name, color, postCount, version, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        code: { type: string }
+        name: { type: string }
+        color: { $ref: '#/components/schemas/TagColor' }
+        postCount: { type: integer }
+        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    TagSaveRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }
+        name: { type: string, minLength: 1, maxLength: 32 }
+        color: { $ref: '#/components/schemas/TagColor', default: primary }
+
+    TagUpdateRequest:
+      allOf:
+        - $ref: '#/components/schemas/TagSaveRequest'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+
+    MediaItem:
+      type: object
+      required: [id, originalName, url, fileSize]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        originalName: { type: string }
+        url: { type: string }
+        fileSize: { type: integer }
+        role: { type: string, enum: [cover, content] }
+
+    PostSummaryView:
+      type: object
+      required: [id, title, summary, categoryId, categoryName, categoryPath, categoryEnabled, tags, status, pinned, authorId, authorName, version, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        title: { type: string }
+        summary: { type: string }
+        categoryId: { $ref: '#/components/schemas/Id' }
+        categoryName: { type: string }
+        categoryPath: { type: string }
+        categoryEnabled: { type: boolean }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/TagView' }
+        coverFileId: { anyOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        coverUrl: { type: ['string', 'null'] }
+        status: { $ref: '#/components/schemas/PostStatus' }
+        pinned: { type: boolean }
+        authorId: { $ref: '#/components/schemas/Id' }
+        authorName: { type: string }
+        publishedAt: { type: ['string', 'null'], format: date-time }
+        version: { $ref: '#/components/schemas/Version' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PostDetailView:
+      allOf:
+        - $ref: '#/components/schemas/PostSummaryView'
+        - type: object
+          required: [contentMd, contentFileIds, media]
+          properties:
+            contentMd: { type: string }
+            contentFileIds:
+              type: array
+              items: { $ref: '#/components/schemas/Id' }
+            media:
+              type: array
+              items: { $ref: '#/components/schemas/MediaItem' }
+
+    PostPageView:
+      type: object
+      required: [items, total, page, size, counts]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PostSummaryView' }
+        total: { type: integer }
+        page: { type: integer }
+        size: { type: integer }
+        counts:
+          type: object
+          required: [ALL, DRAFT, PUBLISHED, OFFLINE]
+          properties:
+            ALL: { type: integer }
+            DRAFT: { type: integer }
+            PUBLISHED: { type: integer }
+            OFFLINE: { type: integer }
+
+    PostSaveRequest:
+      type: object
+      required: [title, categoryId, contentMd]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        summary: { type: ['string', 'null'], maxLength: 300 }
+        contentMd: { type: string }
+        categoryId: { $ref: '#/components/schemas/Id' }
+        tagIds:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/Id' }
+        coverFileId: { anyOf: [{ $ref: '#/components/schemas/Id' }, { type: 'null' }] }
+        contentFileIds:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+        pinned: { type: boolean, default: false }
+        publish: { type: boolean, default: false }
+
+    PostUpdateRequest:
+      allOf:
+        - $ref: '#/components/schemas/PostSaveRequest'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
