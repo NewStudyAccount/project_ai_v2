@@ -124,7 +124,7 @@ const icons:Record<string,string>={
         <p v-if="notice" role="alert">{{ notice }} <button @click="refresh()">重试</button></p>
         <div v-if="denied" class="panel"><h1>没有访问权限</h1><RouterLink to="/">返回首页</RouterLink></div>
         <template v-else-if="active">
-          <div v-if="!active.key.startsWith('oss') && !active.key.startsWith('blog')" class="crumb">系统管理　/　{{ active.title }}</div>
+          <div v-if="!active.key.startsWith('oss') && !active.key.startsWith('blog') && active.key !== 'home'" class="crumb">系统管理　/　{{ active.title }}</div>
           <RouterView :key="policyKey+route.fullPath" />
         </template>
         <section v-else class="panel"><h1>{{ emptyMessage }}</h1><p>{{ profile }} · {{ context.memberId }}</p><button @click="leave(false)">退出本系统</button></section>

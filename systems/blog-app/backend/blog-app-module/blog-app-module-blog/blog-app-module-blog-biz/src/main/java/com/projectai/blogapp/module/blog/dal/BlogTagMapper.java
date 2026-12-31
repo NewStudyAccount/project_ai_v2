@@ -25,4 +25,7 @@ public interface BlogTagMapper extends BaseMapper<BlogTagEntity> {
 
     @Select("SELECT COUNT(1) FROM blog_tag WHERE name = #{name} AND id <> #{excludeId}")
     long countByNameExcluding(@Param("name") String name, @Param("excludeId") long excludeId);
+
+    @Select("SELECT COUNT(1) FROM blog_tag")
+    long countAll();
 }

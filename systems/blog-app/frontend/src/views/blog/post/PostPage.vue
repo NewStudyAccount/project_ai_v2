@@ -25,12 +25,17 @@ const busy = ref(false)
 const error = ref('')
 const feedback = ref('')
 
+const initialStatus = (): '' | PostStatus => {
+  const raw = typeof route.query.status === 'string' ? route.query.status : ''
+  return raw === 'DRAFT' || raw === 'PUBLISHED' || raw === 'OFFLINE' ? raw : ''
+}
+
 const filter = reactive({
   keyword: '',
-  status: '' as '' | PostStatus,
+  status: initialStatus(),
   categoryId: typeof route.query.categoryId === 'string' ? route.query.categoryId : '',
   tagId: typeof route.query.tagId === 'string' ? route.query.tagId : '',
-  pinnedOnly: false,
+  pinnedOnly: route.query.pinnedOnly === 'true',
   page: 1,
   size: 10,
 })

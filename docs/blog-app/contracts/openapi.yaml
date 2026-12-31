@@ -365,6 +365,20 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
+  /dashboard:
+    get:
+      operationId: getBlogDashboard
+      summary: 查询博客内容统计看板聚合数据（总量、周期趋势、状态构成、顶级分类占比、作者贡献与内容完整度巡检）
+      x-permission: blog.post.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DashboardView' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
 components:
   securitySchemes:
     bearer:
@@ -573,3 +587,80 @@ components:
           required: [version]
           properties:
             version: { $ref: '#/components/schemas/Version' }
+
+    DashboardSummary:
+      type: object
+      required: [totalPosts, publishedPosts, draftPosts, offlinePosts, pinnedPosts, enabledCategories, totalCategories, totalTags, avgTagsPerPost, newPosts30d, newPosts6m]
+      properties:
+        totalPosts: { type: integer }
+        publishedPosts: { type: integer }
+        draftPosts: { type: integer }
+        offlinePosts: { type: integer }
+        pinnedPosts: { type: integer }
+        enabledCategories: { type: integer }
+        totalCategories: { type: integer }
+        totalTags: { type: integer }
+        avgTagsPerPost: { type: number }
+        newPosts30d: { type: integer }
+        newPosts6m: { type: integer }
+
+    DashboardTrendPoint:
+      type: object
+      required: [label, created, published]
+      properties:
+        label: { type: string }
+        created: { type: integer }
+        published: { type: integer }
+
+    DashboardTrendSeries:
+      type: object
+      required: [last30d, last6m]
+      properties:
+        last30d:
+          type: array
+          items: { $ref: '#/components/schemas/DashboardTrendPoint' }
+        last6m:
+          type: array
+          items: { $ref: '#/components/schemas/DashboardTrendPoint' }
+
+    DashboardCategoryStat:
+      type: object
+      required: [id, name, count, enabled]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        count: { type: integer }
+        enabled: { type: boolean }
+
+    DashboardAuthorStat:
+      type: object
+      required: [authorId, authorName, published, draft, offline]
+      properties:
+        authorId: { $ref: '#/components/schemas/Id' }
+        authorName: { type: string }
+        published: { type: integer }
+        draft: { type: integer }
+        offline: { type: integer }
+
+    DashboardHealthStats:
+      type: object
+      required: [withCoverCount, untaggedCount, disabledCategoryPostCount, pinnedCount]
+      properties:
+        withCoverCount: { type: integer }
+        untaggedCount: { type: integer }
+        disabledCategoryPostCount: { type: integer }
+        pinnedCount: { type: integer }
+
+    DashboardView:
+      type: object
+      required: [summary, trends, topCategories, topAuthors, health]
+      properties:
+        summary: { $ref: '#/components/schemas/DashboardSummary' }
+        trends: { $ref: '#/components/schemas/DashboardTrendSeries' }
+        topCategories:
+          type: array
+          items: { $ref: '#/components/schemas/DashboardCategoryStat' }
+        topAuthors:
+          type: array
+          items: { $ref: '#/components/schemas/DashboardAuthorStat' }
+        health: { $ref: '#/components/schemas/DashboardHealthStats' }

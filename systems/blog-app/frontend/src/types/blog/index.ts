@@ -118,3 +118,58 @@ export interface PostSaveRequest {
 export interface PostUpdateRequest extends PostSaveRequest {
   version: string
 }
+
+export interface DashboardSummary {
+  totalPosts: number
+  publishedPosts: number
+  draftPosts: number
+  offlinePosts: number
+  pinnedPosts: number
+  enabledCategories: number
+  totalCategories: number
+  totalTags: number
+  avgTagsPerPost: number
+  newPosts30d: number
+  newPosts6m: number
+}
+
+export interface DashboardTrendPoint {
+  label: string
+  created: number
+  published: number
+}
+
+export interface DashboardTrendSeries {
+  last30d: DashboardTrendPoint[]
+  last6m: DashboardTrendPoint[]
+}
+
+export interface DashboardCategoryStat {
+  id: string
+  name: string
+  count: number
+  enabled: boolean
+}
+
+export interface DashboardAuthorStat {
+  authorId: string
+  authorName: string
+  published: number
+  draft: number
+  offline: number
+}
+
+export interface DashboardHealthStats {
+  withCoverCount: number
+  untaggedCount: number
+  disabledCategoryPostCount: number
+  pinnedCount: number
+}
+
+export interface DashboardView {
+  summary: DashboardSummary
+  trends: DashboardTrendSeries
+  topCategories: DashboardCategoryStat[]
+  topAuthors: DashboardAuthorStat[]
+  health: DashboardHealthStats
+}

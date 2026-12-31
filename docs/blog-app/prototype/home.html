@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; form-action 'none'; base-uri 'none'">
+<title>blog-app · 博客统计看板首页原型</title>
+<style>
+:root{
+  --ui-nav:#11172E;--ui-nav-text:#B5C0DD;--ui-nav-hover:#212B50;
+  --ui-canvas:#F4F6FC;--ui-surface:#FFFFFF;
+  --ui-text:#171E36;--ui-secondary:#46516C;--ui-muted:#5C6680;
+  --ui-divider:#DFE4F1;--ui-outline:#7A85A0;
+  --ui-primary:#4055DF;--ui-violet:#7141D9;--ui-hover:#3946CD;--ui-pressed:#303DAF;
+  --ui-selected:#3946CD;--ui-selected-bg:#EBEEFF;
+  --ui-success:#217143;--ui-success-bg:#EAF7EF;
+  --ui-warning:#8A510A;--ui-warning-bg:#FFF4DE;
+  --ui-danger:#B52E35;--ui-danger-bg:#FFF0F0;
+  --ui-info:#355D9D;--ui-info-bg:#EDF3FF;
+  --ui-neutral:#535F78;--ui-neutral-bg:#EDF0F6;
+  --ui-highlight:linear-gradient(110deg,var(--ui-primary),var(--ui-violet));
+  --ui-shadow:0 12px 32px rgb(17 23 46 / 18%);
+  --ui-width:224px;
+  font:14px/22px system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ui-text);background:var(--ui-canvas);font-variant-numeric:tabular-nums;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,ul,ol{margin:0}
+h1{font-size:24px;line-height:32px;font-weight:600}
+h2{font-size:16px;line-height:24px;font-weight:600}
+h3{font-size:14px;line-height:20px;font-weight:600}
+small{font-size:12px;line-height:18px;color:var(--ui-muted)}
+p{color:var(--ui-secondary)}
+svg.ic{width:16px;height:16px;flex:none;vertical-align:middle;stroke-linejoin:round;stroke-linecap:round;fill:none;stroke:currentColor;stroke-width:1.75}
+button,select{
+  font:inherit;color:inherit;background:var(--ui-surface);border:1px solid #CBD2E4;
+  border-radius:8px;min-height:36px;padding:6px 14px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;white-space:nowrap;
+  transition:background-color .16s ease-out,color .16s ease-out,border-color .16s ease-out,box-shadow .16s ease-out,transform .16s ease-out;
+}
+button:hover:enabled{color:var(--ui-hover);background:var(--ui-selected-bg);border-color:var(--ui-primary)}
+button:active:enabled{color:var(--ui-pressed)}
+button:disabled{cursor:not-allowed;opacity:.55}
+button.primary{background:var(--ui-highlight);color:#fff;border-color:transparent}
+button.primary:hover:enabled{color:#fff;background:var(--ui-highlight);box-shadow:0 4px 12px rgb(64 85 223 / 30%);filter:brightness(.97)}
+button.text-btn{background:transparent;border-color:transparent;color:var(--ui-primary);padding:4px 8px;min-height:28px;font-size:12px}
+button.text-btn:hover:enabled{background:var(--ui-selected-bg);color:var(--ui-hover);border-color:transparent}
+:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}
+header :focus-visible,aside :focus-visible{outline-color:#fff}
+[hidden]{display:none!important}
+
+/* Shell */
+header{
+  position:fixed;inset:0 0 auto;height:56px;padding:0 24px;z-index:20;
+  background:var(--ui-nav);color:#fff;border-bottom:1px solid var(--ui-nav-hover);
+  display:flex;align-items:center;gap:12px;
+}
+.brand{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;white-space:nowrap}
+.brand-icon{
+  width:30px;height:30px;border-radius:8px;background:var(--ui-highlight);
+  display:grid;place-items:center;color:#fff;flex:none;
+}
+.brand-icon svg.ic{width:18px;height:18px}
+.proto-pill{
+  font-size:12px;line-height:18px;padding:2px 8px;border-radius:4px;
+  border:1px solid rgb(255 255 255 / 22%);color:#D8E0FA;background:rgb(255 255 255 / 7%);
+}
+.header-tools{margin-left:auto;display:flex;align-items:center;gap:10px;min-width:0}
+.switcher{
+  display:flex;align-items:center;gap:6px;background:rgb(255 255 255 / 8%);
+  padding:4px 10px;border-radius:8px;font-size:12px;color:#D8E0FA;
+}
+.switcher select{
+  min-height:28px;padding:2px 8px;background:#1A2342;color:#fff;
+  border-color:#4A5680;font-size:12px;border-radius:6px;
+}
+.account-chip{
+  display:flex;align-items:center;gap:8px;padding:4px 10px 4px 6px;border-radius:999px;
+  background:rgb(255 255 255 / 8%);color:#fff;font-size:13px;white-space:nowrap;
+}
+.avatar{
+  width:26px;height:26px;border-radius:50%;background:#DCE2FF;color:#303DAF;
+  display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;
+}
+.hamburger{display:none;background:transparent;border:0;color:#fff;padding:6px;min-width:36px}
+.hamburger:hover:enabled{background:var(--ui-nav-hover);color:#fff}
+
+aside{
+  position:fixed;top:56px;left:0;bottom:0;width:var(--ui-width);z-index:15;
+  background:var(--ui-nav);padding:16px 12px;overflow:auto;
+}
+.nav-group{margin-bottom:14px}
+.nav-group h2{font-size:12px;line-height:18px;font-weight:500;color:#8E9BC2;padding:10px 14px 6px;letter-spacing:.6px}
+.nav-link{
+  width:100%;justify-content:flex-start;gap:12px;min-height:42px;padding:9px 14px;margin-bottom:4px;
+  border:0;background:transparent;color:var(--ui-nav-text);border-radius:8px;font-weight:500;
+}
+.nav-link svg.ic{width:19px;height:19px}
+.nav-link:hover:enabled{background:var(--ui-nav-hover);color:#fff}
+.nav-link[aria-current="page"]{
+  background:var(--ui-highlight);color:#fff;font-weight:600;box-shadow:inset 3px 0 #ADBAFF;
+}
+.backdrop{position:fixed;inset:56px 0 0;background:rgb(17 23 46 / 44%);z-index:12}
+
+main{margin:56px 0 0 var(--ui-width);min-width:0}
+.tabs-bar{
+  display:flex;align-items:stretch;gap:12px;padding:0 24px;min-height:44px;
+  background:var(--ui-surface);border-bottom:1px solid var(--ui-divider);overflow-x:auto;
+}
+.tab-item{
+  display:inline-flex;align-items:center;padding:0 8px;font-size:13px;
+  color:var(--ui-selected);border-bottom:2px solid var(--ui-primary);font-weight:600;white-space:nowrap;
+}
+.content{padding:24px 32px 36px;max-width:1400px;margin:0 auto;display:grid;gap:20px;animation:enter .28s cubic-bezier(.22,1,.36,1)}
+@keyframes enter{from{opacity:0;transform:translateY(12px)}}
+
+/* Page Header */
+.page-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.head-left{display:grid;gap:4px;min-width:0}
+.head-title-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.head-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.range-tabs{
+  display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:8px;
+  background:var(--ui-surface);border:1px solid var(--ui-divider);
+}
+.range-tabs button{
+  min-height:30px;padding:3px 12px;border:0;border-radius:6px;background:transparent;
+  color:var(--ui-secondary);font-size:13px;font-weight:500;
+}
+.range-tabs button:hover:enabled{background:var(--ui-canvas);color:var(--ui-text)}
+.range-tabs button[aria-pressed="true"]{
+  background:var(--ui-selected-bg);color:var(--ui-selected);font-weight:600;
+}
+
+/* Badges */
+.badge{
+  display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:4px;
+  font-size:12px;line-height:18px;font-weight:500;white-space:nowrap;
+}
+.badge.primary{color:var(--ui-selected);background:var(--ui-selected-bg)}
+.badge.success{color:var(--ui-success);background:var(--ui-success-bg)}
+.badge.warning{color:var(--ui-warning);background:var(--ui-warning-bg)}
+.badge.neutral{color:var(--ui-neutral);background:var(--ui-neutral-bg)}
+
+/* Row 1: 4 Orthogonal KPI Cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.kpi-card{
+  background:var(--ui-surface);border:1px solid var(--ui-divider);border-radius:12px;
+  padding:18px 20px;display:grid;gap:10px;text-align:left;width:100%;
+  min-height:auto;align-items:stretch;justify-content:stretch;font-weight:400;white-space:normal;
+  transition:border-color .16s ease-out,box-shadow .16s ease-out,transform .16s ease-out;
+}
+.kpi-card:hover:enabled{
+  background:var(--ui-surface);color:var(--ui-text);border-color:#BFC9EA;
+  box-shadow:0 6px 16px rgb(23 30 54 / 6%);transform:translateY(-2px);
+}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kpi-label{font-size:13px;font-weight:500;color:var(--ui-secondary)}
+.kpi-icon{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;flex:none}
+.kpi-icon.primary{background:var(--ui-selected-bg);color:var(--ui-selected)}
+.kpi-icon.success{background:var(--ui-success-bg);color:var(--ui-success)}
+.kpi-icon.warning{background:var(--ui-warning-bg);color:var(--ui-warning)}
+.kpi-icon.info{background:var(--ui-info-bg);color:var(--ui-info)}
+.kpi-val{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.kpi-num{font-size:28px;line-height:34px;font-weight:700;color:var(--ui-text);letter-spacing:-.5px}
+.kpi-sub-num{font-size:16px;font-weight:500;color:var(--ui-muted)}
+.kpi-delta{font-size:12px;font-weight:500;color:var(--ui-success);background:var(--ui-success-bg);padding:1px 7px;border-radius:999px}
+.kpi-delta.neutral{color:var(--ui-neutral);background:var(--ui-neutral-bg)}
+.kpi-foot{font-size:12px;color:var(--ui-muted);display:flex;align-items:center;justify-content:space-between;gap:6px}
+
+/* Panel */
+.panel{background:var(--ui-surface);border:1px solid var(--ui-divider);border-radius:12px;min-width:0;display:flex;flex-direction:column}
+.panel-head{
+  padding:15px 20px;border-bottom:1px solid var(--ui-divider);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.panel-head-left{display:grid;gap:2px}
+.panel-body{padding:18px 20px;flex:1;display:flex;flex-direction:column;justify-content:center}
+
+/* Row 2: Main Charts */
+.charts-row{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(300px,1fr);gap:20px;align-items:stretch}
+.legend-inline{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--ui-secondary)}
+.legend-inline span{display:inline-flex;align-items:center;gap:6px}
+.swatch{width:10px;height:10px;border-radius:3px;display:inline-block}
+.swatch.dot{border-radius:50%;width:8px;height:8px}
+
+/* SVG Trend Chart */
+.trend-wrap{position:relative;width:100%;min-height:240px}
+.trend-svg{width:100%;height:240px;display:block;overflow:visible}
+.chart-tip{
+  position:absolute;top:10px;pointer-events:none;z-index:5;
+  background:#171E36;color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;line-height:18px;
+  box-shadow:var(--ui-shadow);white-space:nowrap;transform:translateX(-50%);
+}
+.chart-tip strong{display:block;font-weight:600;margin-bottom:3px;color:#E5EBFF}
+.chart-tip-row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+
+/* Donut Chart */
+.donut-layout{display:grid;grid-template-columns:168px minmax(0,1fr);gap:18px;align-items:center}
+.donut-box{position:relative;width:168px;height:168px;margin:0 auto}
+.donut-center{
+  position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;
+}
+.donut-center strong{font-size:24px;line-height:28px;color:var(--ui-text)}
+.donut-center small{font-size:12px;color:var(--ui-muted)}
+.donut-legend{display:grid;gap:8px}
+.donut-item{
+  width:100%;justify-content:space-between;padding:8px 10px;min-height:auto;border-radius:8px;
+  border:1px solid transparent;background:var(--ui-canvas);font-weight:400;white-space:normal;
+}
+.donut-item:hover:enabled,.donut-item.active{
+  background:var(--ui-selected-bg);border-color:#C7D1F5;color:var(--ui-text);
+}
+.donut-item-l{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ui-text)}
+.donut-item-r{display:inline-flex;align-items:baseline;gap:6px;font-size:13px}
+.donut-item-r strong{font-weight:600;color:var(--ui-text)}
+
+/* Row 3: 3 Structure & Health Panels */
+.bottom-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:stretch}
+
+/* Bar List (Categories) */
+.stat-list{display:grid;gap:12px}
+.bar-btn{
+  display:grid;gap:6px;padding:6px 8px;margin:-4px -8px;border-radius:8px;width:calc(100% + 16px);
+  border:0;background:transparent;min-height:auto;text-align:left;font-weight:400;white-space:normal;
+}
+.bar-btn:hover:enabled{background:var(--ui-canvas);color:var(--ui-text)}
+.bar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.bar-name{color:var(--ui-text);font-weight:500;display:inline-flex;align-items:center;gap:6px;min-width:0}
+.bar-val{font-size:12px;color:var(--ui-secondary);white-space:nowrap}
+.bar-val strong{color:var(--ui-text);font-weight:600}
+.track{height:6px;border-radius:999px;background:var(--ui-neutral-bg);overflow:hidden;display:flex}
+.fill-primary{height:100%;border-radius:999px;background:#4C60E6}
+.fill-pub{height:100%;background:#217143}
+.fill-draft{height:100%;background:#C4CDF4}
+
+/* Authors */
+.author-row{display:grid;gap:6px}
+.author-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.author-id{display:flex;align-items:center;gap:8px;min-width:0}
+.author-av{
+  width:24px;height:24px;border-radius:50%;background:var(--ui-selected-bg);color:var(--ui-selected);
+  display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;
+}
+.author-name{font-size:13px;font-weight:500;color:var(--ui-text)}
+.author-meta{font-size:12px;color:var(--ui-muted);white-space:nowrap}
+.author-meta strong{color:var(--ui-text)}
+
+/* Content Health */
+.health-list{display:grid;gap:10px}
+.health-item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 12px;border-radius:9px;background:var(--ui-canvas);border:1px solid transparent;
+  width:100%;min-height:auto;text-align:left;font-weight:400;white-space:normal;
+}
+.health-item:hover:enabled{background:var(--ui-selected-bg);border-color:#C7D1F5;color:var(--ui-text)}
+.health-left{display:grid;gap:2px;min-width:0}
+.health-title{font-size:13px;font-weight:500;color:var(--ui-text)}
+.health-val{font-size:15px;font-weight:700;color:var(--ui-text);white-space:nowrap}
+.health-val.warn{color:var(--ui-warning)}
+.health-val.ok{color:var(--ui-success)}
+
+/* Fallback for Non-Blog Roles */
+.fallback-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:14px}
+.entry-card{
+  padding:16px 18px;border-radius:12px;border:1px solid var(--ui-divider);background:var(--ui-surface);
+  display:flex;align-items:center;gap:12px;text-align:left;min-height:auto;width:100%;
+  justify-content:flex-start;white-space:normal;font-weight:400;
+}
+.entry-card:hover:enabled{
+  background:var(--ui-surface);border-color:#BFC9EA;color:var(--ui-text);
+  box-shadow:0 6px 16px rgb(23 30 54 / 6%);transform:translateY(-2px);
+}
+.entry-ic{
+  width:38px;height:38px;border-radius:9px;background:var(--ui-selected-bg);color:var(--ui-selected);
+  display:grid;place-items:center;flex:none;
+}
+.entry-text{min-width:0;flex:1;display:grid;gap:2px}
+.entry-text strong{font-size:15px;line-height:22px;color:var(--ui-text)}
+
+/* Empty */
+.empty-state{padding:28px 16px;text-align:center;display:grid;gap:8px;justify-items:center;color:var(--ui-muted)}
+
+/* Toast */
+.toast{
+  position:fixed;right:24px;bottom:24px;z-index:40;max-width:min(420px,calc(100vw - 32px));
+  background:#171E36;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:var(--ui-shadow);
+  display:flex;align-items:center;gap:10px;font-size:13px;animation:enter .2s ease-out;
+}
+.toast-badge{
+  font-size:11px;padding:1px 6px;border-radius:4px;background:rgb(255 255 255 / 16%);color:#DCE3FF;flex:none;
+}
+
+@media(max-width:1279px){
+  .bottom-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:1199px){
+  :root{--ui-width:192px}
+  .content{padding:20px 24px}
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .charts-row{grid-template-columns:1fr}
+}
+@media(max-width:767px){
+  :root{--ui-width:0px}
+  header{padding:0 12px}
+  .hamburger{display:inline-flex}
+  .proto-pill,.account-chip span{display:none}
+  aside{display:none;width:min(272px,86vw);box-shadow:var(--ui-shadow)}
+  aside.open{display:block}
+  .content{padding:16px;gap:16px}
+  h1{font-size:20px;line-height:28px}
+  .kpi-grid,.bottom-row{grid-template-columns:1fr}
+  .donut-layout{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="hamburger" id="menuBtn" aria-label="切换导航" aria-expanded="false">
+    <svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+  </button>
+  <div class="brand">
+    <span class="brand-icon" aria-hidden="true">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    </span>
+    <span>博客系统</span>
+    <span class="proto-pill">统计看板原型</span>
+  </div>
+
+  <div class="header-tools">
+    <label class="switcher" title="切换账号权限视角">
+      <span>视角</span>
+      <select id="roleSelect" aria-label="切换账号权限视角">
+        <option value="ADMIN">超级管理员</option>
+        <option value="EDITOR">内容编辑</option>
+        <option value="VIEWER">只读访客</option>
+        <option value="SYS_ONLY">系统运维（无博客权限）</option>
+      </select>
+    </label>
+    <label class="switcher" title="切换数据状态">
+      <span>数据</span>
+      <select id="dataSelect" aria-label="切换数据状态">
+        <option value="NORMAL">正常内容</option>
+        <option value="EMPTY">空博客初建</option>
+      </select>
+    </label>
+    <div class="account-chip">
+      <div class="avatar" id="avatarText">林</div>
+      <span id="accountName">林知行</span>
+    </div>
+  </div>
+</header>
+
+<div class="backdrop" id="backdrop" hidden></div>
+
+<aside id="sidebar" aria-label="主导航">
+  <div id="navContainer"></div>
+</aside>
+
+<main>
+  <div class="tabs-bar" aria-label="已打开页面">
+    <span class="tab-item">首页</span>
+  </div>
+  <div class="content" id="appRoot"></div>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span class="toast-badge">下钻模拟</span>
+  <span id="toastText"></span>
+</div>
+
+<script>
+const ROLES = {
+  ADMIN: {
+    user:'林知行', avatar:'林', roleNames:['系统管理员','博客总编'],
+    perms:['sys.home.read','sys.profile.read','sys.member.read','sys.role.read','sys.audit.read','oss.file.read','oss.storage.read','blog.post.read','blog.post.write','blog.post.publish','blog.category.read','blog.category.write','blog.tag.read','blog.tag.write']
+  },
+  EDITOR: {
+    user:'周明月', avatar:'周', roleNames:['内容编辑'],
+    perms:['sys.home.read','sys.profile.read','oss.file.read','blog.post.read','blog.post.write','blog.post.publish','blog.category.read','blog.tag.read','blog.tag.write']
+  },
+  VIEWER: {
+    user:'陈思远', avatar:'陈', roleNames:['内容访客'],
+    perms:['sys.home.read','sys.profile.read','blog.post.read','blog.category.read','blog.tag.read']
+  },
+  SYS_ONLY: {
+    user:'赵启明', avatar:'赵', roleNames:['系统运维'],
+    perms:['sys.home.read','sys.profile.read','sys.member.read','sys.role.read','sys.audit.read','oss.file.read','oss.storage.read']
+  }
+};
+
+const NAV_GROUPS = [
+  { title:'工作台', items:[{ key:'home', name:'首页', perm:'sys.home.read', path:'/home', desc:'博客内容统计总览', icon:'home', active:true }] },
+  {
+    title:'博客内容管理',
+    items:[
+      { key:'blogPost', name:'文章管理', perm:'blog.post.read', path:'/blog/posts', desc:'撰稿、状态流转与置顶推荐', icon:'post' },
+      { key:'blogCategory', name:'分类管理', perm:'blog.category.read', path:'/blog/categories', desc:'多级树形分类与排序维护', icon:'cat' },
+      { key:'blogTag', name:'标签管理', perm:'blog.tag.read', path:'/blog/tags', desc:'标签词库与色标管理', icon:'tag' }
+    ]
+  },
+  {
+    title:'对象存储',
+    items:[
+      { key:'ossFile', name:'文件管理', perm:'oss.file.read', path:'/oss/files', desc:'封面与正文图片资源库', icon:'file' },
+      { key:'ossStorage', name:'存储配置', perm:'oss.storage.read', path:'/oss/storages', desc:'MinIO / S3 存储桶与策略', icon:'storage' }
+    ]
+  },
+  {
+    title:'系统管理',
+    items:[
+      { key:'member', name:'成员管理', perm:'sys.member.read', path:'/members', desc:'成员角色与启用状态', icon:'member' },
+      { key:'role', name:'角色权限', perm:'sys.role.read', path:'/roles', desc:'角色菜单与操作授权', icon:'role' },
+      { key:'audit', name:'操作审计', perm:'sys.audit.read', path:'/audit', desc:'全模块变更审计日志', icon:'audit' },
+      { key:'profile', name:'个人设置', perm:'sys.profile.read', path:'/profile', desc:'当前账号资料与角色查看', icon:'profile' }
+    ]
+  }
+];
+
+const MOCK_DASHBOARD = {
+  summary: {
+    totalPosts: 42,
+    publishedPosts: 34,
+    draftPosts: 6,
+    offlinePosts: 2,
+    pinnedPosts: 3,
+    enabledCategories: 8,
+    totalCategories: 9,
+    totalTags: 16,
+    avgTagsPerPost: 2.4,
+    newPosts30d: 9,
+    newPosts6m: 31
+  },
+  trends: {
+    '30d': [
+      { label:'12-01~05', created:2, published:1 },
+      { label:'12-06~10', created:1, published:2 },
+      { label:'12-11~15', created:3, published:2 },
+      { label:'12-16~20', created:1, published:1 },
+      { label:'12-21~25', created:2, published:2 },
+      { label:'12-26~31', created:4, published:3 }
+    ],
+    '6m': [
+      { label:'2026-07', created:4, published:3 },
+      { label:'2026-08', created:6, published:5 },
+      { label:'2026-09', created:5, published:5 },
+      { label:'2026-10', created:8, published:7 },
+      { label:'2026-11', created:7, published:6 },
+      { label:'2026-12', created:9, published:8 }
+    ]
+  },
+  topCategories: [
+    { id:'c-be', name:'后端架构', count:16, enabled:true },
+    { id:'c-fe', name:'前端工程', count:11, enabled:true },
+    { id:'c-db', name:'数据库与缓存', count:7, enabled:true },
+    { id:'c-sec', name:'安全与认证', count:5, enabled:true },
+    { id:'c-ops', name:'工程规范', count:3, enabled:true }
+  ],
+  topAuthors: [
+    { name:'林知行', avatar:'林', published:16, draft:2 },
+    { name:'周明月', avatar:'周', published:11, draft:3 },
+    { name:'陆景川', avatar:'陆', published:5, draft:1 },
+    { name:'沈清禾', avatar:'沈', published:2, draft:0 }
+  ],
+  health: {
+    withCoverCount: 31,
+    untaggedCount: 3,
+    disabledCategoryPostCount: 2,
+    pinnedCount: 3
+  }
+};
+
+const EMPTY_DASHBOARD = {
+  summary: { totalPosts:0, publishedPosts:0, draftPosts:0, offlinePosts:0, pinnedPosts:0, enabledCategories:0, totalCategories:0, totalTags:0, avgTagsPerPost:0, newPosts30d:0, newPosts6m:0 },
+  trends: {
+    '30d': [
+      { label:'12-01~05', created:0, published:0 }, { label:'12-06~10', created:0, published:0 },
+      { label:'12-11~15', created:0, published:0 }, { label:'12-16~20', created:0, published:0 },
+      { label:'12-21~25', created:0, published:0 }, { label:'12-26~31', created:0, published:0 }
+    ],
+    '6m': [
+      { label:'2026-07', created:0, published:0 }, { label:'2026-08', created:0, published:0 },
+      { label:'2026-09', created:0, published:0 }, { label:'2026-10', created:0, published:0 },
+      { label:'2026-11', created:0, published:0 }, { label:'2026-12', created:0, published:0 }
+    ]
+  },
+  topCategories: [],
+  topAuthors: [],
+  health: { withCoverCount:0, untaggedCount:0, disabledCategoryPostCount:0, pinnedCount:0 }
+};
+
+const ICONS = {
+  home:'<path d="M3 11 12 3 21 11"/><path d="M5 10V21H19V10"/><path d="M10 21V14H14V21"/>',
+  post:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5M8 9h2"/>',
+  cat:'<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+  tag:'<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1"/>',
+  file:'<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/>',
+  storage:'<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/>',
+  member:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>',
+  role:'<path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6z"/><path d="M8 12l3 3 5-6"/>',
+  audit:'<path d="M5 3h14v18H5z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-6 16-6 16 0"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
+  draft:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  layers:'<path d="M12 2 2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>'
+};
+
+const state = { role:'ADMIN', dataMode:'NORMAL', range:'6m', hoverIdx:null, donutHover:null };
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  document.getElementById('toastText').textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+}
+
+const hasPerm = code => ROLES[state.role].perms.includes(code);
+const iconSvg = name => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.post}</svg>`;
+const pct = (part, total) => total ? ((part / total) * 100).toFixed(1) : '0.0';
+
+function renderSidebar() {
+  const nav = document.getElementById('navContainer');
+  nav.innerHTML = NAV_GROUPS.map(g => {
+    const items = g.items.filter(i => hasPerm(i.perm));
+    if (!items.length) return '';
+    return `
+      <div class="nav-group">
+        <h2>${g.title}</h2>
+        ${items.map(i => `
+          <button type="button" class="nav-link" ${i.active ? 'aria-current="page"' : ''} data-nav="${i.path}" data-name="${i.name}">
+            ${iconSvg(i.icon)}<span>${i.name}</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }).join('');
+  nav.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      closeDrawer();
+      if (btn.dataset.nav !== '/home') showToast(`跳转到「${btn.dataset.name}」 (${btn.dataset.nav})`);
+    });
+  });
+}
+
+function buildTrendSvg(points) {
+  const W = 620, H = 228, padL = 34, padR = 18, padT = 18, padB = 30;
+  const chartW = W - padL - padR;
+  const chartH = H - padT - padB;
+  const maxVal = Math.max(4, ...points.flatMap(p => [p.created, p.published]));
+  const stepMax = Math.ceil(maxVal / 4) * 4;
+  const xAt = i => padL + (points.length > 1 ? (chartW * i) / (points.length - 1) : chartW / 2);
+  const yAt = v => padT + chartH - (chartH * v) / stepMax;
+
+  const gridLines = [0, 1, 2, 3, 4].map(n => {
+    const val = (stepMax / 4) * n;
+    const y = yAt(val);
+    return `
+      <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E6EAF4" stroke-dasharray="${n === 0 ? '' : '3 3'}" />
+      <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#7A85A0">${val}</text>
+    `;
+  }).join('');
+
+  const pubCoords = points.map((p, i) => [xAt(i), yAt(p.published)]);
+  const crtCoords = points.map((p, i) => [xAt(i), yAt(p.created)]);
+  const linePath = coords => coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c[0].toFixed(1)},${c[1].toFixed(1)}`).join(' ');
+  const areaPath = `${linePath(pubCoords)} L${pubCoords.at(-1)[0].toFixed(1)},${(padT + chartH).toFixed(1)} L${pubCoords[0][0].toFixed(1)},${(padT + chartH).toFixed(1)} Z`;
+
+  const xLabels = points.map((p, i) => `
+    <text x="${xAt(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#5C6680">${p.label}</text>
+  `).join('');
+
+  const hoverLine = state.hoverIdx !== null ? `
+    <line x1="${xAt(state.hoverIdx)}" y1="${padT}" x2="${xAt(state.hoverIdx)}" y2="${padT + chartH}" stroke="#4055DF" stroke-width="1.2" stroke-dasharray="3 3" opacity=".55" />
+  ` : '';
+
+  const dots = points.map((p, i) => {
+    const isH = state.hoverIdx === i;
+    return `
+      <circle cx="${crtCoords[i][0]}" cy="${crtCoords[i][1]}" r="${isH ? 4.5 : 3}" fill="#fff" stroke="#7141D9" stroke-width="2" />
+      <circle cx="${pubCoords[i][0]}" cy="${pubCoords[i][1]}" r="${isH ? 5 : 3.5}" fill="#fff" stroke="#4055DF" stroke-width="2.2" />
+      <rect x="${xAt(i) - chartW / (points.length * 2)}" y="${padT}" width="${chartW / points.length}" height="${chartH}" fill="transparent" style="cursor:pointer" data-pt="${i}" />
+    `;
+  }).join('');
+
+  return `
+    <svg class="trend-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="文章新建与发布趋势图">
+      <defs>
+        <linearGradient id="pubGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4055DF" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#4055DF" stop-opacity="0.01"/>
+        </linearGradient>
+      </defs>
+      ${gridLines}
+      ${hoverLine}
+      <path d="${areaPath}" fill="url(#pubGrad)" />
+      <path d="${linePath(crtCoords)}" fill="none" stroke="#8C62E8" stroke-width="2" stroke-dasharray="5 4" />
+      <path d="${linePath(pubCoords)}" fill="none" stroke="#4055DF" stroke-width="2.5" />
+      ${xLabels}
+      ${dots}
+    </svg>
+  `;
+}
+
+function buildDonutSvg(summary) {
+  const total = summary.totalPosts;
+  const r = 64, cx = 84, cy = 84, circ = 2 * Math.PI * r;
+  if (!total) {
+    return `
+      <svg width="168" height="168" viewBox="0 0 168 168" role="img" aria-label="文章状态分布空图">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#EDF0F6" stroke-width="18" />
+      </svg>
+    `;
+  }
+  const segs = [
+    { key:'PUBLISHED', val:summary.publishedPosts, color:'#217143' },
+    { key:'DRAFT', val:summary.draftPosts, color:'#4055DF' },
+    { key:'OFFLINE', val:summary.offlinePosts, color:'#D98A1A' }
+  ].filter(s => s.val > 0);
+
+  let offset = 0;
+  const arcs = segs.map(s => {
+    const len = (s.val / total) * circ;
+    const isH = state.donutHover === s.key;
+    const seg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${isH ? 21 : 18}"
+      stroke-dasharray="${Math.max(0, len - 2)} ${circ}" stroke-dashoffset="${-offset}"
+      transform="rotate(-90 ${cx} ${cy})" style="transition:stroke-width .16s ease-out;cursor:pointer" data-donut="${s.key}" />`;
+    offset += len;
+    return seg;
+  }).join('');
+
+  return `<svg width="168" height="168" viewBox="0 0 168 168" role="img" aria-label="文章状态环形图">${arcs}</svg>`;
+}
+
+function render() {
+  const roleInfo = ROLES[state.role];
+  document.getElementById('avatarText').textContent = roleInfo.avatar;
+  document.getElementById('accountName').textContent = roleInfo.user;
+  renderSidebar();
+
+  const canReadBlog = hasPerm('blog.post.read');
+  const canWritePost = hasPerm('blog.post.write');
+  const data = state.dataMode === 'EMPTY' ? EMPTY_DASHBOARD : MOCK_DASHBOARD;
+  const s = data.summary;
+  const points = data.trends[state.range];
+  const rangeNew = state.range === '30d' ? s.newPosts30d : s.newPosts6m;
+  const rangeLabel = state.range === '30d' ? '近 30 天' : '近 6 个月';
+
+  // Header
+  const headHtml = `
+    <section class="page-head">
+      <div class="head-left">
+        <div class="head-title-row">
+          <h1>${canReadBlog ? '博客数据概览' : `你好，${roleInfo.user}`}</h1>
+          ${roleInfo.roleNames.map(r => `<span class="badge primary">${r}</span>`).join('')}
+        </div>
+        <p>${canReadBlog ? '统计周期实时聚合博客内容规模、产出趋势与结构健康度。' : '从下方进入你有权访问的系统与对象存储功能。'}</p>
+      </div>
+      <div class="head-actions">
+        ${canReadBlog ? `
+          <div class="range-tabs" role="group" aria-label="统计周期">
+            <button type="button" data-range="30d" aria-pressed="${state.range === '30d'}">近 30 天</button>
+            <button type="button" data-range="6m" aria-pressed="${state.range === '6m'}">近 6 个月</button>
+          </div>
+        ` : ''}
+        ${canWritePost ? `<button type="button" class="primary" data-go="/blog/posts/new" data-label="新建文章">${iconSvg('plus')}写新文章</button>` : ''}
+      </div>
+    </section>
+  `;
+
+  if (!canReadBlog) {
+    const fallbackLinks = NAV_GROUPS.slice(1).flatMap(g => g.items).filter(i => hasPerm(i.perm));
+    document.getElementById('appRoot').innerHTML = `
+      ${headHtml}
+      <section class="fallback-grid" aria-label="可用功能">
+        ${fallbackLinks.map(item => `
+          <button type="button" class="entry-card" data-go="${item.path}" data-label="${item.name}">
+            <span class="entry-ic">${iconSvg(item.icon)}</span>
+            <span class="entry-text"><strong>${item.name}</strong><small>${item.desc}</small></span>
+          </button>
+        `).join('')}
+      </section>
+    `;
+    bindActions();
+    return;
+  }
+
+  // Row 1: KPI
+  const kpiHtml = `
+    <section class="kpi-grid" aria-label="核心内容指标">
+      <button type="button" class="kpi-card" data-go="/blog/posts" data-label="文章管理（全部）">
+        <div class="kpi-top">
+          <span class="kpi-label">文章总量</span>
+          <span class="kpi-icon primary">${iconSvg('post')}</span>
+        </div>
+        <div class="kpi-val">
+          <span class="kpi-num">${s.totalPosts}</span>
+          <span class="kpi-delta ${rangeNew ? '' : 'neutral'}">${rangeLabel} +${rangeNew}</span>
+        </div>
+        <div class="kpi-foot"><span>点击进入文章管理</span><span>→</span></div>
+      </button>
+
+      <button type="button" class="kpi-card" data-go="/blog/posts?status=PUBLISHED" data-label="已发布文章">
+        <div class="kpi-top">
+          <span class="kpi-label">已发布文章</span>
+          <span class="kpi-icon success">${iconSvg('check')}</span>
+        </div>
+        <div class="kpi-val">
+          <span class="kpi-num">${s.publishedPosts}</span>
+          <span class="kpi-sub-num">/ ${pct(s.publishedPosts, s.totalPosts)}%</span>
+        </div>
+        <div class="kpi-foot"><span>当前置顶推荐 ${s.pinnedPosts} 篇</span><span>→</span></div>
+      </button>
+
+      <button type="button" class="kpi-card" data-go="/blog/posts?status=DRAFT" data-label="草稿箱">
+        <div class="kpi-top">
+          <span class="kpi-label">待处理草稿</span>
+          <span class="kpi-icon warning">${iconSvg('draft')}</span>
+        </div>
+        <div class="kpi-val">
+          <span class="kpi-num">${s.draftPosts}</span>
+        </div>
+        <div class="kpi-foot"><span>另有 ${s.offlinePosts} 篇已下架</span><span>→</span></div>
+      </button>
+
+      <button type="button" class="kpi-card" data-go="/blog/categories" data-label="分类与标签结构">
+        <div class="kpi-top">
+          <span class="kpi-label">启用分类 / 标签</span>
+          <span class="kpi-icon info">${iconSvg('layers')}</span>
+        </div>
+        <div class="kpi-val">
+          <span class="kpi-num">${s.enabledCategories} <span class="kpi-sub-num">/ ${s.totalTags}</span></span>
+        </div>
+        <div class="kpi-foot"><span>篇均标签 ${s.avgTagsPerPost} 个 · 停用 ${s.totalCategories - s.enabledCategories} 类</span><span>→</span></div>
+      </button>
+    </section>
+  `;
+
+  // Row 2: Trend + Donut
+  const hoverPt = state.hoverIdx !== null ? points[state.hoverIdx] : null;
+  const tipLeft = state.hoverIdx !== null ? Math.min(88, Math.max(14, 6 + (88 * state.hoverIdx) / Math.max(1, points.length - 1))) : 50;
+  const donutItems = [
+    { key:'PUBLISHED', label:'已发布', count:s.publishedPosts, color:'#217143', go:'/blog/posts?status=PUBLISHED' },
+    { key:'DRAFT', label:'草稿', count:s.draftPosts, color:'#4055DF', go:'/blog/posts?status=DRAFT' },
+    { key:'OFFLINE', label:'已下架', count:s.offlinePosts, color:'#D98A1A', go:'/blog/posts?status=OFFLINE' }
+  ];
+
+  const chartsRowHtml = `
+    <section class="charts-row">
+      <article class="panel" aria-label="内容产出趋势">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <h2>内容产出趋势</h2>
+            <small>${rangeLabel}文章新建与发布节奏</small>
+          </div>
+          <div class="legend-inline">
+            <span><i class="swatch" style="background:#4055DF"></i>发布文章</span>
+            <span><i class="swatch" style="background:#8C62E8"></i>新建文章</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="trend-wrap" id="trendWrap">
+            ${buildTrendSvg(points)}
+            ${hoverPt ? `
+              <div class="chart-tip" style="left:${tipLeft}%">
+                <strong>${hoverPt.label}</strong>
+                <div class="chart-tip-row"><span>发布文章</span><span>${hoverPt.published} 篇</span></div>
+                <div class="chart-tip-row"><span>新建文章</span><span>${hoverPt.created} 篇</span></div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      </article>
+
+      <article class="panel" aria-label="文章状态构成">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <h2>文章状态构成</h2>
+            <small>点击状态项下钻筛选</small>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="donut-layout">
+            <div class="donut-box" id="donutBox">
+              ${buildDonutSvg(s)}
+              <div class="donut-center">
+                <strong>${pct(s.publishedPosts, s.totalPosts)}%</strong>
+                <small>发布率</small>
+              </div>
+            </div>
+            <div class="donut-legend">
+              ${donutItems.map(it => `
+                <button type="button" class="donut-item ${state.donutHover === it.key ? 'active' : ''}" data-donut="${it.key}" data-go="${it.go}" data-label="筛选「${it.label}」文章">
+                  <span class="donut-item-l"><i class="swatch dot" style="background:${it.color}"></i>${it.label}</span>
+                  <span class="donut-item-r"><strong>${it.count}</strong><small>${pct(it.count, s.totalPosts)}%</small></span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+  `;
+
+  // Row 3: Categories + Authors + Health
+  const maxCat = Math.max(1, ...data.topCategories.map(c => c.count));
+  const maxAuthor = Math.max(1, ...data.topAuthors.map(a => a.published + a.draft));
+  const h = data.health;
+  const coverRate = pct(h.withCoverCount, s.totalPosts);
+
+  const bottomRowHtml = `
+    <section class="bottom-row">
+      <article class="panel" aria-label="顶级分类内容占比">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <h2>分类内容占比</h2>
+            <small>Top 5 分类（含子级汇总）</small>
+          </div>
+          ${hasPerm('blog.category.read') ? `<button type="button" class="text-btn" data-go="/blog/categories" data-label="分类管理">分类管理 →</button>` : ''}
+        </div>
+        <div class="panel-body">
+          ${data.topCategories.length ? `
+            <div class="stat-list">
+              ${data.topCategories.map(c => `
+                <button type="button" class="bar-btn" data-go="/blog/posts?categoryId=${c.id}" data-label="按分类「${c.name}」筛选">
+                  <div class="bar-head">
+                    <span class="bar-name">${c.name}</span>
+                    <span class="bar-val"><strong>${c.count}</strong> 篇 · ${pct(c.count, s.totalPosts)}%</span>
+                  </div>
+                  <div class="track"><div class="fill-primary" style="width:${Math.max(6, Math.round((c.count / maxCat) * 100))}%"></div></div>
+                </button>
+              `).join('')}
+            </div>
+          ` : `<div class="empty-state"><small>暂无分类统计数据</small></div>`}
+        </div>
+      </article>
+
+      <article class="panel" aria-label="作者产出排行">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <h2>作者产出贡献</h2>
+            <small>已发布与草稿分布</small>
+          </div>
+          <div class="legend-inline">
+            <span><i class="swatch dot" style="background:#217143"></i>发布</span>
+            <span><i class="swatch dot" style="background:#C4CDF4"></i>草稿</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          ${data.topAuthors.length ? `
+            <div class="stat-list">
+              ${data.topAuthors.map(a => {
+                const sum = a.published + a.draft;
+                const pubW = Math.round((a.published / maxAuthor) * 100);
+                const drfW = Math.round((a.draft / maxAuthor) * 100);
+                return `
+                  <div class="author-row">
+                    <div class="author-top">
+                      <div class="author-id">
+                        <span class="author-av">${a.avatar}</span>
+                        <span class="author-name">${a.name}</span>
+                      </div>
+                      <span class="author-meta"><strong>${sum}</strong> 篇（发 ${a.published} / 草 ${a.draft}）</span>
+                    </div>
+                    <div class="track">
+                      <div class="fill-pub" style="width:${pubW}%"></div>
+                      <div class="fill-draft" style="width:${drfW}%"></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="empty-state"><small>暂无作者产出统计</small></div>`}
+        </div>
+      </article>
+
+      <article class="panel" aria-label="内容完整度巡检">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <h2>内容完整度巡检</h2>
+            <small>基于现有内容字段实时核查</small>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="health-list">
+            <button type="button" class="health-item" data-go="/blog/posts" data-label="查看封面配置情况">
+              <div class="health-left">
+                <span class="health-title">封面图配置率</span>
+                <small>${h.withCoverCount} / ${s.totalPosts} 篇已配置 OSS 封面</small>
+              </div>
+              <span class="health-val ok">${coverRate}%</span>
+            </button>
+
+            <button type="button" class="health-item" data-go="/blog/posts" data-label="查看无标签文章">
+              <div class="health-left">
+                <span class="health-title">无标签文章</span>
+                <small>${h.untaggedCount ? '建议补充标签提升检索命中' : '所有文章均已打标签'}</small>
+              </div>
+              <span class="health-val ${h.untaggedCount ? 'warn' : 'ok'}">${h.untaggedCount} 篇</span>
+            </button>
+
+            <button type="button" class="health-item" data-go="/blog/categories" data-label="排查停用分类残留文章">
+              <div class="health-left">
+                <span class="health-title">停用分类下残留文章</span>
+                <small>${h.disabledCategoryPostCount ? '所属分类已停用，建议评估迁移' : '无停用分类残留'}</small>
+              </div>
+              <span class="health-val ${h.disabledCategoryPostCount ? 'warn' : 'ok'}">${h.disabledCategoryPostCount} 篇</span>
+            </button>
+
+            <button type="button" class="health-item" data-go="/blog/posts?pinnedOnly=true" data-label="查看置顶推荐文章">
+              <div class="health-left">
+                <span class="health-title">当前置顶推荐</span>
+                <small>固定展示在文章列表前部</small>
+              </div>
+              <span class="health-val">${h.pinnedCount} 篇</span>
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+  `;
+
+  document.getElementById('appRoot').innerHTML = `${headHtml}${kpiHtml}${chartsRowHtml}${bottomRowHtml}`;
+  bindActions();
+}
+
+function bindActions() {
+  const root = document.getElementById('appRoot');
+  root.querySelectorAll('[data-range]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.range = btn.dataset.range;
+      state.hoverIdx = null;
+      render();
+    });
+  });
+  root.querySelectorAll('[data-go]').forEach(btn => {
+    btn.addEventListener('click', () => showToast(`下钻到「${btn.dataset.label}」 (${btn.dataset.go})`));
+  });
+
+  // Trend hover interaction
+  const trendWrap = document.getElementById('trendWrap');
+  if (trendWrap) {
+    trendWrap.querySelectorAll('[data-pt]').forEach(rect => {
+      rect.addEventListener('mouseenter', () => {
+        state.hoverIdx = Number(rect.dataset.pt);
+        render();
+      });
+    });
+    trendWrap.addEventListener('mouseleave', () => {
+      if (state.hoverIdx !== null) { state.hoverIdx = null; render(); }
+    });
+  }
+
+  // Donut hover interaction
+  root.querySelectorAll('[data-donut]').forEach(el => {
+    el.addEventListener('mouseenter', () => {
+      if (state.donutHover !== el.dataset.donut) { state.donutHover = el.dataset.donut; render(); }
+    });
+    el.addEventListener('mouseleave', () => {
+      if (state.donutHover !== null) { state.donutHover = null; render(); }
+    });
+  });
+}
+
+const menuBtn = document.getElementById('menuBtn');
+const sidebar = document.getElementById('sidebar');
+const backdrop = document.getElementById('backdrop');
+function closeDrawer() {
+  sidebar.classList.remove('open');
+  backdrop.hidden = true;
+  menuBtn.setAttribute('aria-expanded', 'false');
+}
+menuBtn.addEventListener('click', () => {
+  const open = sidebar.classList.toggle('open');
+  backdrop.hidden = !open;
+  menuBtn.setAttribute('aria-expanded', String(open));
+});
+backdrop.addEventListener('click', closeDrawer);
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+
+document.getElementById('roleSelect').addEventListener('change', e => {
+  state.role = e.target.value; state.hoverIdx = null; state.donutHover = null; render();
+});
+document.getElementById('dataSelect').addEventListener('change', e => {
+  state.dataMode = e.target.value; state.hoverIdx = null; state.donutHover = null; render();
+});
+
+render();
+</script>
+</body>
+</html>

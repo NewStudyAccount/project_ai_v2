@@ -25,4 +25,10 @@ public interface BlogPostTagMapper extends BaseMapper<BlogPostTagEntity> {
 
     @Delete("DELETE FROM blog_post_tag WHERE post_id = #{postId}")
     int deleteByPostId(@Param("postId") long postId);
+
+    @Select("SELECT COUNT(1) FROM blog_post_tag")
+    long countAllLinks();
+
+    @Select("SELECT COUNT(DISTINCT post_id) FROM blog_post_tag")
+    long countTaggedPosts();
 }

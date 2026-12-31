@@ -36,7 +36,7 @@
 
 | 文档 | 内容说明 | 状态 |
 | --- | --- | --- |
-| [prototype/index.html](prototype/index.html) | 可离线打开的完整交互原型（文章/Markdown 编辑器/阅读预览/多级分类树/标签/OSS 选图） | 已确认 |
+| [prototype/index.html](prototype/index.html) · [prototype/home.html](prototype/home.html) | 可离线打开的完整交互原型（博客全模块与管理端统计看板首页） | 已确认 |
 | [design.md](design.md) | 博客业务域划分、页面路由、状态机、层级分类与标签规则、Markdown 组件与 OSS 协同、权限清单 | 已完成 |
 | [database.md](database.md) | 博客业务数据库 ER 图、4 张新增表 DDL 约束、事务锁序与 OSS 引用协同规则 | 已完成 |
 | [backend/README.md](backend/README.md) · [schema.sql](backend/schema.sql) · [init.sql](backend/init.sql) | 后端模块与表归属、19 张表受控 DDL 与 87 条初始种子 | 已完成 |

@@ -19,8 +19,9 @@
 
 ## 2. 源码目录职责（博客模块）
 
-- `src/types/blog/index.ts`：对齐 [openapi.yaml](../contracts/openapi.yaml) 定义分类、标签、文章、状态计数与媒体项类型，18 位 ID 与 `version` 全程按 `string` 处理。
-- `src/api/blog/{category,tag,post}.ts`：复用 `src/api/client.ts`（`domain = 'blog'`）发起 `/api/blog-app/v1/blog/**` 请求，校验 18 位字符串 ID 与统一错误响应。
+- `src/types/blog/index.ts`：对齐 [openapi.yaml](../contracts/openapi.yaml) 定义分类、标签、文章、状态计数、媒体项与统计看板聚合类型，18 位 ID 与 `version` 全程按 `string` 处理。
+- `src/api/blog/{category,tag,post,dashboard}.ts`：复用 `src/api/client.ts`（`domain = 'blog'`）发起 `/api/blog-app/v1/blog/**` 请求，校验 18 位字符串 ID 与统一错误响应。
+- `src/views/home/HomePage.vue`：管理端博客统计看板首页（4 张核心 KPI 指标卡、近 30 天 / 近 6 个月原生 SVG 趋势图、文章状态环形图、顶级分类占比、作者产出贡献与内容完整度巡检；无 `blog.post.read` 权限时自动降级为规范功能入口卡）。
 - `src/assets/blog.css`：博客列表、多级树缩进、整页编辑器/阅读器布局及 `md-editor-v3` 的 `--ui-*` 主题变量映射。
 - `src/views/blog/category/CategoryPage.vue`：多级树形分类展开/折叠列表、全部展开/折叠、过滤保留上级路径、`+ 子分类`、编辑防成环与删前 409 拦截提示。
 - `src/views/blog/tag/TagPage.vue`：标签色标预览、CRUD 与引用 409 拦截提示。
